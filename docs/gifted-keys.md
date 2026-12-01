@@ -22,7 +22,7 @@ they tap.
        python3 tools/audit_openai_models.py
 
    It reads the models out of the sources and prints what the project must permit.
-   Today: `gpt-4o-mini`, `omni-moderation-latest`, `gpt-image-2` (gpt-image-1 until 1.0.0 — it shuts down 2026-10-23).
+   Today (build 14): `gpt-6-luna`, `gpt-6.1-sol`, `gpt-image-2.6-sunburst`, `omni-moderation-latest`.
 
 4. **Mint the file:**
 

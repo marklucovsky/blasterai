@@ -99,5 +99,51 @@ struct TileCutoutTests {
         let image = try #require(UIImage(data: data)?.cgImage)
         #expect(!TileCutout.hasTransparency(image))
     }
+
+    /// Dark pixel bounds on a white ground, as (minX, minY, maxX, maxY).
+    private func inkBounds(_ image: CGImage) -> (Int, Int, Int, Int)? {
+        let w = image.width, h = image.height
+        var px = [UInt8](repeating: 255, count: w * h * 4)
+        let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                            space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        var b: (Int, Int, Int, Int)?
+        for y in 0..<h { for x in 0..<w where px[(y * w + x) * 4] < 128 {
+            b = (min(b?.0 ?? x, x), min(b?.1 ?? y, y), max(b?.2 ?? x, x), max(b?.3 ?? y, y))
+        } }
+        return b
+    }
+
+    @Test("A small picture is fitted to 90% of the tile, centred")
+    func fittedGrowsSmallPicture() throws {
+        let size = CGSize(width: 100, height: 100)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        // A 40×20 black bar in the top-left corner.
+        let small = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+            UIColor.white.setFill(); ctx.fill(CGRect(origin: .zero, size: size))
+            UIColor.black.setFill(); ctx.fill(CGRect(x: 5, y: 5, width: 40, height: 20))
+        }
+        let out = try #require(TilePhotoProcessor.fitted(small).cgImage)
+        #expect(out.width == 100 && out.height == 100)
+        let (x0, y0, x1, y1) = try #require(inkBounds(out))
+        #expect(abs((x1 - x0 + 1) - 90) <= 1)   // longer side → 90% of the tile
+        #expect(abs((y1 - y0 + 1) - 45) <= 1)   // aspect kept
+        #expect(abs(x0 - (99 - x1)) <= 1)       // centred across
+        #expect(abs(y0 - (99 - y1)) <= 1)       // and down
+    }
+
+    @Test("A picture already filling the tile is left alone")
+    func fittedNeverShrinks() throws {
+        let big = UIGraphicsImageRenderer(size: CGSize(width: 100, height: 100),
+                                          format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true; return f }())
+            .image { ctx in
+                UIColor.white.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+                UIColor.black.setFill(); ctx.fill(CGRect(x: 2, y: 2, width: 96, height: 96))
+            }
+        #expect(TilePhotoProcessor.fitted(big) === big)   // 96% already: never shrunk
+    }
 }
 }

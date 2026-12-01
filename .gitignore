@@ -130,3 +130,4 @@ tools/tile_sets/packcovers/*_gi2_*.png
 tools/tile_sets/cut/
 tools/cutout/.build/
 tools/tile_sets/cutreview_*/
+tools/tile_sets/bakeoff/

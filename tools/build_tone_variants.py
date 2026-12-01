@@ -71,7 +71,10 @@ OUT_BASE = Path("tools/tile_sets")
 CLASSIFY_CACHE = Path("tools/tile_sets/classic_skin_tiles.json")
 
 CHAT_MODEL = "gpt-4o-mini"
-IMAGE_MODEL = "gpt-image-2"
+# gpt-image-2 shuts off 2027-02-10; one model for every image job, and always an
+# opaque ground (the 2.6 default `auto` cuts flat styles itself, taking white parts
+# of the picture with it). docs/eval/image-model-switch.md, 2026-11-30.
+IMAGE_MODEL = "gpt-image-2.6-sunburst"
 # One tone edit on gpt-image-2, measured 2026-10-10: 1,024 image-input tokens plus
 # 1,756 output tokens at medium, 196 at low. Low held composition and landed the
 # skin within a few luma of medium on a 6-tile chain, so a set's tones are built
@@ -302,7 +305,8 @@ def build_chain(keys: list[str], chain: list[str], api_key_value: str,
                 prompt = (lips_prompt(tone) if key in LIPS_ONLY
                           else chain_prompt(prev_tone, tone))
                 fields = {"model": IMAGE_MODEL, "prompt": prompt,
-                          "size": "1024x1024", "quality": quality, "n": "1"}
+                          "size": "1024x1024", "quality": quality, "n": "1",
+                          "background": "opaque"}
                 files = {"image": (src.name, src.read_bytes())}
                 r = with_retry(
                     lambda: post_multipart("https://api.openai.com/v1/images/edits",
@@ -498,7 +502,8 @@ def refine_tile(src: Path, dst: Path, tone_key: str, api_key: str) -> bool:
     if dst.exists():
         return True
     fields = {"model": IMAGE_MODEL, "prompt": refine_prompt(tone_key),
-              "size": "1024x1024", "quality": "medium", "n": "1"}
+              "size": "1024x1024", "quality": "medium", "n": "1",
+              "background": "opaque"}
     files = {"image": (src.name, src.read_bytes())}
     r = with_retry(lambda: post_multipart("https://api.openai.com/v1/images/edits",
                                           fields, files, api_key), label=f"{tone_key}/{src.stem}")

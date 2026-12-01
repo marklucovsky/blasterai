@@ -132,6 +132,9 @@ struct UsageAccountingTests {
         // An unrelated id still resolves to nothing rather than a near neighbour.
         #expect(ModelPricing.resolveRates(for: "claude-something") == nil)
         #expect(ModelPricing.resolveRates(for: "gpt-image-2-2026-05-01")?.outputPerM == 30.00)
+        // The image model in use is priced, and so is the one it replaced.
+        #expect(ModelPricing.isPriced(ModelID.image))
+        #expect(ModelPricing.resolveRates(for: "gpt-image-2.6-sunburst-2027-01-01")?.outputPerM == 30.00)
     }
 
     /// The cache key and the request body must never name different models.

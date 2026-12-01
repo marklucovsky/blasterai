@@ -40,6 +40,8 @@ struct AddWordSheet: View {
     @State private var photoPreview: UIImage?
     @State private var photoError: String?
     @State private var isGenerating = false
+    /// Which AI action `isGenerating` belongs to; the spinner goes on its row.
+    @State private var isRefining = false
     @State private var imageDetail = ""
 
     private var apiKey: String { OpenAIKeyVault.currentKey() ?? "" }
@@ -150,8 +152,10 @@ struct AddWordSheet: View {
                         Button {
                             Task { await generateImage() }
                         } label: {
-                            Label(photoPreview == nil ? "Generate with AI" : "Regenerate (fresh image)",
-                                  systemImage: "wand.and.stars")
+                            ArtActionLabel(title: photoPreview == nil ? "Generate with AI" : "Regenerate (fresh image)",
+                                           busyTitle: "Generating image…",
+                                           systemImage: "wand.and.stars",
+                                           busy: isGenerating && !isRefining)
                         }
                         .disabled(isGenerating || trimmedName.isEmpty)
 
@@ -159,7 +163,10 @@ struct AddWordSheet: View {
                             Button {
                                 Task { await refineImage() }
                             } label: {
-                                Label("Refine this image", systemImage: "wand.and.rays")
+                                ArtActionLabel(title: "Refine this image",
+                                               busyTitle: "Refining image…",
+                                               systemImage: "wand.and.rays",
+                                               busy: isRefining)
                             }
                             .disabled(isGenerating || imageDetail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         }
@@ -199,14 +206,6 @@ struct AddWordSheet: View {
                         }
                     }
 
-                    if isGenerating {
-                        HStack(spacing: 8) {
-                            ProgressView()
-                            Text("Generating image…")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
                     if let photoError {
                         Text(photoError).font(.caption).foregroundStyle(.red)
                     }
@@ -398,8 +397,9 @@ struct AddWordSheet: View {
     private func refineImage() async {
         guard let base = photoPreview else { return }
         isGenerating = true
+        isRefining = true
         photoError = nil
-        defer { isGenerating = false }
+        defer { isGenerating = false; isRefining = false }
         do {
             let image = try await TileImageGenerator.edit(
                 baseImage: base, instruction: imageDetail, apiKey: apiKey)
