@@ -41,7 +41,10 @@ MIN_IMAGE_BYTES = 50_000
 SLEEP_SECONDS = 15
 # gpt-image-1 shuts down 2026-10-23; --model lets a candidate model render into
 # --out-dir for side-by-side review before the default moves.
-IMAGE_MODEL = "gpt-image-2"
+# gpt-image-2 shuts off 2027-02-10; one model for every image job, and always an
+# opaque ground (the 2.6 default `auto` cuts flat styles itself, taking white parts
+# of the picture with it). docs/eval/image-model-switch.md, 2026-11-30.
+IMAGE_MODEL = "gpt-image-2.6-sunburst"
 
 # ---------------------------------------------------------------------------
 # Style definitions
@@ -438,6 +441,7 @@ def generate_image(prompt: str, api_key: str, session: requests.Session,
         "n": 1,
         "size": "1024x1024",
         "quality": "medium",
+        "background": "opaque",
     }
     headers = {
         "Authorization": f"Bearer {api_key}",

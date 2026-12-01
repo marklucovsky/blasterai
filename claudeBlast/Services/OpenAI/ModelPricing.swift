@@ -49,9 +49,11 @@ enum ModelID {
     nonisolated static let skinCheck = "gpt-6-luna"
     /// `/v1/moderations` policy screen — free.
     nonisolated static let moderation = "omni-moderation-latest"
-    /// Tile art generation and refinement. gpt-image-1 shuts down 2026-10-23;
-    /// gpt-image-2 is OpenAI's documented replacement.
-    nonisolated static let image = "gpt-image-2"
+    /// Tile art: drawing, tone steps and refinement — one model for every image
+    /// job, so a single deprecation date governs all of it. gpt-image-2 shuts
+    /// off 2027-02-10; Sunburst won the 2026-11-30 bake-off on tone accuracy at
+    /// the same per-token price (`docs/eval/image-model-switch.md`).
+    nonisolated static let image = "gpt-image-2.6-sunburst"
 }
 
 /// Per-million-token rates for one model, in US dollars.
@@ -145,8 +147,11 @@ enum ModelPricing {
                                  imageInputPerM: 0, outputPerM: 0.50, cacheWritePerM: 0.125),
         "gpt-6.1-sol": ModelRates(textInputPerM: 2.00, cachedInputPerM: 0.10,
                                   imageInputPerM: 0, outputPerM: 10.00, cacheWritePerM: 2.50),
+        // Retired in build 14; kept so rows recorded before still price.
         "gpt-image-2": ModelRates(textInputPerM: 5.00, cachedInputPerM: 0,
                                   imageInputPerM: 8.00, outputPerM: 30.00),
+        "gpt-image-2.6-sunburst": ModelRates(textInputPerM: 5.00, cachedInputPerM: 0,
+                                             imageInputPerM: 8.00, outputPerM: 30.00),
         "omni-moderation-latest": .free,
     ]
 

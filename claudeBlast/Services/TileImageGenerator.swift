@@ -65,6 +65,15 @@ enum TileImageGenerator {
     /// a word added here has no reviewer, so it has to be right first time.
     /// ~$0.063 per drawing with the 256px reference pack.
     private static let quality = "medium" // low | medium | high | auto
+    /// Always `opaque`. The gpt-image-2.6 models default to `auto`, which hands
+    /// back flat styles (Classic, High Contrast) on a transparent ground — and
+    /// that native cut removed white parts of the picture itself on 5 of 20
+    /// preview words (the doctor's coat, ball panels, teeth, a glass, the
+    /// apple's shine), unrecoverably. A tone edit fed a transparent picture also
+    /// grows a dark halo. So every request asks for the ground the style is drawn
+    /// on, and `TileCutout` (edge cut + guard) stays the only cut.
+    /// `docs/eval/image-model-switch.md`, 2026-11-30.
+    private static let background = "opaque"
 
     /// Generate a square (1024²) image for a word, styled to `imageSet`. Caller
     /// downscales/compresses via TilePhotoProcessor before storing. Throws
@@ -244,6 +253,7 @@ enum TileImageGenerator {
                              imageSet: imageSet, detail: detail),
             "size": "1024x1024",
             "quality": quality,
+            "background": background,
             "n": 1,
         ]
         var request = URLRequest(url: URL(string: "https://api.openai.com/v1/images/generations")!)
@@ -298,6 +308,10 @@ enum TileImageGenerator {
         them. Keep only what is needed to read the subject — drop small decorative details. \
         Do not copy any reference's subject into the new tile.
 
+        Draw the whole subject inside the frame with a margin of empty background on every \
+        side; nothing is cropped by the edge. Close every shape with its outline, white \
+        shapes (coats, paper, clouds) especially.
+
         The set's style, for reference: \(style(for: imageSet))
         """
     }
@@ -317,6 +331,7 @@ enum TileImageGenerator {
         appendField("prompt", prompt)
         appendField("size", "1024x1024")
         appendField("quality", quality)
+        appendField("background", background)
         appendField("n", "1")
         // Repeated `image[]` on purpose: these are references, not the picture
         // being edited. See the note on `transform` for why that distinction matters.
@@ -469,6 +484,7 @@ enum TileImageGenerator {
         appendField("prompt", toneStepPrompt(from: from, to: target))
         appendField("size", "1024x1024")
         appendField("quality", quality)
+        appendField("background", background)
         appendField("n", "1")
         // Single `image`, not repeated `image[]` — see the note above.
         body.append("--\(boundary)\r\n".data(using: .utf8)!)
@@ -587,6 +603,7 @@ enum TileImageGenerator {
         appendField("prompt", editPrompt(instruction: instruction))
         appendField("size", "1024x1024")
         appendField("quality", quality)
+        appendField("background", background)
         appendField("n", "1")
         body.append("--\(boundary)\r\n".data(using: .utf8)!)
         body.append("Content-Disposition: form-data; name=\"image\"; filename=\"image.png\"\r\n".data(using: .utf8)!)

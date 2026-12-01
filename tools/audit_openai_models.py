@@ -54,7 +54,10 @@ MODEL_PATTERN = re.compile(
 # in `ModelPricing.rates` and `ModelCapabilities.table` only so usage rows
 # recorded before build 9 still price; no request names it, and a gifted key's
 # allowlist does not need it.
-IGNORE = {"gpt-4o", "gpt-4o-mini"}
+#
+# gpt-image-2 likewise: build 14 moved every image job to gpt-image-2.6-sunburst
+# (it shuts off 2027-02-10). Its price row stays for the rows recorded before.
+IGNORE = {"gpt-4o", "gpt-4o-mini", "gpt-image-2"}
 
 
 def declared_ids() -> dict[str, str]:

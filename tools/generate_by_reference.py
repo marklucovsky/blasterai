@@ -54,7 +54,10 @@ STYLES_FILE = Path("claudeBlast/Resources/image_styles.json")
 def provenance_file(set_name: str) -> Path:
     return TILE_SETS / f"{set_name}_provenance.json"
 EDITS_URL = "https://api.openai.com/v1/images/edits"
-MODEL = "gpt-image-2"
+# gpt-image-2 shuts off 2027-02-10; one model for every image job, and always an
+# opaque ground (the 2.6 default `auto` cuts flat styles itself, taking white parts
+# of the picture with it). docs/eval/image-model-switch.md, 2026-11-30.
+MODEL = "gpt-image-2.6-sunburst"
 # Measured 2026-10-10 with the 256px pack (256 input tokens per reference; a
 # 512px one costs 1,024 and held the style no better). Output dominates: medium
 # returns 1,756 tokens, low 196. Estimates for the confirmation prompt, not a bill.
@@ -183,7 +186,8 @@ def main() -> None:
         if args.set != "playful_3d":
             subject = strip_clay_words(subject)
         fields = {"model": args.model, "prompt": PROMPT.format(subject=subject, style=style),
-                  "size": "1024x1024", "quality": args.quality, "n": "1"}
+                  "size": "1024x1024", "quality": args.quality, "n": "1",
+                  "background": "opaque"}
         try:
             r = with_retry(lambda: post_multipart(EDITS_URL, fields, {}, api_key,
                                                   multi_field="image[]", multi=refs), label=key)

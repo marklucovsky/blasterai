@@ -41,6 +41,9 @@ struct TilePhotoSection: View {
     @State private var errorMessage: String?
     @State private var isLoading = false
     @State private var isGenerating = false
+    /// Which of the two AI actions `isGenerating` belongs to, so the spinner
+    /// lands on the row that was tapped.
+    @State private var isRefining = false
     @State private var imageDetail = ""
     /// The AI controls start folded away. The Photo section's job is the photo,
     /// and a caregiver reaching for it usually wants the camera roll — three
@@ -99,13 +102,12 @@ struct TilePhotoSection: View {
             // bottom of the section it fell below the fold once Artwork was
             // expanded: a caregiver tapped Classic, saw the spinner stop, and had
             // to know to scroll down to learn the key can't draw.
-            if isLoading || isGenerating {
-                HStack(spacing: 8) {
-                    ProgressView()
-                    if isGenerating {
-                        Text("Generating image…").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
+            //
+            // Generate and Refine show theirs on their own row instead
+            // (`ArtActionLabel`): up here it sat above the open Artwork group,
+            // scrolled out of view, and a refine looked like a dead tap.
+            if isLoading {
+                ProgressView()
             }
             if let errorMessage {
                 Text(errorMessage)
@@ -120,8 +122,10 @@ struct TilePhotoSection: View {
                     Button {
                         Task { await generateImage() }
                     } label: {
-                        Label(hasActiveArt ? "Regenerate (fresh image)" : "Generate with AI",
-                              systemImage: "wand.and.stars")
+                        ArtActionLabel(title: hasActiveArt ? "Regenerate (fresh image)" : "Generate with AI",
+                                       busyTitle: "Generating image…",
+                                       systemImage: "wand.and.stars",
+                                       busy: isGenerating && !isRefining)
                     }
                     .disabled(isLoading || isGenerating)
 
@@ -129,7 +133,10 @@ struct TilePhotoSection: View {
                         Button {
                             Task { await refineImage() }
                         } label: {
-                            Label("Refine this image", systemImage: "wand.and.rays")
+                            ArtActionLabel(title: "Refine this image",
+                                           busyTitle: "Refining image…",
+                                           systemImage: "wand.and.rays",
+                                           busy: isRefining)
                         }
                         .disabled(isLoading || isGenerating || imageDetail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
@@ -334,8 +341,9 @@ struct TilePhotoSection: View {
         guard let base = resolver.image(for: tile.key, in: resolver.activeSet)
                 ?? resolver.image(for: tile.key) else { return }
         isGenerating = true
+        isRefining = true
         errorMessage = nil
-        defer { isGenerating = false }
+        defer { isGenerating = false; isRefining = false }
         do {
             let image = try await TileImageGenerator.edit(
                 baseImage: base, instruction: imageDetail, apiKey: apiKey)
@@ -445,5 +453,25 @@ struct ExistingArtPicker: View {
                 }
             }
         }
+    }
+}
+
+/// A Generate / Refine row's label that turns into its own progress row while
+/// that action runs: the spinner where the finger was, a busy title, and a tap
+/// on start. An image request takes 10–20 s, and with nothing near the button a
+/// caregiver taps again — which pays for a second picture.
+struct ArtActionLabel: View {
+    let title: String
+    let busyTitle: String
+    let systemImage: String
+    let busy: Bool
+
+    var body: some View {
+        HStack {
+            Label(busy ? busyTitle : title, systemImage: systemImage)
+            Spacer()
+            if busy { ProgressView().controlSize(.small) }
+        }
+        .sensoryFeedback(.start, trigger: busy) { _, now in now }
     }
 }
