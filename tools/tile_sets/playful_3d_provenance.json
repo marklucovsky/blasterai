@@ -58,7 +58,10 @@
     "may_": "render_months.py (picture: tools/tile_sets/month_icons, prompts in tools/board_spec/month_icons.json)",
     "november": "render_months.py (picture: tools/tile_sets/month_icons, prompts in tools/board_spec/month_icons.json)",
     "october": "render_months.py (picture: tools/tile_sets/month_icons, prompts in tools/board_spec/month_icons.json)",
-    "september": "render_months.py (picture: tools/tile_sets/month_icons, prompts in tools/board_spec/month_icons.json)"
+    "september": "render_months.py (picture: tools/tile_sets/month_icons, prompts in tools/board_spec/month_icons.json)",
+    "keyboard_abc": "render_word_glyphs.py",
+    "numbers": "render_word_glyphs.py",
+    "calculator": "render_word_glyphs.py"
   },
   "ai": {
     "actions": {

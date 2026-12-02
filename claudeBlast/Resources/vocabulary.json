@@ -4542,5 +4542,19 @@
     "wordClass": "social",
     "label": "That's really cool",
     "bundleImage": "cool"
+  },
+  {
+    "key": "keyboard_abc",
+    "wordClass": "navigation",
+    "label": "ABC 123"
+  },
+  {
+    "key": "calculator",
+    "wordClass": "navigation"
+  },
+  {
+    "key": "numbers",
+    "wordClass": "navigation",
+    "label": "123"
   }
 ]
