@@ -39,6 +39,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from build_tone_variants import QuotaExhausted, post_multipart, with_retry  # noqa: E402
 from generate_sets import extract_subject, strip_clay_words  # noqa: E402
+from tile_fit import FITTED_SETS, fit_file  # noqa: E402
 
 TILE_SETS = Path("tools/tile_sets")
 # Shipped in the app bundle so a word added on device is drawn from the same
@@ -200,6 +201,8 @@ def main() -> None:
         ok = bool(r and r.get("data") and r["data"][0].get("b64_json"))
         if ok:
             (out / f"{key}.png").write_bytes(base64.b64decode(r["data"][0]["b64_json"]))
+            if args.set in FITTED_SETS:
+                fit_file(out / f"{key}.png")   # as the app does before the cut
         with lock:
             done[0] += 1
             if not ok:

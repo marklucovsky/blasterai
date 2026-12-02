@@ -67,10 +67,17 @@ except ImportError:
     SSL_CTX = ssl.create_default_context()
 
 SOURCE = Path("tools/tile_sets/classic")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tile_fit import fit_file  # noqa: E402
+
 OUT_BASE = Path("tools/tile_sets")
 CLASSIFY_CACHE = Path("tools/tile_sets/classic_skin_tiles.json")
 
-CHAT_MODEL = "gpt-4o-mini"
+# The skin check, as the app asks it (TileImageGenerator.depictsSkin):
+# gpt-4o-mini is no longer allowed on our keys. Luna takes no temperature,
+# reasoning off, and 16 completion tokens — at 3 a truncated "yes" comes back
+# empty and reads as "no" (tools/eval/probe_skin_check.py, 2026-10-23).
+CHAT_MODEL = "gpt-6-luna"
 # gpt-image-2 shuts off 2027-02-10; one model for every image job, and always an
 # opaque ground (the 2.6 default `auto` cuts flat styles itself, taking white parts
 # of the picture with it). docs/eval/image-model-switch.md, 2026-11-30.
@@ -324,6 +331,7 @@ def build_chain(keys: list[str], chain: list[str], api_key_value: str,
                         dst.write_bytes(u.read())
                 flatten_onto_white(dst)
                 clamp_white(dst)
+                fit_file(dst)   # every tone set is cut, so fitted, as in the app
             prev_dir, prev_tone = out, tone
         done[0] += 1
         if done[0] % 10 == 0:
@@ -465,7 +473,8 @@ def classify(keys: list[str], key: str) -> dict:
         b64 = base64.b64encode(buf.getvalue()).decode()
         payload = {
             "model": CHAT_MODEL,
-            "max_tokens": 3,
+            "reasoning_effort": "none",
+            "max_completion_tokens": 16,
             "messages": [{"role": "user", "content": [
                 {"type": "text", "text": CLASSIFY_PROMPT},
                 {"type": "image_url",
@@ -517,6 +526,7 @@ def refine_tile(src: Path, dst: Path, tone_key: str, api_key: str) -> bool:
             dst.write_bytes(u.read())
     else:
         return False
+    fit_file(dst)
     return True
 
 
