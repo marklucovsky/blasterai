@@ -182,5 +182,23 @@ struct KeyboardLayoutTests {
             #expect(page?.tiles.isEmpty == true)
         }
     }
+
+    /// A folder to a keyboard page (`sys:numbers`) with no chosen picture takes
+    /// the word named after the page (`BoardCell.borrowedCover`). So every
+    /// keyboard page needs a bundled word with that exact key, and art for it in
+    /// every shipped set — `sys:keyboard_abc` drew blank when the word was `abc`.
+    @Test func everyKeyboardPageHasAWordWithArt() throws {
+        let url = try #require(Bundle.main.url(forResource: "vocabulary", withExtension: "json"))
+        let words = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]] ?? []
+        let keys = Set(words.compactMap { $0["key"] as? String })
+        for layout in KeyboardLayout.allCases {
+            #expect(keys.contains(layout.pageKey), "no word keyed \(layout.pageKey)")
+            for set in ImageSetCatalog.system {
+                let name = "\(set.bundlePrefix)_\(layout.pageKey)"
+                #expect(Bundle.main.url(forResource: name, withExtension: "heic") != nil,
+                        "no \(name).heic")
+            }
+        }
+    }
 }
 }

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Mark Lucovsky
-"""Draw the text-only tiles for function words: a, the, and, is, at.
+"""Draw the text-only tiles: function words (a, the, and, is, at, …), the
+keyboard-page links (ABC 123, 123) and the calculator's symbol grid.
 
     python3 tools/render_word_glyphs.py --sets classic,playful_3d,high_contrast
 
@@ -95,7 +96,35 @@ SIZING_WORDS = ["a", "the", "and", "is", "at"]
 # `keyboard` is therefore generated like any other object tile, from a prompt in
 # tools/prompts.json that insists the keys are blank. Kept here as an empty dict
 # so the distinction is recorded rather than rediscovered.
-LINK_GLYPHS: dict[str, str] = {}
+#
+# Session 21 (Mark, 2026-12-01) adds text tiles for boards that put the keyboard
+# pages on the grid, TouchChat-style — Brandi's import links a cell to
+# `sys:keyboard`. `keyboard` keeps its picture; these sit beside it:
+#   keyboard_abc  "ABC 123" (two lines), the TouchChat cell, for `sys:keyboard_abc`
+#   numbers       "123", for `sys:numbers`
+#   calculator    (SYMBOL_GRIDS below), for `sys:calculator`
+# The key MUST be the page's key: a `sys:` folder with no chosen picture takes
+# the word named after its page (`BoardCell.borrowedCover`), and that is the
+# only thing tying these tiles to their pages.
+# Each is English/Latin art, and a translated board redraws it from this table.
+# Sized on their own (`shared_font_size([word])`), so they don't move the
+# function words' size.
+LINK_GLYPHS: dict[str, str] = {
+    "keyboard_abc": "ABC\n123",
+    "numbers": "123",
+}
+
+# Symbol grids: a tile drawn as keys rather than a word. `calculator` is the
+# four operations in a 2×2 block (Mark preferred it to a drawn calculator: the
+# symbols are what the page is for, and they need no translation).
+SYMBOL_GRIDS: dict[str, list[str]] = {
+    "calculator": ["+", "\u2212", "\u00d7", "\u00f7"],   # + − × ÷
+}
+
+# Every key this script draws. optimize_tiles.py cuts all of them with
+# `--all-white`: the counters in "a" and the insides of the keys are paper, not
+# picture, and there's no drawing for a hole review to protect.
+RENDERED = {**WORDS, **LINK_GLYPHS, **{k: " ".join(v) for k, v in SYMBOL_GRIDS.items()}}
 
 STYLES = {
     "classic":       dict(bg=(255, 255, 255), ink=(17, 17, 17)),
@@ -193,7 +222,8 @@ def render(word, style, size):
     s = STYLES[style]
     img = Image.new("RGB", (SIZE, SIZE), s["bg"])
     draw = ImageDraw.Draw(img)
-    lines, size = fitted(word, size, draw)
+    # An explicit line break is a layout, not a phrase to fit: `ABC` over `123`.
+    lines, size = (word.split("\n"), size) if "\n" in word else fitted(word, size, draw)
     font = load_font(size)
     if len(lines) == 2:
         ascent, descent = font.getmetrics()
@@ -218,6 +248,38 @@ def render(word, style, size):
     return img
 
 
+def render_grid(symbols, style):
+    """Four symbols on four rounded keys, 2×2, centred with the tile's margin.
+
+    Keys are outlined in the set's ink and left white inside, so the Classic cut
+    (`--all-white`) lets the tile colour show through them like every other
+    cut tile. One point size for all four, set by the tallest symbol, so the
+    marks read as one keypad rather than four fonts.
+    """
+    s = STYLES[style]
+    img = Image.new("RGB", (SIZE, SIZE), s["bg"])
+    draw = ImageDraw.Draw(img)
+    span = SIZE * 0.86                     # the block's side
+    gap = SIZE * 0.05
+    key = (span - gap) / 2
+    left = top = (SIZE - span) / 2
+    stroke = max(8, round(SIZE * 0.022))
+    font = load_font(round(key * 0.78))
+    ascent, descent = font.getmetrics()
+    for i, sym in enumerate(symbols):
+        x0 = left + (i % 2) * (key + gap)
+        y0 = top + (i // 2) * (key + gap)
+        draw.rounded_rectangle([x0, y0, x0 + key, y0 + key], radius=key * 0.18,
+                               outline=s["ink"], width=stroke, fill=s["bg"])
+        # Centred on its own ink: these are symbols, not words on a baseline,
+        # and − sits at x-height while + and ÷ span it.
+        box = draw.textbbox((0, 0), sym, font=font)
+        draw.text((x0 + (key - (box[2] - box[0])) / 2 - box[0],
+                   y0 + (key - (box[3] - box[1])) / 2 - box[1]),
+                  sym, font=font, fill=s["ink"])
+    return img
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--sets", default=",".join(STYLES))
@@ -229,8 +291,8 @@ def main():
                     help="write <out-root>/<set>/<key>.png; a staging folder for review")
     args = ap.parse_args()
     only = {k.strip() for k in args.keys.split(",") if k.strip()}
-    if only - set(WORDS):
-        sys.exit(f"unknown key(s): {', '.join(sorted(only - set(WORDS)))}")
+    if only - set(RENDERED):
+        sys.exit(f"unknown key(s): {', '.join(sorted(only - set(RENDERED)))}")
 
     for style in [s.strip() for s in args.sets.split(",") if s.strip()]:
         if style not in STYLES:
@@ -244,12 +306,21 @@ def main():
                 continue
             render(word, style, size).save(out / f"{key}.png")
             print(f"✓ {style}/{key}.png  ({word!r}, {size}pt)")
+        # One size for all of them, set by the TouchChat cell's two lines, so
+        # `123` on its own matches the `123` under `ABC`.
+        link_size = shared_font_size(
+            [line for w in LINK_GLYPHS.values() for line in w.split("\n")], SIZE * 0.74, probe)
         for key, word in LINK_GLYPHS.items():
             if only and key not in only:
                 continue
-            own = shared_font_size([word], SIZE * 0.74, probe)
+            own = link_size
             render(word, style, own).save(out / f"{key}.png")
             print(f"✓ {style}/{key}.png  ({word!r}, {own}pt)")
+        for key, symbols in SYMBOL_GRIDS.items():
+            if only and key not in only:
+                continue
+            render_grid(symbols, style).save(out / f"{key}.png")
+            print(f"✓ {style}/{key}.png  ({' '.join(symbols)})")
 
 
 if __name__ == "__main__":

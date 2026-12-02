@@ -27,7 +27,7 @@ except ImportError:
     sys.exit("pip install Pillow")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from render_word_glyphs import WORDS as WORD_GLYPHS  # noqa: E402
+from render_word_glyphs import RENDERED as WORD_GLYPHS  # noqa: E402
 
 INPUT_BASE = Path("tools/tile_sets")
 OUTPUT_BASE = Path("tools/tile_sets/optimized")
