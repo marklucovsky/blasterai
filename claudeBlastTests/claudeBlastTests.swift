@@ -192,7 +192,10 @@ struct claudeBlastTests {
         // `KeyboardLayout`).
         // 68 -> 69: `numbers`, the numbers and math page (session 20).
         // 69 -> 70: `calculator`, the calculator keyboard (session 20, E.5).
-        #expect(result.scene.pages.count == 70)
+        // 70 -> 79: family folders, rows as families on Feelings (Happy, Angry,
+        // Sad, Worried, Body) and Social (Hello & bye, Reactions, Manners,
+        // Respond) (session 21, tools/board_spec/word_pass_2.json).
+        #expect(result.scene.pages.count == 79)
         // The bundled scene is tagged as system-defined, which now also means
         // immutable — caregivers edit a clone instead.
         #expect(result.scene.systemSceneKey == "core_first")

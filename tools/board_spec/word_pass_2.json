@@ -1,72 +1,38 @@
 {
-  "_doc": "Session 14 word pass 2: words BlasterAI 60 needs that have no art yet, collected while clustering Social and Feelings against Avaz (Mark 2026-10-27). 'pages' is ready for tools/apply_word_pass.py once the art exists. Social, Feelings and Questions are laid out by `at` rows, so apply_word_pass's append would land a word in the empty column 5: after applying, move each word to its 'cell' in that page's `at` instead. 'waitingForRoom' are words the page has no cell for yet; each needs a cell freed (or a folder) before it is applied.",
+  "_doc": "Session 14 word pass 2, re-planned in session 21 (Mark 2026-12-02): rows as families. Feelings and Social are laid out so each row is one family and that family's folder ends the row in column 10 (Avaz's Happy/Anxious/Sad Feelings and Quick › Manners/Respond, with the family kept on one row). The main pages' `at` in blasterai60.json was rewritten by hand; this file adds the folders, the new words and their vocabulary. A folder page repeats its family's main-page words, which take the parent's cells (same word, same cell), then adds the rest. Questions' and Social's new main-page words are moved from `words` into `at` after applying. Placement review: https://claude.ai/artifact/MB2MPHSNFRZbx2CJQcjgXM",
   "pages": [
-    {
-      "page": "social",
-      "pos": "social",
-      "wordClass": "social",
-      "words": [
-        "good_morning|good morning",
-        "good_afternoon|good afternoon"
-      ],
-      "cell": {
-        "good_morning": "r3c1",
-        "good_afternoon": "r3c2"
-      }
-    },
-    {
-      "page": "questions",
-      "pos": "question",
-      "wordClass": "question",
-      "words": [
-        "how_old|how old",
-        "are_you|are you",
-        "do_you|do you",
-        "can_you|can you",
-        "what_happened|what happened",
-        "whats_that|what's that",
-        "whats_wrong|what's wrong",
-        "why_not|why not"
-      ],
-      "cell": {
-        "how_old": "r3c4",
-        "are_you": "r4c3",
-        "do_you": "r4c4",
-        "can_you": "r5c1",
-        "what_happened": "r5c2",
-        "whats_that": "r5c3",
-        "whats_wrong": "r5c4",
-        "why_not": "r5c6"
-      }
-    }
-  ],
-  "waitingForRoom": [
-    {
-      "page": "social",
-      "pos": "social",
-      "wordClass": "social",
-      "words": [
-        "good_evening|good evening",
-        "hi",
-        "hey",
-        "no_problem|no problem",
-        "take_care|take care",
-        "good_luck|good luck",
-        "happy_birthday|happy birthday"
-      ],
-      "_why": "Social's 40 cells are full. 'problem' is drawn as a problem (a broken toy), not Avaz's 'no problem'. Moving the reactions (awesome, cool, great, funny, oh, oh my, uh oh, no way) into a folder beside Sounds would make room."
-    },
-    {
-      "page": "feelings",
-      "pos": "adjective",
-      "wordClass": "feeling",
-      "words": [
-        "anxious",
-        "restless",
-        "starving",
-        "awkward"
-      ],
-      "_why": "Feelings' 40 cells are full: two blocks of four either side of column 5."
-    }
+    {"page": "questions", "pos": "question", "wordClass": "question",
+     "words": ["how_old|how old", "are_you|are you", "do_you|do you", "can_you|can you", "what_happened|what happened", "whats_that|what's that", "whats_wrong|what's wrong", "why_not|why not"]},
+    {"page": "social", "pos": "social", "wordClass": "social",
+     "words": ["hi", "no_problem|no problem"]},
+
+    {"page": "feelings_happy", "folder": {"parent": "feelings", "key": "folder_happy_feelings", "label": "Happy feelings"},
+     "pos": "adjective", "wordClass": "feeling",
+     "words": ["happy", "excited", "silly", "proud", "okay_", "calm", "safe", "brave", "im_so_happy", "so_much_fun", "we_did_it"]},
+    {"page": "feelings_angry", "folder": {"parent": "feelings", "key": "folder_angry_feelings", "label": "Angry feelings"},
+     "pos": "adjective", "wordClass": "feeling",
+     "words": ["angry", "mad", "grumpy", "frustrated", "jealous", "i_dont_like_it", "stop_doing_that", "thats_enough"]},
+    {"page": "feelings_sad", "folder": {"parent": "feelings", "key": "folder_sad_feelings", "label": "Sad feelings"},
+     "pos": "adjective", "wordClass": "feeling",
+     "words": ["sad", "upset", "lonely", "disappointed", "bored"]},
+    {"page": "feelings_worried", "folder": {"parent": "feelings", "key": "folder_worried_feelings", "label": "Worried feelings"},
+     "pos": "adjective", "wordClass": "feeling",
+     "words": ["scared", "afraid", "nervous", "worried", "shy", "embarrassed", "confused", "anxious", "awkward"]},
+    {"page": "feelings_body", "folder": {"parent": "feelings", "key": "folder_body_feelings", "label": "Body feelings"},
+     "pos": "adjective", "wordClass": "feeling",
+     "words": ["sick", "hurt", "dizzy", "weak", "tired", "starving", "restless", "sleepy", "uncomfortable", "itchy", "sore"]},
+
+    {"page": "social_hello_bye", "folder": {"parent": "social", "key": "folder_hello_bye", "label": "Hello & bye"},
+     "pos": "social", "wordClass": "social",
+     "words": ["hello", "hi", "whats_up", "how_are_you", "bye", "goodbye", "see_you_later", "goodnight", "nice_to_meet", "night_night", "hey", "good_morning|good morning", "good_afternoon|good afternoon", "good_evening|good evening", "take_care|take care", "good_luck|good luck", "happy_birthday|happy birthday"]},
+    {"page": "social_reactions", "folder": {"parent": "social", "key": "folder_reactions", "label": "Reactions"},
+     "pos": "social", "wordClass": "social",
+     "words": ["awesome", "cool", "great", "funny", "oh", "oh_my", "uh_oh", "no_way", "wow", "yay", "thats_really_cool"]},
+    {"page": "social_manners", "folder": {"parent": "social", "key": "folder_manners", "label": "Manners"},
+     "pos": "social", "wordClass": "social",
+     "words": ["please", "thank_you", "youre_welcome", "sorry", "excuse_me", "no_problem", "never_mind"]},
+    {"page": "social_respond", "folder": {"parent": "social", "key": "folder_respond", "label": "Respond"},
+     "pos": "social", "wordClass": "social",
+     "words": ["yes", "no", "maybe", "okay", "i_dont_know", "sounds_good", "really", "me_too"]}
   ]
 }

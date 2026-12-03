@@ -270,9 +270,9 @@
         {
           "keys": [
             "hello",
+            "hi",
             "whats_up",
-            "how_are_you",
-            "nice_to_meet"
+            "how_are_you"
           ]
         },
         {
@@ -280,29 +280,17 @@
         },
         {
           "keys": [
-            "i_love_you",
-            "i_love_it",
-            "me_too",
-            "give_me_five"
+            "bye",
+            "goodbye",
+            "see_you_later",
+            "goodnight"
           ]
         },
         {
-          "link": "folder_sounds",
-          "to": "social_sounds",
+          "link": "folder_hello_bye",
+          "to": "social_hello_bye",
           "audible": false,
-          "linkColor": "interjection"
-        },
-        {
-          "space": 2
-        },
-        {
-          "keys": [
-            "goodnight",
-            "night_night"
-          ]
-        },
-        {
-          "space": 1
+          "linkColor": "social"
         },
         {
           "keys": [
@@ -317,17 +305,6 @@
         },
         {
           "keys": [
-            "bye",
-            "goodbye",
-            "see_you_later",
-            "never_mind"
-          ]
-        },
-        {
-          "space": 1
-        },
-        {
-          "keys": [
             "oh",
             "oh_my",
             "uh_oh",
@@ -335,7 +312,10 @@
           ]
         },
         {
-          "space": 1
+          "link": "folder_reactions",
+          "to": "social_reactions",
+          "audible": false,
+          "linkColor": "interjection"
         },
         {
           "keys": [
@@ -351,13 +331,45 @@
         {
           "keys": [
             "excuse_me",
-            "problem",
-            "my_turn",
-            "your_turn"
+            "no_problem",
+            "never_mind"
           ]
         },
         {
           "space": 1
+        },
+        {
+          "link": "folder_manners",
+          "to": "social_manners",
+          "audible": false,
+          "linkColor": "social"
+        },
+        {
+          "keys": [
+            "i_love_you",
+            "i_love_it",
+            "give_me_five",
+            "break"
+          ]
+        },
+        {
+          "space": 1
+        },
+        {
+          "keys": [
+            "my_turn",
+            "your_turn",
+            "problem"
+          ]
+        },
+        {
+          "space": 1
+        },
+        {
+          "link": "folder_sounds",
+          "to": "social_sounds",
+          "audible": false,
+          "linkColor": "interjection"
         },
         {
           "keys": [
@@ -375,8 +387,14 @@
             "okay",
             "sounds_good",
             "really",
-            "break"
+            "me_too"
           ]
+        },
+        {
+          "link": "folder_respond",
+          "to": "social_respond",
+          "audible": false,
+          "linkColor": "social"
         }
       ]
     },
@@ -1267,22 +1285,18 @@
     },
     {
       "key": "keyboard",
-      "name": "Keyboard",
       "tiles": []
     },
     {
       "key": "keyboard_abc",
-      "name": "ABC Keyboard",
       "tiles": []
     },
     {
       "key": "numbers",
-      "name": "Numbers",
       "tiles": []
     },
     {
       "key": "calculator",
-      "name": "Calculator",
       "tiles": []
     },
     {
@@ -1329,11 +1343,12 @@
           "keys": [
             "how_many",
             "how_much",
-            "what_time"
+            "what_time",
+            "how_old"
           ]
         },
         {
-          "space": 2
+          "space": 1
         },
         {
           "keys": [
@@ -1349,11 +1364,13 @@
         {
           "keys": [
             "is_it",
-            "can_i"
+            "can_i",
+            "are_you",
+            "do_you"
           ]
         },
         {
-          "space": 3
+          "space": 1
         },
         {
           "keys": [
@@ -1361,6 +1378,25 @@
             "are",
             "was",
             "would"
+          ]
+        },
+        {
+          "space": 1
+        },
+        {
+          "keys": [
+            "can_you",
+            "what_happened",
+            "whats_that",
+            "whats_wrong"
+          ]
+        },
+        {
+          "space": 1
+        },
+        {
+          "keys": [
+            "why_not"
           ]
         }
       ]
@@ -1381,17 +1417,6 @@
         },
         {
           "keys": [
-            "angry",
-            "mad",
-            "grumpy",
-            "frustrated"
-          ]
-        },
-        {
-          "space": 1
-        },
-        {
-          "keys": [
             "okay_",
             "calm",
             "safe",
@@ -1399,25 +1424,17 @@
           ]
         },
         {
-          "space": 1
+          "link": "folder_happy_feelings",
+          "to": "feelings_happy",
+          "audible": false,
+          "linkColor": "social"
         },
         {
           "keys": [
-            "sad",
-            "upset",
-            "lonely",
-            "disappointed"
-          ]
-        },
-        {
-          "space": 1
-        },
-        {
-          "keys": [
-            "scared",
-            "afraid",
-            "nervous",
-            "worried"
+            "angry",
+            "mad",
+            "grumpy",
+            "frustrated"
           ]
         },
         {
@@ -1432,6 +1449,20 @@
           ]
         },
         {
+          "link": "folder_angry_feelings",
+          "to": "feelings_angry",
+          "audible": false,
+          "linkColor": "social"
+        },
+        {
+          "keys": [
+            "sad",
+            "upset",
+            "lonely",
+            "disappointed"
+          ]
+        },
+        {
           "space": 1
         },
         {
@@ -1443,7 +1474,35 @@
           ]
         },
         {
+          "link": "folder_sad_feelings",
+          "to": "feelings_sad",
+          "audible": false,
+          "linkColor": "adjective"
+        },
+        {
+          "keys": [
+            "scared",
+            "afraid",
+            "nervous",
+            "worried"
+          ]
+        },
+        {
           "space": 1
+        },
+        {
+          "keys": [
+            "a_little",
+            "kind_of",
+            "very",
+            "too"
+          ]
+        },
+        {
+          "link": "folder_worried_feelings",
+          "to": "feelings_worried",
+          "audible": false,
+          "linkColor": "adjective"
         },
         {
           "keys": [
@@ -1475,15 +1534,10 @@
           ]
         },
         {
-          "space": 1
-        },
-        {
-          "keys": [
-            "a_little",
-            "kind_of",
-            "very",
-            "too"
-          ]
+          "link": "folder_body_feelings",
+          "to": "feelings_body",
+          "audible": false,
+          "linkColor": "adjective"
         }
       ]
     },
@@ -4427,13 +4481,7 @@
           ]
         },
         {
-          "space": 5
-        },
-        {
-          "link": "folder_sounds",
-          "to": "social_sounds",
-          "audible": false,
-          "linkColor": "interjection"
+          "space": 6
         },
         {
           "keys": [
@@ -4466,7 +4514,13 @@
           ]
         },
         {
-          "space": 6
+          "space": 5
+        },
+        {
+          "link": "folder_sounds",
+          "to": "social_sounds",
+          "audible": false,
+          "linkColor": "interjection"
         },
         {
           "keys": [
@@ -4566,6 +4620,391 @@
             "whats_going_to_happen",
             "something_else"
           ]
+        }
+      ]
+    },
+    {
+      "key": "social_hello_bye",
+      "name": "Hello & bye",
+      "tiles": [
+        {
+          "keys": [
+            "hello",
+            "hi",
+            "whats_up",
+            "how_are_you"
+          ]
+        },
+        {
+          "space": 1
+        },
+        {
+          "keys": [
+            "bye",
+            "goodbye",
+            "see_you_later",
+            "goodnight"
+          ]
+        },
+        {
+          "link": "folder_hello_bye",
+          "to": "social_hello_bye",
+          "audible": false,
+          "linkColor": "social"
+        },
+        {
+          "keys": [
+            "hey",
+            "good_morning",
+            "good_afternoon",
+            "good_evening"
+          ]
+        },
+        {
+          "space": 1
+        },
+        {
+          "keys": [
+            "take_care",
+            "good_luck",
+            "night_night"
+          ]
+        },
+        {
+          "space": 2
+        },
+        {
+          "keys": [
+            "nice_to_meet",
+            "happy_birthday"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "social_reactions",
+      "name": "Reactions",
+      "tiles": [
+        {
+          "space": 10
+        },
+        {
+          "keys": [
+            "awesome",
+            "cool",
+            "great",
+            "funny"
+          ]
+        },
+        {
+          "space": 1
+        },
+        {
+          "keys": [
+            "oh",
+            "oh_my",
+            "uh_oh",
+            "no_way"
+          ]
+        },
+        {
+          "link": "folder_reactions",
+          "to": "social_reactions",
+          "audible": false,
+          "linkColor": "interjection"
+        },
+        {
+          "keys": [
+            "wow",
+            "yay",
+            "thats_really_cool"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "social_manners",
+      "name": "Manners",
+      "tiles": [
+        {
+          "space": 20
+        },
+        {
+          "keys": [
+            "please",
+            "thank_you",
+            "youre_welcome",
+            "sorry"
+          ]
+        },
+        {
+          "space": 1
+        },
+        {
+          "keys": [
+            "excuse_me",
+            "no_problem",
+            "never_mind"
+          ]
+        },
+        {
+          "space": 1
+        },
+        {
+          "link": "folder_manners",
+          "to": "social_manners",
+          "audible": false,
+          "linkColor": "social"
+        }
+      ]
+    },
+    {
+      "key": "social_respond",
+      "name": "Respond",
+      "tiles": [
+        {
+          "space": 40
+        },
+        {
+          "keys": [
+            "yes",
+            "i_dont_know",
+            "no",
+            "maybe"
+          ]
+        },
+        {
+          "space": 1
+        },
+        {
+          "keys": [
+            "okay",
+            "sounds_good",
+            "really",
+            "me_too"
+          ]
+        },
+        {
+          "link": "folder_respond",
+          "to": "social_respond",
+          "audible": false,
+          "linkColor": "social"
+        }
+      ]
+    },
+    {
+      "key": "feelings_happy",
+      "name": "Happy feelings",
+      "tiles": [
+        {
+          "keys": [
+            "happy",
+            "excited",
+            "silly",
+            "proud"
+          ]
+        },
+        {
+          "space": 1
+        },
+        {
+          "keys": [
+            "okay_",
+            "calm",
+            "safe",
+            "brave"
+          ]
+        },
+        {
+          "link": "folder_happy_feelings",
+          "to": "feelings_happy",
+          "audible": false,
+          "linkColor": "social"
+        },
+        {
+          "keys": [
+            "im_so_happy",
+            "so_much_fun",
+            "we_did_it"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "feelings_angry",
+      "name": "Angry feelings",
+      "tiles": [
+        {
+          "space": 10
+        },
+        {
+          "keys": [
+            "angry",
+            "mad",
+            "grumpy",
+            "frustrated"
+          ]
+        },
+        {
+          "space": 1
+        },
+        {
+          "keys": [
+            "jealous"
+          ]
+        },
+        {
+          "space": 3
+        },
+        {
+          "link": "folder_angry_feelings",
+          "to": "feelings_angry",
+          "audible": false,
+          "linkColor": "social"
+        },
+        {
+          "keys": [
+            "i_dont_like_it",
+            "stop_doing_that",
+            "thats_enough"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "feelings_sad",
+      "name": "Sad feelings",
+      "tiles": [
+        {
+          "space": 16
+        },
+        {
+          "keys": [
+            "bored"
+          ]
+        },
+        {
+          "space": 3
+        },
+        {
+          "keys": [
+            "sad",
+            "upset",
+            "lonely",
+            "disappointed"
+          ]
+        },
+        {
+          "space": 5
+        },
+        {
+          "link": "folder_sad_feelings",
+          "to": "feelings_sad",
+          "audible": false,
+          "linkColor": "adjective"
+        }
+      ]
+    },
+    {
+      "key": "feelings_worried",
+      "name": "Worried feelings",
+      "tiles": [
+        {
+          "space": 25
+        },
+        {
+          "keys": [
+            "shy",
+            "embarrassed"
+          ]
+        },
+        {
+          "space": 1
+        },
+        {
+          "keys": [
+            "confused"
+          ]
+        },
+        {
+          "space": 1
+        },
+        {
+          "keys": [
+            "scared",
+            "afraid",
+            "nervous",
+            "worried"
+          ]
+        },
+        {
+          "space": 5
+        },
+        {
+          "link": "folder_worried_feelings",
+          "to": "feelings_worried",
+          "audible": false,
+          "linkColor": "adjective"
+        },
+        {
+          "keys": [
+            "anxious",
+            "awkward"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "feelings_body",
+      "name": "Body feelings",
+      "tiles": [
+        {
+          "space": 30
+        },
+        {
+          "keys": [
+            "starving",
+            "restless",
+            "sleepy"
+          ]
+        },
+        {
+          "space": 2
+        },
+        {
+          "keys": [
+            "uncomfortable",
+            "itchy",
+            "sore"
+          ]
+        },
+        {
+          "space": 2
+        },
+        {
+          "keys": [
+            "sick",
+            "hurt",
+            "dizzy",
+            "weak"
+          ]
+        },
+        {
+          "space": 3
+        },
+        {
+          "keys": [
+            "tired"
+          ]
+        },
+        {
+          "space": 1
+        },
+        {
+          "link": "folder_body_feelings",
+          "to": "feelings_body",
+          "audible": false,
+          "linkColor": "adjective"
         }
       ]
     }

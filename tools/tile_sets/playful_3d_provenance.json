@@ -4184,6 +4184,126 @@
     "bowl_": {
       "source": "prompts.json",
       "subject": "prompts.json"
+    },
+    "how_old": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "are_you": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "do_you": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "can_you": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "what_happened": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "whats_that": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "whats_wrong": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "why_not": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "hi": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "hey": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "good_morning": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "good_afternoon": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "good_evening": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "take_care": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "good_luck": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "happy_birthday": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "no_problem": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "anxious": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "restless": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "awkward": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "starving": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "folder_happy_feelings": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "folder_angry_feelings": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "folder_sad_feelings": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "folder_worried_feelings": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "folder_body_feelings": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "folder_hello_bye": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "folder_reactions": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "folder_manners": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "folder_respond": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
     }
   },
   "special": {

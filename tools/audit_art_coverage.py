@@ -59,9 +59,21 @@ def art_keys() -> set[str]:
     return keys
 
 
+def is_glyph(key: str) -> bool:
+    """Letters and numbers the app draws in code (`GlyphTile.character(for:)`):
+    `letter_a`–`letter_z`, `number_0` and up. They never have art files."""
+    if key.startswith("letter_"):
+        rest = key[len("letter_"):]
+        return len(rest) == 1 and rest.islower()
+    if key.startswith("number_"):
+        return key[len("number_"):].isdigit()
+    return False
+
+
 def main() -> int:
     words, art = known_words(), art_keys()
-    orphaned, missing = sorted(art - words), sorted(words - art)
+    orphaned = sorted(art - words)
+    missing = sorted(k for k in words - art if not is_glyph(k))
 
     print(f"words: {len(words)}   art keys: {len(art)}")
     print(f"art with no word ({len(orphaned)}): {orphaned or 'none'}")
