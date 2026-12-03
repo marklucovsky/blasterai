@@ -4556,5 +4556,136 @@
     "key": "numbers",
     "wordClass": "navigation",
     "label": "123"
+  },
+  {
+    "key": "how_old",
+    "wordClass": "question"
+  },
+  {
+    "key": "are_you",
+    "wordClass": "question"
+  },
+  {
+    "key": "do_you",
+    "wordClass": "question"
+  },
+  {
+    "key": "can_you",
+    "wordClass": "question"
+  },
+  {
+    "key": "what_happened",
+    "wordClass": "question"
+  },
+  {
+    "key": "whats_that",
+    "wordClass": "question",
+    "label": "what's that"
+  },
+  {
+    "key": "whats_wrong",
+    "wordClass": "question",
+    "label": "what's wrong"
+  },
+  {
+    "key": "why_not",
+    "wordClass": "question"
+  },
+  {
+    "key": "hi",
+    "wordClass": "social"
+  },
+  {
+    "key": "no_problem",
+    "wordClass": "social"
+  },
+  {
+    "key": "anxious",
+    "wordClass": "feeling"
+  },
+  {
+    "key": "awkward",
+    "wordClass": "feeling"
+  },
+  {
+    "key": "starving",
+    "wordClass": "feeling"
+  },
+  {
+    "key": "restless",
+    "wordClass": "feeling"
+  },
+  {
+    "key": "hey",
+    "wordClass": "social"
+  },
+  {
+    "key": "good_morning",
+    "wordClass": "social"
+  },
+  {
+    "key": "good_afternoon",
+    "wordClass": "social"
+  },
+  {
+    "key": "good_evening",
+    "wordClass": "social"
+  },
+  {
+    "key": "take_care",
+    "wordClass": "social"
+  },
+  {
+    "key": "good_luck",
+    "wordClass": "social"
+  },
+  {
+    "key": "happy_birthday",
+    "wordClass": "social"
+  },
+  {
+    "key": "folder_happy_feelings",
+    "wordClass": "navigation",
+    "label": "Happy feelings"
+  },
+  {
+    "key": "folder_angry_feelings",
+    "wordClass": "navigation",
+    "label": "Angry feelings"
+  },
+  {
+    "key": "folder_sad_feelings",
+    "wordClass": "navigation",
+    "label": "Sad feelings"
+  },
+  {
+    "key": "folder_worried_feelings",
+    "wordClass": "navigation",
+    "label": "Worried feelings"
+  },
+  {
+    "key": "folder_body_feelings",
+    "wordClass": "navigation",
+    "label": "Body feelings"
+  },
+  {
+    "key": "folder_hello_bye",
+    "wordClass": "navigation",
+    "label": "Hello & bye"
+  },
+  {
+    "key": "folder_reactions",
+    "wordClass": "navigation",
+    "label": "Reactions"
+  },
+  {
+    "key": "folder_manners",
+    "wordClass": "navigation",
+    "label": "Manners"
+  },
+  {
+    "key": "folder_respond",
+    "wordClass": "navigation",
+    "label": "Respond"
   }
 ]
