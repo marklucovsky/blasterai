@@ -137,43 +137,36 @@ New in This Version" will need.
 > Features**. Most of this needs no key, and that is the
 > configuration most families will run.
 >
-> ### What's new in build 13
+> ### What's new in build 15
 >
-> **A keyboard.** The Keyboard button on the rail opens it, and so does
-> any sys:keyboard link you put in a navigation bar.
+> **Feelings and Social, one family to a row.** Each row of Feelings
+> and Social is one family, and the folder at the end of the row holds
+> more of it.
 >
-> - **QWERTY and ABC keyboards.** Each key is said as it's pressed, and
->   Space says the word. The word being typed shows in red in the message
->   box. A word we have becomes its tile, picture and all. A typed line is
->   said as typed and never sent for a sentence.
-> - **Word prediction.** Once a word is started, the row above the keys
->   offers words with their pictures. Tap one to type it.
-> - **Numbers.** The **123** key opens digits, signs, money and the clock
->   (:15, :30). Sums are said as sums: 12÷4 is "12 divided by 4".
-> - **The ? key works sums out.** Type 1+2+3+4= and press **?**: the sum
->   shrinks a pair at a time, each step said, and the answer goes in the
->   message box. It finds missing numbers (3+?=7), checks answers
->   (5+5=9? comes back "not 9, it's 10") and picks signs (3?5).
-> - **A calculator.** **Calc** on the numbers page: brackets, squares,
->   roots and powers, with its own display.
-> - **Each sum is said once.** Type and play sums one after another; tap
->   one to hear its working again.
-> - **On a phone** the keyboards are laid out for portrait.
-> - **Settings › Look, Sound, Feel › Keyboard:** which keyboard the button
->   opens, vowel and sign tints, prediction, and the math helper.
-> - **Also:** Search is full size on the Talk rail, Find Word searches the
->   whole board, received word packs offer to install, and older boards
->   offer the standard layout.
+> - **Feelings:** Happy, Angry, Sad, Worried and Body feelings. New:
+>   anxious, restless, awkward, starving.
+> - **Social:** Hello & bye, Reactions, Manners, Sounds and Respond.
+>   New: hi, hey, good morning, good afternoon, good evening, take
+>   care, good luck, happy birthday, no problem.
+> - **Questions:** how old, are you, do you, can you, what happened,
+>   what's that, what's wrong, why not.
+> - **Keyboard tiles for the board.** ABC 123, 123 and a calculator
+>   tile: put sys:keyboard_abc, sys:numbers or sys:calculator in a cell
+>   to open that keyboard from the board.
+> - **Pictures draw about twice as fast.** A newer image model draws
+>   a word you add in about 15 seconds instead of 26. The picture
+>   fills its tile like the built-in ones, and Refine shows its
+>   progress on its own row.
 >
-> ### What to test in build 13
+> ### What to test in build 15
 >
-> - **Type a few words** on QWERTY, then on ABC. Are the keys big enough,
->   and is each one said the way you'd want?
-> - **Use prediction:** type two letters and pick a word. Is the word you
->   wanted there, and in the same place each time?
-> - **Do some sums** with a learner who does maths: type 5+5=10 and
->   play it, then try **?** on one. Does the working help or get in the way?
-> - **Try the calculator on a phone.**
+> - **Say how you feel** from Feelings, then open a folder at the end
+>   of a row. Is the word you wanted in the row you looked in?
+> - **Greet someone** from Social and the Hello & bye folder.
+> - **Put a keyboard on the board:** type sys:numbers into a cell in
+>   the board editor and use it.
+> - **With a key: add a word and draw its picture,** then refine it.
+>   Does it look like the tiles around it?
 >
 <!-- pdf-only -->
 > ---
@@ -264,6 +257,44 @@ New in This Version" will need.
 > 15. **Go back to Activity.** It should now show the sentences, and what they
 >     cost.
 > ### Earlier builds
+>
+> ### What's new in build 13
+>
+> **A keyboard.** The Keyboard button on the rail opens it, and so does
+> any sys:keyboard link you put in a navigation bar.
+>
+> - **QWERTY and ABC keyboards.** Each key is said as it's pressed, and
+>   Space says the word. The word being typed shows in red in the message
+>   box. A word we have becomes its tile, picture and all. A typed line is
+>   said as typed and never sent for a sentence.
+> - **Word prediction.** Once a word is started, the row above the keys
+>   offers words with their pictures. Tap one to type it.
+> - **Numbers.** The **123** key opens digits, signs, money and the clock
+>   (:15, :30). Sums are said as sums: 12÷4 is "12 divided by 4".
+> - **The ? key works sums out.** Type 1+2+3+4= and press **?**: the sum
+>   shrinks a pair at a time, each step said, and the answer goes in the
+>   message box. It finds missing numbers (3+?=7), checks answers
+>   (5+5=9? comes back "not 9, it's 10") and picks signs (3?5).
+> - **A calculator.** **Calc** on the numbers page: brackets, squares,
+>   roots and powers, with its own display.
+> - **Each sum is said once.** Type and play sums one after another; tap
+>   one to hear its working again.
+> - **On a phone** the keyboards are laid out for portrait.
+> - **Settings › Look, Sound, Feel › Keyboard:** which keyboard the button
+>   opens, vowel and sign tints, prediction, and the math helper.
+> - **Also:** Search is full size on the Talk rail, Find Word searches the
+>   whole board, received word packs offer to install, and older boards
+>   offer the standard layout.
+>
+> ### What to test in build 13
+>
+> - **Type a few words** on QWERTY, then on ABC. Are the keys big enough,
+>   and is each one said the way you'd want?
+> - **Use prediction:** type two letters and pick a word. Is the word you
+>   wanted there, and in the same place each time?
+> - **Do some sums** with a learner who does maths: type 5+5=10 and
+>   play it, then try **?** on one. Does the working help or get in the way?
+> - **Try the calculator on a phone.**
 >
 > ### What's new in build 12
 >
