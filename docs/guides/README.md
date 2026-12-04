@@ -19,6 +19,7 @@ Start with the first one; the vocabulary in it is assumed by all the others.
 | **[Sharing a board](sharing-boards.md)** | Sending boards to families and colleagues; what happens on re-import. |
 | **[Tile art and tile styles](tile-art-and-tile-styles.md)** | Switching tile styles, per-tile photos, and the state of High Contrast and CVI support. |
 | **[Commissioning a tile style](commissioning-a-tile-style.md)** | Technical. Build a complete tile style tuned to one user. |
+| **[Localizing tile art](localizing-tile-art.md)** | Technical. Redraw a shipped style's people, food and places to look like your world, and send it back to ship. |
 
 ## A note on what these say
 

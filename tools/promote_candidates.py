@@ -4,6 +4,13 @@
 """Copy reviewed candidates into a set's master folder and record where each came from.
 
     python3 tools/promote_candidates.py --set classic --keys-file approved.txt
+    python3 tools/promote_candidates.py --set red_valley_p3d --review review_red_valley_p3d_gi2.json \
+        --subjects-file tools/tile_sets/red_valley_p3d_subjects.json
+
+`--review` takes the review page's "Export Full Review" download and promotes the
+keys marked approved. `--subjects-file` is the overlay the tiles were drawn with
+(generate_by_reference.py --subjects-file): each promoted key's subject is
+recorded in the provenance file, so a later redraw uses the same words.
 
 Candidates live in `tools/tile_sets/<set>_gi2/` (generate_by_reference.py,
 draw_series.py) until the review page approves them. This copies each approved
@@ -33,14 +40,25 @@ SERIES = Path("tools/board_spec/series.json")
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--set", required=True)
-    ap.add_argument("--keys-file", type=Path, required=True)
+    ap.add_argument("--keys-file", type=Path)
+    ap.add_argument("--review", type=Path, help="review page export; promotes the approved keys")
+    ap.add_argument("--subjects-file", type=Path,
+                    help="JSON key → subject the tiles were drawn with; recorded in provenance")
     ap.add_argument("--from-dir", type=Path, help="default tools/tile_sets/<set>_gi2")
     ap.add_argument("--rendered", metavar="SCRIPT",
                     help="record the keys as rendered by SCRIPT; copies nothing")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
-    keys = [k for k in args.keys_file.read_text().split() if k]
+    if bool(args.keys_file) == bool(args.review):
+        sys.exit("pass exactly one of --keys-file or --review")
+    if args.review:
+        verdicts = json.loads(args.review.read_text())
+        keys = sorted(k for k, v in verdicts.items() if v.get("status") == "approved")
+        print(f"{args.review.name}: {len(keys)} approved")
+    else:
+        keys = [k for k in args.keys_file.read_text().split() if k]
+    drawn_with = json.loads(args.subjects_file.read_text()) if args.subjects_file else {}
     src = args.from_dir or ROOT / f"{args.set}_gi2"
     dst = ROOT / args.set
     prov_path = ROOT / f"{args.set}_provenance.json"
@@ -67,7 +85,9 @@ def main():
                 f"draw_series.py edit of {series[k]['from']}.png (tools/board_spec/series.json); "
                 f"redraw {series[k]['from']} first, then rerun draw_series.py --keys {k}.")
         else:
-            prov.setdefault("ai", {})[k] = {"source": "prompts.json", "subject": "prompts.json"}
+            subject = drawn_with.get(k, "prompts.json")
+            prov.setdefault("ai", {})[k] = {"source": "subjects file" if k in drawn_with
+                                            else "prompts.json", "subject": subject}
         if not args.rendered and not args.dry_run:
             shutil.copy2(src / f"{k}.png", dst / f"{k}.png")
 

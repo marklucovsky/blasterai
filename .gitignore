@@ -131,3 +131,6 @@ tools/tile_sets/cut/
 tools/cutout/.build/
 tools/tile_sets/cutreview_*/
 tools/tile_sets/bakeoff/
+
+# Tile selection pages for localized sets (select_tiles.py)
+tools/tile_sets/select_*.html

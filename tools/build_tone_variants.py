@@ -82,11 +82,13 @@ CHAT_MODEL = "gpt-6-luna"
 # opaque ground (the 2.6 default `auto` cuts flat styles itself, taking white parts
 # of the picture with it). docs/eval/image-model-switch.md, 2026-11-30.
 IMAGE_MODEL = "gpt-image-2.6-sunburst"
-# One tone edit on gpt-image-2, measured 2026-10-10: 1,024 image-input tokens plus
-# 1,756 output tokens at medium, 196 at low. Low held composition and landed the
-# skin within a few luma of medium on a 6-tile chain, so a set's tones are built
-# at low and review rejects re-chained with `--quality medium`.
-COST_PER_STEP = {"low": 0.016, "medium": 0.063}
+# One tone edit, for the confirmation prompt. Measured on gpt-image-2 (2026-10-10):
+# 1,024 image-input tokens plus 1,756 output tokens at medium, 196 at low. Low held
+# composition and landed the skin within a few luma of medium on a 6-tile chain, so
+# a set's tones are built at low and review rejects re-chained with `--quality
+# medium`. Medium is re-estimated for sunburst from its measured draw (1,449 output
+# tokens, docs/eval/image-model-switch.md); edits and low are not yet measured on it.
+COST_PER_STEP = {"low": 0.016, "medium": 0.054}
 COST_PER_REFINE = COST_PER_STEP["medium"]
 COST_PER_CLASSIFY = 0.0004
 

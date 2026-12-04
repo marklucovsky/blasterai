@@ -3,7 +3,8 @@
 # Copyright 2026 Mark Lucovsky
 """Draw tiles in a set's style by showing the model the set's reference pack.
 
-gpt-image-1 shuts down 2026-10-23. Its replacement, gpt-image-2, does not hold a
+The model is gpt-image-2.6-sunburst (MODEL, below). This tool was written when
+gpt-image-1 shut down (2026-10-23): its replacement, gpt-image-2, did not hold a
 style from a text description alone: the Classic prompt that gave us bold flat
 pictograms on gpt-image-1 comes back thin-lined and shaded, and the model takes
 subject text far more literally ("cheese stretching" now means cheese strings).
@@ -18,7 +19,13 @@ whole pack to /v1/images/edits as repeated `image[]`. Multi-image input is
 for a skin-tone edit (see TileImageGenerator.transform) and exactly right here.
 
 Candidates land in `tools/tile_sets/<set>_gi2/` (gitignored) for review with
-`build_review_page.py --set <set>_gi2`, and replace the master only once approved.
+`build_review_page.py --set <set>_gi2`, and replace the master only once approved
+(promote_candidates.py). The `_gi2` suffix is left from the gpt-image-2 switch;
+it means "candidates", whatever the model.
+
+A derived (localized) set from derive_set.py is drawn the way its base is: its
+base's default quality, and Playful 3D's clay words kept only for a Playful 3D
+base. See derived_sets.py.
 
 Usage:
     python3 tools/generate_by_reference.py --set classic --key apple --key eat
@@ -38,8 +45,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from build_tone_variants import QuotaExhausted, post_multipart, with_retry  # noqa: E402
-from generate_sets import extract_subject, strip_clay_words  # noqa: E402
+from generate_sets import (CLASSIC_SUBJECT_OVERRIDES, HC_SUBJECT_OVERRIDES,  # noqa: E402
+                           extract_subject, strip_clay_words)
 from tile_fit import FITTED_SETS, fit_file  # noqa: E402
+import derived_sets  # noqa: E402
 
 TILE_SETS = Path("tools/tile_sets")
 # Shipped in the app bundle so a word added on device is drawn from the same
@@ -59,10 +68,12 @@ EDITS_URL = "https://api.openai.com/v1/images/edits"
 # opaque ground (the 2.6 default `auto` cuts flat styles itself, taking white parts
 # of the picture with it). docs/eval/image-model-switch.md, 2026-11-30.
 MODEL = "gpt-image-2.6-sunburst"
-# Measured 2026-10-10 with the 256px pack (256 input tokens per reference; a
-# 512px one costs 1,024 and held the style no better). Output dominates: medium
-# returns 1,756 tokens, low 196. Estimates for the confirmation prompt, not a bill.
-COST_PER_TILE = {"low": 0.016, "medium": 0.062}
+# Estimates for the confirmation prompt, not a bill. Medium is sunburst, measured
+# 2026-11-30 (docs/eval/image-model-switch.md): 1,449 output tokens, ≈ $0.054 with
+# the 256px pack. Low has not been measured on sunburst; its figure is
+# gpt-image-2's (196 output tokens, 2026-10-10). A 512px pack costs 1,024 input
+# tokens per reference and held the style no better than 256px.
+COST_PER_TILE = {"low": 0.016, "medium": 0.054}
 
 # The cheapest quality each style survives at, from a 2026-10-10 review of the
 # same words at both: flat pictogram styles lose little at low (Classic: 3 of 47
@@ -89,11 +100,19 @@ PROMPT = (
 )
 
 
-def load_subjects(prov: Path, extra: Path | None) -> dict[str, str]:
-    """Subject text per key: prompts.json, then the provenance file's non-prompts.json
-    subjects (pack words, function words), then an optional per-run overlay."""
+# Per-style subjects that replace the shared prompts.json one, kept in generate_sets.py
+# from the styles' first draws (the High Contrast log explains why each exists). A
+# derived set inherits its base's, so a set built on High Contrast keeps them too.
+FAMILY_OVERRIDES = {"high_contrast_v2": HC_SUBJECT_OVERRIDES, "classic": CLASSIC_SUBJECT_OVERRIDES}
+
+
+def load_subjects(prov: Path, extra: Path | None, family: str = "") -> dict[str, str]:
+    """Subject text per key: prompts.json, then the style family's overrides, then the
+    provenance file's non-prompts.json subjects (pack words, function words, subjects
+    recorded at promotion), then an optional per-run overlay."""
     subjects = {k.lower(): extract_subject(v)
                 for k, v in json.loads(PROMPTS_FILE.read_text()).items()}
+    subjects.update({k.lower(): v for k, v in FAMILY_OVERRIDES.get(family, {}).items()})
     if prov.exists():
         for k, v in json.loads(prov.read_text()).get("ai", {}).items():
             if v.get("subject") and v["subject"] != "prompts.json":
@@ -127,7 +146,8 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--yes", action="store_true", help="skip the cost confirmation")
     args = ap.parse_args()
-    args.quality = args.quality or DEFAULT_QUALITY.get(args.set, "medium")
+    family = derived_sets.base_of(args.set)     # a derived set draws like its base
+    args.quality = args.quality or DEFAULT_QUALITY.get(family, "medium")
 
     master = TILE_SETS / args.set
     out = args.out_dir or TILE_SETS / f"{args.set}_gi2"
@@ -136,7 +156,7 @@ def main() -> None:
         sys.exit(f"no reference pack for {args.set} in {PACKS}")
     style = json.loads(STYLES_FILE.read_text())[args.set]
     prov = provenance_file(args.set)
-    subjects = load_subjects(prov, args.subjects_file)
+    subjects = load_subjects(prov, args.subjects_file, family)
 
     keys = list(args.key)
     if args.keys_file:
@@ -158,10 +178,11 @@ def main() -> None:
 
     print(f"{args.set}: draw {len(draw)}, copy {len(copy)} from master, "
           f"pack {[p.stem.split("__")[1] for p in pack]}, model {args.model}, "
-          f"quality {args.quality}, ≈ ${len(draw) * COST_PER_TILE.get(args.quality, 0.062):.2f}")
+          f"quality {args.quality}, ≈ ${len(draw) * COST_PER_TILE.get(args.quality, 0.054):.2f}")
     if args.dry_run:
-        for k in draw[:10]:
-            print(f"  {k:24s} {subjects[k][:90]}")
+        for k in draw[:10]:   # as drawn: clay words are stripped outside Playful 3D
+            shown = subjects[k] if family == "playful_3d" else strip_clay_words(subjects[k])
+            print(f"  {k:24s} {shown[:90]}")
         return
     if len(draw) > 25 and not args.yes and input("Proceed? [y/N] ").strip().lower() != "y":
         sys.exit("aborted")
@@ -184,7 +205,7 @@ def main() -> None:
                 failed.append(key)
             return
         subject = subjects[key]
-        if args.set != "playful_3d":
+        if family != "playful_3d":
             subject = strip_clay_words(subject)
         fields = {"model": args.model, "prompt": PROMPT.format(subject=subject, style=style),
                   "size": "1024x1024", "quality": args.quality, "n": "1",

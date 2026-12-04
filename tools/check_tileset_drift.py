@@ -50,6 +50,9 @@ SET_PREFIX = {
     "classic_chain_medium": "clsm",
     "classic_chain_medium_dark": "clsmd",
 }
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import derived_sets  # noqa: E402
+SET_PREFIX.update(derived_sets.prefixes())   # localized sets, from derive_set.py
 
 
 def commit_times() -> dict[str, int]:
