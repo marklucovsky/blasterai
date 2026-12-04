@@ -18,6 +18,7 @@ Applied when a tile is DRAWN, to the new master, never in optimize_tiles.py:
 there it would refit every shipped tile on the next sync.
 """
 
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -29,6 +30,10 @@ INK = 235  # a pixel whose darkest channel is below this is picture, not ground
 # Master folders that are cut, and so fitted. Mirrors ImageSetCatalog.cutsArt.
 FITTED_SETS = {"classic", "classic_chain_medium", "classic_chain_medium_dark",
                "classic_chain_dark"}
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import derived_sets  # noqa: E402
+
+FITTED_SETS |= derived_sets.members_like(FITTED_SETS)   # a cut base's clones are cut too
 
 
 def fit_to_frame(im: Image.Image, fit: float = FIT) -> Image.Image:

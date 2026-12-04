@@ -43,7 +43,7 @@ Session 21 was the art model. It ended with build 15. Worktree
 
 ## Carried forward
 
-- **First PR: bump the build to 16.**
+- ~~First PR: bump the build to 16.~~ Done in session 22's stage 2 PR.
 - **App Review:** reject build 9's pending release and submit a sunburst build
   (above). Mark's call when.
 - **Keyboard follow-ups, from use:**
@@ -65,6 +65,21 @@ Session 21 was the art model. It ended with build 15. Worktree
     takes non-colliding updates.
 
 ## Session 22: localization, image styles, and voice — before the Malawi kickoff
+
+**PR map (agreed 2026-12-03, worktree `malawi-prep-48ea58`).** Each stage opens
+in plan mode with FANG (framing, assumptions, non-goals, goals) agreed before the
+solution, and each PR ships a technical document. Live map and comments:
+https://claude.ai/artifact/Ra7i8fJ9Hc31BsrvUPSnYd
+
+| Stage | Document | State |
+|---|---|---|
+| 2. Localized tile art + BlasterAI Stories + build 16 | `docs/design-localized-image-sets.md`, `docs/guides/localizing-tile-art.md`, `/stories/` on the site | in progress |
+| 3. Malawi probe sample (Mark's key) | `docs/imageset-malawi-log.md` | next |
+| 4. Word naming (#167) + localization decision + localization kit | `docs/localization-impact.md` | |
+| 5. Recorded audio per tile: design | `docs/design-recorded-audio.md` | |
+| 6. TTS beyond the system voices (Say It) | `docs/research/tts-on-device.md` | |
+
+The original list, kept for its detail:
 
 **Malawi kickoff: 2026-12-11.** Nine days from the end of session 21, so in
 this order, and stop where the kickoff needs us to:

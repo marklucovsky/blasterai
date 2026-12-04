@@ -28,6 +28,7 @@ except ImportError:
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from render_word_glyphs import RENDERED as WORD_GLYPHS  # noqa: E402
+import derived_sets  # noqa: E402
 
 INPUT_BASE = Path("tools/tile_sets")
 OUTPUT_BASE = Path("tools/tile_sets/optimized")
@@ -43,6 +44,7 @@ DEFAULT_SIZE = 512
 # was cut into (2026-10-26), so it ships uncut on a framed white plate. High
 # Contrast's figures are white on black; it keeps its black plate, framed.
 CUT_SETS = {"classic", "classic_chain_medium", "classic_chain_medium_dark"}
+CUT_SETS |= derived_sets.members_like(CUT_SETS)   # a derived set is cut as its base is
 # Pack covers share one folder across styles (`{prefix}_{slug}.png`); only the
 # Classic ones (`cls_`) are cut. Skipping them shipped every Classic cover on
 # a white square (Mark, 2026-11-04).
@@ -198,7 +200,8 @@ def main():
     parser = argparse.ArgumentParser(description="Optimize tiles for app bundle")
     parser.add_argument("--set", required=True,
                         choices=["playful_3d", "high_contrast", "high_contrast_v2", "classic",
-                                 "classic_chain_medium", "classic_chain_medium_dark", COVER_SET, "both"])
+                                 "classic_chain_medium", "classic_chain_medium_dark", COVER_SET, "both",
+                                 *derived_sets.load()])
     parser.add_argument("--size", type=int, default=DEFAULT_SIZE, help=f"Target size in px (default {DEFAULT_SIZE})")
     parser.add_argument("--format", default="png", choices=["png", "heic"],
                         help="heic ships in the bundle; png for interop/print")

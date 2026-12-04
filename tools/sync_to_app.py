@@ -26,6 +26,9 @@ import shutil
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import derived_sets  # noqa: E402
+
 OPTIMIZED_BASE = Path("tools/tile_sets/optimized")
 APP_BUNDLE_DIR = Path("claudeBlast/TileImageSets")
 
@@ -41,6 +44,7 @@ SET_PREFIX = {
     "classic_chain_medium": "clsm",
     "classic_chain_medium_dark": "clsmd",
 }
+SET_PREFIX.update(derived_sets.prefixes())   # localized sets, from derive_set.py
 
 
 def load_approved(review_path: Path) -> set[str]:
