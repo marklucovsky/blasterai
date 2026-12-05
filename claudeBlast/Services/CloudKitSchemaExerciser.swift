@@ -140,6 +140,7 @@ enum CloudKitSchemaExerciser {
             TileArtVariant.upsert(tileKey: "\(marker)_word",
                                   imageSet: ImageSetID.defaultSet,
                                   imageData: Data(marker.utf8),
+                                  source: marker,   // sourceID, so the field reaches the schema
                                   context: context)
             try context.save()
             TileArtVariant.upsert(tileKey: "\(marker)_word",

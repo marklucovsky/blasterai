@@ -106,6 +106,13 @@ by name are the ones nothing writes in ordinary use:
       activity log. Written by any folder tap, and by the schema exerciser.
       Deployed to Production 2026-10-15, before build 6 shipped (one record
       type, 23 indexes, the three roles gaining entries for it).
+- [ ] `CD_BlasterScene.CD_languageRaw` — added after promotion (2026-12-04,
+      session 22, #215): the board's language. **Deploy to Production before
+      the next build is uploaded.**
+- [ ] `CD_TileArtVariant.CD_sourceID` — added after promotion (2026-12-05,
+      session 22): the board or pack a picture came from, so an update can
+      replace its own pictures. Written by the schema exerciser. **Deploy to
+      Production before the next build is uploaded.**
 - [ ] `CD_BlasterScene.CD_pagesData` — the pages blob (so no page or tile field
       should appear here; sparse boards and conceal live inside it)
 
