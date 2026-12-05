@@ -19,6 +19,7 @@ struct SceneImportSheet: View {
     let onDismiss: () -> Void
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.locale) private var locale
     @Environment(TileImageResolver.self) private var resolver
 
     @State private var preview: ExportableScene?
@@ -201,11 +202,11 @@ struct SceneImportSheet: View {
         case .none:
             return nil
         case .modifiedExisting(let name):
-            return ("You've edited your copy of \u{201C}\(name)\u{201D}",
-                    "This file is a newer version. Choose what to do with your edited copy:")
+            return (String(localized: "You've edited your copy of \u{201C}\(name)\u{201D}", in: locale),
+                    String(localized: "This file is a newer version. Choose what to do with your edited copy:", in: locale))
         case .neverImported(let name):
-            return ("\u{201C}\(name)\u{201D} is already on this device",
-                    "This file is another version of it. Choose what to do with the one you have:")
+            return (String(localized: "\u{201C}\(name)\u{201D} is already on this device", in: locale),
+                    String(localized: "This file is another version of it. Choose what to do with the one you have:", in: locale))
         }
     }
 
@@ -306,7 +307,7 @@ struct SceneImportSheet: View {
         let problems = problems(result)
         let isClean = problems.isEmpty
         VStack(alignment: .leading, spacing: 4) {
-            Label(isClean ? bannerTitle(result) : "\(bannerTitle(result)) — check this one",
+            Label(isClean ? bannerTitle(result) : String(localized: "\(bannerTitle(result)) — check this one", in: locale),
                   systemImage: isClean ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                 .foregroundStyle(isClean ? .green : .orange).font(.headline)
             if result.wasUpdate {
@@ -483,9 +484,9 @@ struct SceneImportSheet: View {
 
     private func bannerTitle(_ result: SceneImporter.ImportResult) -> String {
         switch lastResolution {
-        case .keepMine: return "Kept Your Version"
-        case .keepBoth: return "Imported as a Copy"
-        default:        return result.wasUpdate ? "Updated" : "Imported"
+        case .keepMine: return String(localized: "Kept Your Version", in: locale)
+        case .keepBoth: return String(localized: "Imported as a Copy", in: locale)
+        default:        return String(localized: result.wasUpdate ? "Updated" : "Imported", in: locale)
         }
     }
 

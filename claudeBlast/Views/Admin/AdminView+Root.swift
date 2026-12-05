@@ -141,11 +141,13 @@ extension AdminView {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             HStack(spacing: 6) {
-                statusChip("AI", on: sentenceEngine.hasAIConsent) { show([.ai]) }
-                statusChip("Lock", on: deviceProfiles.first?.requireFaceIDForAdmin ?? false) {
+                let aiOn = sentenceEngine.hasAIConsent
+                let lockOn = deviceProfiles.first?.requireFaceIDForAdmin ?? false
+                statusChip(aiOn ? "AI on" : "AI off", on: aiOn) { show([.ai]) }
+                statusChip(lockOn ? "Lock on" : "Lock off", on: lockOn) {
                     show([.advanced, .lockRole])
                 }
-                statusChip("iCloud", on: iCloudSyncOn, action: nil)
+                statusChip(iCloudSyncOn ? "iCloud on" : "iCloud off", on: iCloudSyncOn, action: nil)
             }
             .padding(.top, 2)
         }
@@ -161,8 +163,7 @@ extension AdminView {
         let words = allTiles.filter { !$0.isStructuralChrome }.count
         let boards = switchableScenes.count
         let profiles = childProfiles.count
-        return "\(words.formatted()) words · \(boards) board\(boards == 1 ? "" : "s") · "
-            + "\(profiles) profile\(profiles == 1 ? "" : "s")"
+        return String(localized: "\(words.formatted()) words · \(boards) board\(boards == 1 ? "" : "s") · \(profiles) profile\(profiles == 1 ? "" : "s")", in: locale)
     }
 
     /// The setting the store was opened with at launch (on by default in
@@ -172,8 +173,8 @@ extension AdminView {
     }
 
     @ViewBuilder
-    func statusChip(_ name: String, on: Bool, action: (() -> Void)?) -> some View {
-        let chip = Text("\(name) \(on ? "on" : "off")")
+    func statusChip(_ text: LocalizedStringKey, on: Bool, action: (() -> Void)?) -> some View {
+        let chip = Text(text)
             .font(.caption.weight(.medium))
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
@@ -201,7 +202,7 @@ extension AdminView {
                     Button { selectionBinding.wrappedValue = .profile } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             ProfileNameLabel(profile: active, size: 44, font: .title2.weight(.semibold))
-                            Text("\(active.brownsStage.label) · \(voiceDisplayName(for: active.voiceIdentifier))")
+                            Text("\(String(localized: active.brownsStage.labelResource, in: locale)) · \(voiceDisplayName(for: active.voiceIdentifier))")
                                 .foregroundStyle(.secondary)
                         }
                         .padding(.vertical, 4)
@@ -240,7 +241,7 @@ extension AdminView {
             }
             Picker("Tile Style", selection: $imageSetRaw) {
                 ForEach(ImageSetCatalog.selectable) { set in
-                    Text(set.displayName).tag(set.id.rawValue)
+                    Text(LocalizedStringKey(set.displayName)).tag(set.id.rawValue)
                 }
             }
             messageModeRow
@@ -338,7 +339,8 @@ extension AdminView {
         } else {
             Button { show([.ai]) } label: {
                 LabeledContent("Message", value: sentenceEngine.hasAIConsent
-                               ? "Single Words · Add a Key" : "Single Words · Turn On AI")
+                               ? String(localized: "Single Words · Add a Key", in: locale)
+                               : String(localized: "Single Words · Turn On AI", in: locale))
             }
             .foregroundStyle(.primary)
         }
@@ -377,7 +379,8 @@ extension AdminView {
             Section("Look") {
                 Picker("Tile Style", selection: $imageSetRaw) {
                     ForEach(ImageSetCatalog.selectable) { set in
-                        Text(set.isShippable ? set.displayName : "\(set.displayName) (incomplete)")
+                        Text(set.isShippable ? LocalizedStringKey(set.displayName)
+                             : "\(Text(LocalizedStringKey(set.displayName))) (incomplete)")
                             .tag(set.id.rawValue)
                     }
                 }

@@ -27,8 +27,9 @@ is the package that carries them, plus the rules for who writes what.
 
 ## Non-goals
 
-- Translating Setup and Settings. That is the separate handoff deadline (§9). Only the Talk
-  Mode chrome is in the String Catalog.
+- A reviewed translation of Setup and Settings. That is the separate handoff deadline (§9).
+  Spanish and Chichewa cover the Talk Mode chrome and the first screen of Settings; Japanese
+  is a machine-translated demo of every string, marked `needs_review`.
 - A translation workflow, hosting or a registry. A kit is files.
 - Per-language art. A kit may bring an image set, but the default is BlasterAI's own.
 - Inflection, gender and plural forms. A tile has one label; grammar is a later problem.
@@ -51,12 +52,12 @@ is the package that carries them, plus the rules for who writes what.
 | Board language | `BlasterScene.languageRaw`, Board Setup › Language | English, Spanish, Chichewa, Japanese. Travels in `.blasterboard` as `language` |
 | Talk Mode locale | `ContentView` | The board's language drives the rail, tray and chrome strings |
 | Setup locale | Settings › Advanced › Settings Follow the Board's Language | Off by default: Settings and the caregiver menus (Tools, Home long-press) follow the device |
-| String Catalog | `claudeBlast/Localizable.xcstrings` | 46 strings: Talk Mode chrome, plus the Settings first screen and the Tools and Edit menus so the Setup toggle shows; Spanish real, Chichewa placeholder |
+| String Catalog | `claudeBlast/Localizable.xcstrings` | Spanish and Chichewa: 46 strings (Talk Mode chrome, the Settings first screen, the Tools and Edit menus); Japanese: every string, machine-translated and `needs_review` |
 | Speech | `SentenceEngine.speak` via `BoardLanguage.voice` | The profile voice if it speaks the language, else the best installed voice for it, else silence |
 | AI off | `SentenceEngine.canGenerateSentences` | Single words on any non-English board |
 | Locale-only words | `ConceptKey` | Type `ny:nsima`; stored `ny-nsima`, named "nsima" |
 | Label tool | `tools/apply_labels.py` | Board + labels.csv → labelled board |
-| Demo boards | `tools/localization/es-demo/`, `ny-demo/`, `brandis-board/` | Spanish (295 words, 40 page titles) and Chichewa (placeholder: 62 labels, ~175 Malawi-drawn pictures, 11 local words) |
+| Demo boards | `tools/localization/es-demo/`, `ny-demo/`, `ja-demo/`, `brandis-board/` | Spanish (295 words, 40 page titles), Chichewa (placeholder: 62 labels, ~175 Malawi-drawn pictures, 11 local words) and Japanese (machine-translated placeholder: row 1, home, the whole People page and the folders to renamed pages; 132 words, 39 page titles) |
 
 ## The kit format
 
@@ -203,9 +204,9 @@ board's pages heavily, a flavor is the wrong model and a forked board is right.
   and their pictures don't. Fix: render glyph tiles from the label (they are drawn in code
   already, `render_word_glyphs.py`) or show text-only on non-English boards.
 - **The import preview counts the navigation bar as a page** (80 for 79). Cosmetic.
-- **Only the first screen of Settings is in the catalog.** With "Settings Follow the Board's
-  Language" on, the Settings list, Quick Settings and the Tools menu change; pages below them stay
-  English until the Settings translation (§9).
+- **Spanish and Chichewa translate only the first screen of Settings.** With "Settings Follow
+  the Board's Language" on, the Settings list, Quick Settings and the Tools menu change; pages
+  below them stay English until the Settings translation (§9). Japanese covers every string.
 - **Short keys are shared.** "On" and "Off" are one catalog entry for every place they appear
   (the AI row and the Pictures segment), so a translation has to fit all of them. The Chichewa
   placeholder already truncates in the segment.

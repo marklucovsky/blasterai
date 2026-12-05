@@ -67,11 +67,11 @@ extension AdminView {
     }
 
     func voiceDisplayName(for identifier: String) -> String {
-        if identifier.isEmpty { return "System Default" }
+        if identifier.isEmpty { return String(localized: "System Default", in: locale) }
         if let voice = AVSpeechSynthesisVoice(identifier: identifier) {
             return voice.name
         }
-        return "Custom"
+        return String(localized: "Custom", in: locale)
     }
 
     // MARK: - Current Board

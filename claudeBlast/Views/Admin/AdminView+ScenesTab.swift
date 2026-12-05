@@ -485,7 +485,7 @@ enum BoardFilter: String, CaseIterable, Identifiable {
     case all, mine, builtIn, topics
     var id: String { rawValue }
 
-    var title: String {
+    var title: LocalizedStringResource {
         switch self {
         case .all: "All"
         case .mine: "Mine"
@@ -494,7 +494,7 @@ enum BoardFilter: String, CaseIterable, Identifiable {
         }
     }
 
-    var emptyText: String {
+    var emptyText: LocalizedStringResource {
         switch self {
         case .all: "No boards yet. Tap + to make one or bring one in."
         case .mine: "No boards of your own yet. Tap + to make one, or duplicate a built-in board."
@@ -510,6 +510,7 @@ enum BoardFilter: String, CaseIterable, Identifiable {
 struct BoardRow: View {
     let scene: BlasterScene
     var builtOn: SceneRow.TemplateNote? = nil
+    @Environment(\.locale) private var locale
 
     var body: some View {
         HStack(spacing: 10) {
@@ -561,22 +562,23 @@ struct BoardRow: View {
     /// "12 pages · Built-in", "12 pages · Mine · Nov 14",
     /// "12 pages · Shared by Greta, edited · Nov 14".
     private var detail: String {
-        var parts = ["\(scene.pages.count) page\(scene.pages.count == 1 ? "" : "s")"]
-        let edited = scene.isLocallyModified ? ", edited" : ""
+        var parts = [String(localized: "\(scene.pages.count) page\(scene.pages.count == 1 ? "" : "s")", in: locale)]
+        let edited = scene.isLocallyModified ? String(localized: ", edited", in: locale) : ""
         switch scene.provenance {
         case .firstParty:
-            parts.append("Built-in")
+            parts.append(String(localized: "Built-in", in: locale))
         case .local:
-            parts.append("Mine")
+            parts.append(String(localized: "Mine", in: locale))
         case .imported:
-            parts.append((scene.authorName.isEmpty ? "Shared" : "Shared by \(scene.authorName)") + edited)
+            parts.append((scene.authorName.isEmpty ? String(localized: "Shared", in: locale)
+                          : String(localized: "Shared by \(scene.authorName)", in: locale)) + edited)
         }
         if scene.provenance != .firstParty {
-            parts.append(scene.lastModified.formatted(.dateTime.month(.abbreviated).day()))
+            parts.append(scene.lastModified.formatted(.dateTime.month(.abbreviated).day().locale(locale)))
         }
         switch builtOn {
-        case .template(let name): parts.append("on \(name)")
-        case .missing(let name): parts.append("\(name) missing")
+        case .template(let name): parts.append(String(localized: "on \(name)", in: locale))
+        case .missing(let name): parts.append(String(localized: "\(name) missing", in: locale))
         case nil: break
         }
         return parts.joined(separator: " · ")

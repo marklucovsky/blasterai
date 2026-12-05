@@ -1,0 +1,179 @@
+# PLACEHOLDER Japanese labels for BlasterAI 60: row 1, home, and every word on the
+# People page and its Family / School people / Helpers folders, plus page titles.
+# Machine translation by Claude, NOT reviewed by a Japanese speaker or a Japanese
+# SLP. Words are mostly hiragana, as Japanese children's AAC boards usually are;
+# verbs are dictionary form, particles a separate tile where English has a word.
+# English function words with no Japanese equivalent (the, a, is) are rough
+# stand-ins. Words not listed stay in English. Build: see tools/apply_labels.py.
+key,label,says,english
+page:home,ホーム,,Home
+page:people,ひとたち,,People
+page:social,あいさつ,,Social
+page:feelings,きもち,,Feelings
+page:food,たべもの,,Food
+page:drinks,のみもの,,Drinks
+page:questions,しつもん,,Questions
+page:actions,うごき,,Actions
+page:i_page,わたし,,I
+page:describe,ようす,,Describe
+page:places,ばしょ,,Places
+page:time_when,じかん,,Time
+page:small_words,ちいさなことば,,Small words
+page:groups,もの,,Things
+page:play_activities,あそび,,Play
+page:colors_shapes,いろとかたち,,Colors & shapes
+page:weather,てんき,,Weather
+page:animals,どうぶつ,,Animals
+page:clothes,ふく,,Clothes
+page:body,からだ,,Body
+page:health,けんこう,,Health
+page:people_family,かぞく,,Family
+page:people_school,がっこうのひと,,School people
+page:people_helpers,しごとのひと,,Helpers & jobs
+page:food_breakfast,あさごはん,,Breakfast
+page:food_lunch_dinner,ごはん,,Lunch & dinner
+page:food_fruit,くだもの,,Fruit
+page:food_veggies,やさい,,Veggies
+page:food_snacks,おやつ,,Snacks & treats
+page:feelings_happy,うれしいきもち,,Happy feelings
+page:feelings_angry,おこったきもち,,Angry feelings
+page:feelings_sad,かなしいきもち,,Sad feelings
+page:feelings_worried,しんぱいなきもち,,Worried feelings
+page:feelings_body,からだのかんじ,,Body feelings
+page:social_hello_bye,こんにちは・バイバイ,,Hello & bye
+page:social_manners,マナー,,Manners
+page:actions_moving,うごく,,Moving
+page:actions_playing,あそぶ,,Playing
+page:actions_cooking,つくる・たべる,,Cooking & eating
+folder_hello_bye,こんにちは・バイバイ,,Hello & bye (folder)
+folder_manners,マナー,,Manners (folder)
+folder_cooking,つくる・たべる,,Cooking & eating (folder)
+folder_moving,うごく,,Moving (folder)
+folder_playing,あそぶ,,Playing (folder)
+folder_breakfast,あさごはん,,Breakfast (folder)
+folder_lunch_dinner,ごはん,,Lunch & dinner (folder)
+folder_fruit,くだもの,,Fruit (folder)
+folder_veggies,やさい,,Veggies (folder)
+folder_snacks,おやつ,,Snacks & treats (folder)
+folder_happy_feelings,うれしいきもち,,Happy feelings (folder)
+folder_angry_feelings,おこったきもち,,Angry feelings (folder)
+folder_sad_feelings,かなしいきもち,,Sad feelings (folder)
+folder_worried_feelings,しんぱいなきもち,,Worried feelings (folder)
+folder_body_feelings,からだのかんじ,,Body feelings (folder)
+colors,いろ,,colors
+weather,てんき,,weather
+animals,どうぶつ,,animals
+clothes,ふく,,clothes
+body,からだ,,body
+health,けんこう,,health
+people,ひとたち,,people
+question,しつもん,,question
+actions,うごき,,actions
+feelings,きもち,,feelings
+social,あいさつ,,social
+time,じかん,,time
+describe,ようす,,describe
+places,ばしょ,,places
+folder_small_words,ちいさなことば,,Small words
+groups,もの,,Things
+i,わたし,,I
+me,わたしを,,me
+my,わたしの,,my
+come,くる,,come
+go,いく,,go
+eat,たべる,,eat
+drink,のむ,,drink
+to,へ,,to
+some,すこし,,some
+don't,しないで,,don't
+he,かれ,,he
+she,かのじょ,,she
+it,それ,,it
+get,とる,,get
+want,ほしい,,want
+do,する,,do
+can,できる,,can
+for,のために,,for
+more,もっと,,more
+stop,やめて,,stop
+you,あなた,,you
+your,あなたの,,your
+that,あれ,,that
+help,てつだって,,help
+like,すき,,like
+read,よむ,,read
+put,おく,,put
+and,と,,and
+all,ぜんぶ,,all
+not,ない,,not
+we,わたしたち,,we
+they,かれら,,they
+this,これ,,this
+open,あける,,open
+watch,みる,,watch
+play,あそぶ,,play
+is,です,,is
+the,その,,the
+a,ひとつ,,a
+here,ここ,,here
+yes,はい,,yes
+all_done,おしまい,,all done
+no,いいえ,,no
+feel,かんじる,,feel
+make,つくる,,make
+look,みて,,look
+see,みえる,,see
+in,なか,,in
+on,うえ,,on
+up,あがる,,up
+brother,おにいちゃん,,brother
+sister,おねえちゃん,,sister
+baby,あかちゃん,,baby
+teacher,せんせい,,teacher
+student,せいと,,student
+nurse,かんごしさん,,nurse
+mom,おかあさん,,mom
+dad,おとうさん,,dad
+folder_family,かぞく,,family (folder)
+him,かれを,,him
+her,かのじょを,,her
+his,かれの,,his
+grandma,おばあちゃん,,grandma
+grandpa,おじいちゃん,,grandpa
+family,かぞく,,family
+school_people,がっこうのひと,,school people (folder)
+boy,おとこのこ,,boy
+girl,おんなのこ,,girl
+us,わたしたちを,,us
+them,かれらを,,them
+our,わたしたちの,,our
+their,かれらの,,their
+friend,ともだち,,friend
+mine,わたしのもの,,mine
+folder_helpers,しごとのひと,,helpers (folder)
+kid,こども,,kid
+man,おとこのひと,,man
+woman,おんなのひと,,woman
+person,ひと,,person
+aunt,おばさん,,aunt
+uncle,おじさん,,uncle
+cousin,いとこ,,cousin
+parent,おや,,parent
+son,むすこ,,son
+daughter,むすめ,,daughter
+stepmom,ぎりのおかあさん,,stepmom
+stepdad,ぎりのおとうさん,,stepdad
+classmate,クラスメート,,classmate
+principal,こうちょうせんせい,,principal
+aide,かいじょのせんせい,,aide
+bus_driver,バスのうんてんしゅ,,bus driver
+therapist,セラピスト,,therapist
+coach,コーチ,,coach
+doctor,おいしゃさん,,doctor
+dentist,はいしゃさん,,dentist
+police,おまわりさん,,police
+firefighter,しょうぼうし,,firefighter
+mail_carrier,ゆうびんやさん,,mail carrier
+cashier,レジのひと,,cashier
+waiter,てんいんさん,,waiter
+babysitter,ベビーシッター,,babysitter

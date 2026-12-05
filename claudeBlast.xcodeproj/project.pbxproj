@@ -151,6 +151,7 @@
 				Base,
 				es,
 				ny,
+				ja,
 			);
 			mainGroup = 56B2164A2F357AEC00A89419;
 			minimizedProjectReferenceProxies = 1;
