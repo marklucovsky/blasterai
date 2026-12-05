@@ -1302,7 +1302,7 @@ struct TileGridView: View {
     ///   compact rail has no room for.
     private func editMenuContent(withLevel: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(withLevel ? "Tools" : "Edit")
+            Text(withLevel ? LocalizedStringKey("Tools") : "Edit")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 16)
@@ -1381,7 +1381,7 @@ struct TileGridView: View {
                 }
             }
         } label: {
-            menuLabel("Message", value: engine.interactionMode == .singleWord ? "Single Words" : "Sentences",
+            menuLabel("Message", value: engine.interactionMode == .singleWord ? Text("Single Words") : Text("Sentences"),
                       systemImage: "text.bubble")
         }
     }
@@ -1418,7 +1418,7 @@ struct TileGridView: View {
                 }
             }
         } label: {
-            menuLabel("Board", value: activeScene?.name ?? "None",
+            menuLabel("Board", value: activeScene.map { Text(verbatim: $0.name) } ?? Text("None"),
                       systemImage: "square.grid.3x3")
         }
     }
@@ -1441,21 +1441,21 @@ struct TileGridView: View {
                 }
             }
         } label: {
-            menuLabel("Tile Style", value: ImageSetCatalog.displayName(for: imageResolver.activeSet),
+            menuLabel("Tile Style", value: Text(verbatim: ImageSetCatalog.displayName(for: imageResolver.activeSet)),
                       systemImage: "paintpalette")
         }
     }
 
     /// A menu row that names its setting and shows the current value, styled to
     /// match `caregiverMenuRow`.
-    private func menuLabel(_ title: String, value: String, systemImage: String) -> some View {
+    private func menuLabel(_ title: LocalizedStringKey, value: Text, systemImage: String) -> some View {
         HStack(spacing: 8) {
             // The setting's name never truncates; a long value does. "Tile
             // St…" beside a full "Playful 3D" was the wrong way round.
             Label(title, systemImage: systemImage)
                 .fixedSize()
             Spacer(minLength: 12)
-            Text(value)
+            value
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Image(systemName: "chevron.up.chevron.down")
@@ -1510,7 +1510,7 @@ struct TileGridView: View {
         .padding(.vertical, 8)
     }
 
-    private func caregiverMenuRow(_ title: String, systemImage: String,
+    private func caregiverMenuRow(_ title: LocalizedStringKey, systemImage: String,
                                   enabled: Bool = true,
                                   action: @escaping () -> Void) -> some View {
         Button(action: action) {

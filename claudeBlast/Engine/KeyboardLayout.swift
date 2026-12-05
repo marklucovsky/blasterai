@@ -12,6 +12,7 @@
 //
 
 import Foundation
+import SwiftUI
 
 /// One key: what it does, and how many key-widths it takes.
 struct KeyboardKey: Hashable, Identifiable {
@@ -212,8 +213,9 @@ enum KeyboardLayout: String, CaseIterable {
         [preferred, .calculator, .numbers, .qwerty, .abc].first { !inBar.contains($0) } ?? preferred
     }
 
-    /// The rail button's face when it opens this keyboard.
-    var railTitle: String {
+    /// The rail button's face when it opens this keyboard. Localized, as the
+    /// rest of the rail is.
+    var railTitle: LocalizedStringKey {
         switch self {
         case .qwerty: "Keyboard"
         case .abc: "ABC"

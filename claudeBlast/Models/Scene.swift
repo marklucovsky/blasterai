@@ -68,6 +68,20 @@ final class BlasterScene {
     /// The declared grid, typed. Nil when undeclared or unrecognised.
     var designedLayout: DesignedLayout? { DesignedLayout(rawValue: designedFor) }
 
+    /// The board's language, a BCP 47 tag (`"es"`, `"ny"`). Empty is English.
+    ///
+    /// Language belongs to the board, not the device or the profile: one iPad
+    /// can hold an English board and a Chichewa one (`docs/localization-impact.md`
+    /// §12.2). It sets Talk Mode's chrome locale, the voice (or silence) and
+    /// whether AI sentences are offered. Same schema rule as `designedFor`.
+    var languageRaw: String = ""
+
+    /// The board's language tag, `"en"` when unset.
+    var language: String { languageRaw.isEmpty ? "en" : languageRaw }
+
+    /// True for an English board, including one that never set a language.
+    var isEnglish: Bool { BoardLanguage.isEnglish(languageRaw) }
+
     // MARK: - Templates
 
     /// Other scenes can be built on this one (`TemplateChain`): its pages and
@@ -157,6 +171,7 @@ final class BlasterScene {
         hasher.update(data: Data(homePageKey.utf8))
         hasher.update(data: pagesData)
         if !designedFor.isEmpty { hasher.update(data: Data(designedFor.utf8)) }
+        if !languageRaw.isEmpty { hasher.update(data: Data("language:\(languageRaw)".utf8)) }
         // Same rule as designedFor: absent unless declared, so older scenes keep
         // their hash. The current level is state and never joins.
         if revealLevelCount > 0 {
@@ -719,6 +734,7 @@ final class BlasterScene {
         copy.pages = copiedPages(of: source, alsoShadowing: alsoShadowing)
         (copy.templateID, copy.ownRow) = copyBinding(of: source)
         copy.designedFor = source.designedFor
+        copy.languageRaw = source.languageRaw
         copy.revealLevelCount = source.revealLevelCount
         copy.revealLevel = source.revealLevel
         copy.systemSceneKey = ""            // ← user-owned from here on
@@ -866,6 +882,7 @@ final class BlasterScene {
         copy.pages = copiedPages(of: source)
         (copy.templateID, copy.ownRow) = copyBinding(of: source)
         copy.designedFor = source.designedFor
+        copy.languageRaw = source.languageRaw
         copy.revealLevelCount = source.revealLevelCount
         copy.revealLevel = source.revealLevel
         // A duplicate is a new, locally-owned scene: give it a fresh identity

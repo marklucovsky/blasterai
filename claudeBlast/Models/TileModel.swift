@@ -182,10 +182,14 @@ final class TileModel: Identifiable {
     /// Canonical tile key from arbitrary text: lowercased, trimmed, with internal
     /// whitespace collapsed to underscores. The key is the asset/reference id, so
     /// it must be stable and space-free; the human label lives in `displayName`.
+    /// A language-tagged word typed `ny:cow` (or `ny: cow`) is stored `ny-cow`
+    /// (`ConceptKey`).
     static func normalizeKey(_ raw: String) -> String {
-        raw.lowercased()
+        let joined = raw.lowercased()
+            .replacingOccurrences(of: #"\s*:\s*"#, with: ":", options: .regularExpression)
             .split(whereSeparator: { $0.isWhitespace })
             .joined(separator: "_")
+        return ConceptKey.stored(joined)
     }
 
     convenience init(key: String, wordClass: String) {

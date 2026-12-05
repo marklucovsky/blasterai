@@ -249,7 +249,7 @@ enum BoardCell {
                     // A word nobody has classed yet goes in as Unspecified,
                     // and the edit surfaces ask for its class from then on.
                     let new = BulkWordParser.Word(key: text, wordClass: VocabularyClasses.unspecified,
-                                                  displayName: text)
+                                                  displayName: ConceptKey.name(fromTyped: text))
                     plan.newWord = new
                     plan.entry.key = TileModel.normalizeKey(new.key)
                 case .ambiguous(let keys):
@@ -381,11 +381,12 @@ enum BoardCell {
     /// which `folderKey` finds again.
     static func format(_ entry: TileEntry, cover: (TileEntry) -> String? = { _ in nil }) -> String {
         if entry.isSpacer { return "" }
-        var word = entry.isAudible || entry.link.isEmpty ? entry.key : ""
+        let typedKey = ConceptKey.display(entry.key)
+        var word = entry.isAudible || entry.link.isEmpty ? typedKey : ""
         guard !entry.link.isEmpty else { return word }
         // A folder showing something other than its page's cover says so.
         if word.isEmpty, entry.link != TileToken.home, let cover = cover(entry), cover != entry.key {
-            word = "[\(entry.key)]"
+            word = "[\(typedKey)]"
         }
         let page: String
         if entry.link == TileToken.home {

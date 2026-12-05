@@ -768,6 +768,19 @@ struct SceneEditorView: View {
                             Text(designed.title).tag(designed.rawValue)
                         }
                     }
+                    // The board's language: Talk Mode's chrome, the voice (or
+                    // silence) and whether AI sentences are offered. See
+                    // `BoardLanguage`.
+                    Picker("Language", selection: $scene.languageRaw) {
+                        ForEach(BoardLanguage.options) { option in
+                            Text(option.name).tag(option.raw)
+                        }
+                        // A board imported with a language not on the list
+                        // still shows what it is.
+                        if !BoardLanguage.options.contains(where: { $0.raw == scene.languageRaw }) {
+                            Text(scene.languageRaw).tag(scene.languageRaw)
+                        }
+                    }
                     levelsRows
                     templateRows
                     navigationBarRows

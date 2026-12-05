@@ -116,6 +116,7 @@ enum SceneExporter {
             sceneVersion: scene.sceneVersion.isEmpty ? nil : scene.sceneVersion,
             authorName: scene.authorName.isEmpty ? nil : scene.authorName,
             designedFor: scene.designedFor.isEmpty ? nil : scene.designedFor,
+            language: scene.languageRaw.isEmpty ? nil : scene.languageRaw,
             revealLevels: scene.revealLevelCount > 0 ? scene.revealLevelCount : nil,
             revealLevel: scene.revealLevelCount > 0
                 ? min(max(level ?? scene.effectiveRevealLevel ?? 1, 1), scene.revealLevelCount) : nil,

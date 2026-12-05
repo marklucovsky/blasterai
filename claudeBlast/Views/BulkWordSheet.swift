@@ -46,7 +46,8 @@ enum BulkWordParser {
             // No class given: the word goes in Unspecified, to be classed later.
             let wordClass = cols.count >= 2 && !cols[1].isEmpty
                 ? cols[1].lowercased() : VocabularyClasses.unspecified
-            let displayName = (cols.count >= 3 && !cols[2].isEmpty) ? cols[2] : key
+            // `ny:nsima` is called "nsima": the tag is not part of its name.
+            let displayName = (cols.count >= 3 && !cols[2].isEmpty) ? cols[2] : ConceptKey.name(fromTyped: key)
             words.append(Word(key: key, wordClass: wordClass, displayName: displayName))
         }
         return (words, skipped)

@@ -1,0 +1,341 @@
+# Spanish labels for BlasterAI 60: row 1, home, and the people, social, feelings,
+# food, drinks, questions, actions and I pages. Written by Claude for the stage 4
+# demo, NOT yet reviewed by a Spanish-speaking SLP. Verbs are infinitives, adjectives
+# masculine singular (a board has one form per tile; inflection is a later problem).
+# Words not listed stay in English. Build: see tools/apply_labels.py.
+key,label,says,english
+page:home,Inicio,,Home
+page:people,Personas,,People
+page:social,Social,,Social
+page:feelings,Sentimientos,,Feelings
+page:food,Comida,,Food
+page:drinks,Bebidas,,Drinks
+page:questions,Preguntas,,Questions
+page:actions,Acciones,,Actions
+page:i_page,Yo,,I
+page:describe,Describir,,Describe
+page:places,Lugares,,Places
+page:time_when,Tiempo,,Time
+page:small_words,Palabritas,,Small words
+page:groups,Cosas,,Things
+page:actions_moving,Moverse,,Moving
+page:actions_taking_care,Cuidarse,,Taking care
+page:actions_talking,Hablar,,Talking
+page:actions_thinking,Pensar,,Thinking
+page:actions_playing,Jugar,,Playing
+page:actions_cooking,Cocinar y comer,,Cooking & eating
+page:actions_senses,Sentidos,,Senses
+page:actions_doing,Hacer cosas,,Doing
+page:people_family,Familia,,Family
+page:people_school,Gente de la escuela,,School people
+page:people_helpers,Ayudantes,,Helpers & jobs
+page:food_breakfast,Desayuno,,Breakfast
+page:food_lunch_dinner,Almuerzo y cena,,Lunch & dinner
+page:food_fruit,Frutas,,Fruit
+page:food_veggies,Verduras,,Veggies
+page:food_snacks,Meriendas y dulces,,Snacks & treats
+page:social_sounds,Sonidos,,Sounds
+page:social_hello_bye,Hola y adiós,,Hello & bye
+page:social_reactions,Reacciones,,Reactions
+page:social_manners,Modales,,Manners
+page:social_respond,Responder,,Respond
+page:feelings_happy,Sentimientos felices,,Happy feelings
+page:feelings_angry,Sentimientos de enojo,,Angry feelings
+page:feelings_sad,Sentimientos tristes,,Sad feelings
+page:feelings_worried,Preocupaciones,,Worried feelings
+page:feelings_body,El cuerpo,,Body feelings
+people,personas,,people
+question,preguntas,,question
+actions,acciones,,actions
+feelings,sentimientos,,feelings
+social,social,,social
+time,tiempo,,time
+describe,describir,,describe
+places,lugares,,places
+folder_small_words,palabritas,,Small words
+groups,cosas,,Things
+i,yo,,I
+me,me,,me
+my,mi,,my
+come,venir,,come
+go,ir,,go
+eat,comer,,eat
+drink,beber,,drink
+to,a,,to
+some,algo de,,some
+don't,no hagas,,don't
+he,él,,he
+she,ella,,she
+it,eso,,it
+get,conseguir,,get
+want,querer,,want
+do,hacer,,do
+can,poder,,can
+for,para,,for
+more,más,,more
+stop,para,,stop
+you,tú,,you
+your,tu,,your
+that,ese,,that
+help,ayudar,,help
+like,gustar,,like
+read,leer,,read
+put,poner,,put
+and,y,,and
+all,todo,,all
+not,no,,not
+we,nosotros,,we
+they,ellos,,they
+this,este,,this
+open,abrir,,open
+watch,mirar,,watch
+play,jugar,,play
+is,es,,is
+the,el,,the
+a,un,,a
+here,aquí,,here
+yes,sí,,yes
+all_done,terminé,,all done
+no,no,,no
+feel,sentir,,feel
+make,hacer,,make
+look,mirar,,look
+see,ver,,see
+in,en,,in
+on,encima,,on
+up,arriba,,up
+brother,hermano,,brother
+sister,hermana,,sister
+baby,bebé,,baby
+teacher,maestra,,teacher
+student,estudiante,,student
+nurse,enfermera,,nurse
+mom,mamá,,mom
+dad,papá,,dad
+folder_family,familia,,Family
+him,él,,him
+her,ella,,her
+his,su,,his
+grandma,abuela,,grandma
+grandpa,abuelo,,grandpa
+family,familia,,family
+school_people,gente de la escuela,,school people
+boy,niño,,boy
+girl,niña,,girl
+us,nosotros,,us
+them,ellos,,them
+our,nuestro,,our
+their,su,,their
+friend,amigo,,friend
+mine,mío,,mine
+folder_helpers,ayudantes,,Helpers & jobs
+kid,niño,,kid
+man,hombre,,man
+woman,mujer,,woman
+person,persona,,person
+hello,hola,,hello
+hi,hola,,hi
+whats_up,¿qué tal?,,whats up
+how_are_you,¿cómo estás?,,how are you
+bye,adiós,,bye
+goodbye,adiós,,goodbye
+see_you_later,hasta luego,,see you later
+goodnight,buenas noches,,goodnight
+folder_hello_bye,hola y adiós,,Hello & bye
+awesome,¡genial!,,awesome
+cool,¡qué chévere!,,cool
+great,¡muy bien!,,great
+funny,qué gracioso,,funny
+oh,¡oh!,,oh
+oh_my,"¡ay, Dios!",,oh my
+uh_oh,¡uy!,,uh oh
+no_way,¡no puede ser!,,no way
+folder_reactions,reacciones,,Reactions
+please,por favor,,please
+thank_you,gracias,,thank you
+youre_welcome,de nada,,youre welcome
+sorry,perdón,,sorry
+excuse_me,con permiso,,excuse me
+no_problem,no hay problema,,no problem
+never_mind,no importa,,never mind
+folder_manners,modales,,Manners
+i_love_you,te quiero,,I love you
+i_love_it,me encanta,,I love it
+give_me_five,¡choca esos cinco!,,give me five
+break,descanso,,break
+my_turn,me toca,,my turn
+your_turn,te toca,,your turn
+problem,problema,,problem
+folder_sounds,sonidos,,Sounds
+i_dont_know,no sé,,I don't know
+maybe,tal vez,,maybe
+okay,está bien,,okay
+sounds_good,me parece bien,,sounds good
+really,¿de verdad?,,really
+me_too,yo también,,me too
+folder_respond,responder,,Respond
+happy,feliz,,happy
+excited,emocionado,,excited
+silly,payaso,,silly
+proud,orgulloso,,proud
+okay_,bien,,okay
+calm,tranquilo,,calm
+safe,seguro,,safe
+brave,valiente,,brave
+folder_happy_feelings,sentimientos felices,,Happy feelings
+angry,enojado,,angry
+mad,furioso,,mad
+grumpy,gruñón,,grumpy
+frustrated,frustrado,,frustrated
+jealous,celoso,,jealous
+bored,aburrido,,bored
+curious,curioso,,curious
+strong,fuerte,,strong
+folder_angry_feelings,sentimientos de enojo,,Angry feelings
+sad,triste,,sad
+upset,disgustado,,upset
+lonely,solo,,lonely
+disappointed,decepcionado,,disappointed
+shy,tímido,,shy
+embarrassed,avergonzado,,embarrassed
+surprised,sorprendido,,surprised
+confused,confundido,,confused
+folder_sad_feelings,sentimientos tristes,,Sad feelings
+scared,asustado,,scared
+afraid,con miedo,,afraid
+nervous,nervioso,,nervous
+worried,preocupado,,worried
+a_little,un poco,,a little
+kind_of,más o menos,,kind of
+very,muy,,very
+too,demasiado,,too
+folder_worried_feelings,preocupaciones,,Worried feelings
+sick,enfermo,,sick
+hurt,me duele,,hurt
+dizzy,mareado,,dizzy
+weak,débil,,weak
+hungry,con hambre,,hungry
+thirsty,con sed,,thirsty
+tired,cansado,,tired
+folder_body_feelings,el cuerpo,,Body feelings
+apple,manzana,,apple
+banana,plátano,,banana
+grapes,uvas,,grapes
+strawberry,fresa,,strawberry
+orange,naranja,,orange
+snack,merienda,,snack
+folder_breakfast,desayuno,,Breakfast
+sandwich,sándwich,,sandwich
+pizza,pizza,,pizza
+nuggets,nuggets,,nuggets
+fries,papas fritas,,fries
+macaroni,macarrones,,macaroni
+hot_dog,perro caliente,,hot dog
+hamburger,hamburguesa,,hamburger
+fruit,fruta,,fruit
+folder_lunch_dinner,almuerzo y cena,,Lunch & dinner
+cereal,cereal,,cereal
+pancakes,panqueques,,pancakes
+eggs,huevos,,eggs
+toast,pan tostado,,toast
+yogurt,yogur,,yogurt
+carrot,zanahoria,,carrot
+corn,maíz,,corn
+potato,papa,,potato
+folder_fruit,frutas,,Fruit
+goldfish_cracker,galletitas de pececito,,goldfish cracker
+fruit_snack,gomitas de fruta,,fruit snack
+popcorn,palomitas,,popcorn
+cookie,galleta,,cookie
+chocolate,chocolate,,chocolate
+cheese,queso,,cheese
+crackers,galletas saladas,,crackers
+chips,papitas,,chips
+folder_veggies,verduras,,Veggies
+yummy,¡qué rico!,,yummy
+yucky,¡qué asco!,,yucky
+veggie,verdura,,veggie
+bread,pan,,bread
+ice_cream,helado,,ice cream
+folder_snacks,meriendas y dulces,,Snacks & treats
+chocolate_milk,leche con chocolate,,chocolate milk
+drinks,bebidas,,drinks
+ice_cubes,cubitos de hielo,,ice cubes
+iced_tea,té helado,,iced tea
+juice,jugo,,juice
+lemonade,limonada,,lemonade
+milk,leche,,milk
+milkshake,batido,,milkshake
+soda,refresco,,soda
+water,agua,,water
+cup,vaso,,cup
+hot_chocolate,chocolate caliente,,hot chocolate
+smoothie,licuado,,smoothie
+coffee,café,,coffee
+straw,popote,,straw
+bottle,botella,,bottle
+ice,hielo,,ice
+who,¿quién?,,who
+what,¿qué?,,what
+where,¿dónde?,,where
+when,¿cuándo?,,when
+why,¿por qué?,,why
+how,¿cómo?,,how
+which,¿cuál?,,which
+whose,¿de quién?,,whose
+how_many,¿cuántos?,,how many
+how_much,¿cuánto?,,how much
+what_time,¿qué hora es?,,what time
+how_old,¿cuántos años?,,how old
+could,podría,,could
+will,va a,,will
+is_it,¿es?,,is it
+can_i,¿puedo?,,can I
+are_you,¿estás?,,are you
+do_you,¿tú…?,,do you
+are,son,,are
+was,era,,was
+would,quisiera,,would
+can_you,¿puedes?,,can you
+what_happened,¿qué pasó?,,what happened
+whats_that,¿qué es eso?,,what's that
+whats_wrong,¿qué pasa?,,what's wrong
+why_not,¿por qué no?,,why not
+walk,caminar,,walk
+run,correr,,run
+jump,saltar,,jump
+folder_cooking,cocinar y comer,,Cooking & eating
+folder_moving,moverse,,Moving
+am,soy,,am
+need,necesitar,,need
+have,tener,,have
+folder_senses,sentidos,,Senses
+folder_taking_care,cuidarse,,Taking care
+write,escribir,,write
+draw,dibujar,,draw
+color,colorear,,color
+try,intentar,,try
+folder_doing,hacer cosas,,Doing
+folder_talking,hablar,,Talking
+give,dar,,give
+take,tomar,,take
+close,cerrar,,close
+find,encontrar,,find
+lose,perder,,lose
+folder_thinking,pensar,,Thinking
+sit,sentarse,,sit
+stand,pararse,,stand
+sleep,dormir,,sleep
+wait,esperar,,wait
+hear,oír,,hear
+folder_playing,jugar,,Playing
+gonna,voy a,,gonna
+folder_toys,juguetes,,Toys
+wanna,quiero,,wanna
+have_to,tengo que,,have to
+cant,no puedo,,can't
+folder_games,juegos,,Games
+think,pensar,,think
+know,saber,,know
+love,amar,,love
+let_me,déjame,,let me

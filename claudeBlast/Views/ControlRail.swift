@@ -13,7 +13,9 @@ import SwiftUI
 enum RailItem: String, CaseIterable {
     case home, back, me, keyboard, search, edit, levels, childMode, tools
 
-    var title: String {
+    /// A localized key, not a `String`: the rail is Talk Mode chrome and reads
+    /// in the board's language (`Localizable.xcstrings`, §12.3).
+    var title: LocalizedStringKey {
         switch self {
         case .home: "Home"
         case .back: "Back"
@@ -182,7 +184,7 @@ struct ControlRail<Menu: View, EditMenu: View>: View {
                        onLongPress: { isMenuOpen = true })
                 .popover(isPresented: $isMenuOpen,
                          arrowEdge: vertical ? .trailing : .bottom) {
-                    menu().presentationCompactAdaptation(.popover)
+                    menu().inSetupLocale().presentationCompactAdaptation(.popover)
                 }
         } else if item == .edit || item == .tools {
             RailButton(item: item, half: half, slot: side, isEnabled: isEnabled(item),
@@ -190,7 +192,7 @@ struct ControlRail<Menu: View, EditMenu: View>: View {
                        action: { isEditMenuOpen = true })
                 .popover(isPresented: $isEditMenuOpen,
                          arrowEdge: vertical ? .trailing : .bottom) {
-                    editMenu().presentationCompactAdaptation(.popover)
+                    editMenu().inSetupLocale().presentationCompactAdaptation(.popover)
                 }
         } else {
             RailButton(item: item, half: half, slot: side, isEnabled: isEnabled(item),
@@ -212,14 +214,14 @@ private struct RailButton: View {
     var isBadged = false
     /// A face other than the item's own: the Keyboard button opening the
     /// calculator says so.
-    var title: String? = nil
+    var title: LocalizedStringKey? = nil
     var image: String? = nil
     let action: () -> Void
     var onLongPress: (() -> Void)?
 
     @State private var isPressed = false
 
-    private var shownTitle: String { title ?? item.title }
+    private var shownTitle: LocalizedStringKey { title ?? item.title }
     private var shownImage: String { image ?? item.systemImage }
 
     private var glyph: CGFloat { slot * (half ? 0.2 : 0.3) }

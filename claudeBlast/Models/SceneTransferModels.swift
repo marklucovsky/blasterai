@@ -237,6 +237,9 @@ struct ExportableScene: Codable {
     /// The grid the scene was designed for, e.g. `"ipad-10x6"`. Optional and
     /// ignored by older builds, so the format version does not change.
     var designedFor: String? = nil
+    /// The board's language, a BCP 47 tag (`BlasterScene.languageRaw`). Absent
+    /// for English; older builds ignore it.
+    var language: String? = nil
     /// Graded reveal. The file carries every level's words; `revealLevel` is
     /// the level it opens at — the sharer's current level unless they chose
     /// another when sharing. Both absent when the scene has no levels.
@@ -271,7 +274,7 @@ struct ExportableScene: Codable {
         case comment = "_comment"
         case version, name, description, homePageKey
         case id, slug, sceneVersion, authorName
-        case designedFor
+        case designedFor, language
         case revealLevels, revealLevel
         case isTemplate, templateID, modified, templates, includes, topics
         case tiles, pages

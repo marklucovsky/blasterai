@@ -8,6 +8,7 @@
 //  that BlasterAI 60 ships both.
 //
 
+import SwiftUI
 import Testing
 import SwiftData
 import Foundation

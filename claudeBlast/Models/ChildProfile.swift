@@ -280,9 +280,11 @@ final class ChildProfile {
     /// See `docs/localization-impact.md` §7.2 and `docs/final-countdown-plan.md`
     /// gate 8.
     ///
-    /// Note that scene-level language needs no field at all: `BlasterScene`
-    /// stores its pages as inline JSON, so per-page and per-tile language
-    /// tagging can be added at any time at zero promotion cost.
+    /// Superseded 2026-12-04: language belongs to the **board**
+    /// (`BlasterScene.languageRaw`, `docs/localization-impact.md` §12.2), so a
+    /// household can keep an English board and a Chichewa one side by side.
+    /// This field stays in the synced schema (it cannot be removed) and nothing
+    /// reads it.
     var languageRaw: String = ""
     /// Brown's Stage of syntactic development for this child. Raw values
     /// `"I"`, `"II-III"`, `"IV+"`; the typed accessor and its enum arrive in 3E.

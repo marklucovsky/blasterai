@@ -445,6 +445,9 @@ enum SceneImporter {
         // Only a grid this build knows; an unknown one is treated as undeclared.
         let incomingDesignedFor = exportable.designedFor
             .flatMap(DesignedLayout.init(rawValue:))?.rawValue ?? ""
+        // Any tag is kept, listed or not: the board says what language it is.
+        let incomingLanguage = exportable.language?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 
         // Levels, clamped to what this build supports. A new copy opens at the
         // file's level, and so does "Replace Mine with the Update" — the receiver
@@ -485,6 +488,7 @@ enum SceneImporter {
             s.pages = pages
             s.ownRow = importedRow
             s.designedFor = incomingDesignedFor
+            s.languageRaw = incomingLanguage
             applyLevels(s, takeFileLevel: takeFileLevel)
             applyTemplateFields(s)
         }
@@ -520,6 +524,7 @@ enum SceneImporter {
                 fork.pages = pages
                 fork.ownRow = importedRow
                 fork.designedFor = incomingDesignedFor
+                fork.languageRaw = incomingLanguage
                 applyLevels(fork)
                 // A fork is a new scene: built on the same template, but not
                 // one itself (its id is not the one others are built on).
@@ -553,6 +558,7 @@ enum SceneImporter {
             newScene.pages = pages
             newScene.ownRow = importedRow
             newScene.designedFor = incomingDesignedFor
+            newScene.languageRaw = incomingLanguage
             applyLevels(newScene)
             applyTemplateFields(newScene)
             newScene.importedContentHash = newScene.contentHash

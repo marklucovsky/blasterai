@@ -25,6 +25,8 @@ struct SceneJSON: Codable {
     let isDefault: Bool
     /// `DesignedLayout.rawValue`, e.g. `"ipad-10x6"`. Absent = undeclared.
     var designedFor: String? = nil
+    /// The board's language (`BlasterScene.languageRaw`). Absent = English.
+    var language: String? = nil
     /// Graded reveal: how many levels the board declares, and the level a newly
     /// installed board starts at (the top when absent). After that the level is
     /// the caregiver's, and a bundle update never moves it. Absent count means

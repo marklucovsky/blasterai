@@ -112,6 +112,10 @@ nonisolated enum AppSettingsKey {
     /// `KeyboardLayout.rawValue` the rail's Keyboard button opens. QWERTY
     /// unless chosen. Device-local.
     static let keyboardDefault       = "keyboard_default"
+    /// Settings › Advanced: Setup and Settings follow the active board's
+    /// language, not the device's. Talk Mode always follows the board.
+    /// See `docs/localization-impact.md` §12.3.
+    static let uiFollowsBoardLanguage = "ui_follows_board_language"
     /// Tint the sign keys (+ − × ÷ = < >) on the numbers page, as vowels
     /// are tinted on the letters. On unless turned off. Device-local.
     static let keyboardHighlightSigns = "keyboard_highlight_signs"

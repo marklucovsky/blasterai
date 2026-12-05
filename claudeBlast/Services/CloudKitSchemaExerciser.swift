@@ -172,6 +172,7 @@ enum CloudKitSchemaExerciser {
             scene.sourceURL = marker
             scene.importedContentHash = marker
             scene.designedFor = marker
+            scene.languageRaw = marker
             scene.templateID = marker
             scene.isTemplate = true
             scene.isCarriedTemplate = true
