@@ -1,0 +1,683 @@
+{
+  "@type" : "application/vnd.claudeblast.scene+json",
+  "_comment" : "This is a Blaster AAC board file. Tap the share icon and choose \"Blaster\" to import.",
+  "description" : "prototype board for spreadsheet based development",
+  "designedFor" : "ipad-10x6",
+  "homePageKey" : "home",
+  "id" : "65c4a6d5-611f-41d4-8426-b7bbc0f284fd/malawi-base",
+  "isTemplate" : true,
+  "modified" : 818136245.916074,
+  "name" : "malawi-base",
+  "pages" : [
+    {
+      "key" : "home",
+      "tiles" : [
+        {
+          "isAudible" : true,
+          "key" : "yes",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "more",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "good",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#26862e78",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "different",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "bad",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "finished",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "no",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#92aa05b7",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#0ef6535d",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "hello",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "bye",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "here",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#f7490966",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#9889162f",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "bathroom",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "hurt",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "help",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#c13ebdd9",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#5165756f",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "me",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "we",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "look",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "get",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "stop",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "see",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "hear",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "need",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#869aba15",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#127f8c23",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "you",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "them",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "play",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "make",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "sleep",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "love",
+          "link" : "people",
+          "linkColor" : "verb"
+        },
+        {
+          "isAudible" : true,
+          "key" : "sing",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "wash",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#5ebfc2ed",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#4d6e5c8b",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "he",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "this",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "want",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "drink",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "go",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "come",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "say",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "pray",
+          "link" : ""
+        }
+      ]
+    },
+    {
+      "key" : "people",
+      "tiles" : [
+        {
+          "isAudible" : true,
+          "key" : "brother",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "sister",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "baby",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "teacher",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "student",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "nurse",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "mom",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "dad",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#e6a50c97",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#0056c5e5",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "he",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "she",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "him",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "her",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "his",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "grandma",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "grandpa",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "family",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#d206de03",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#03673e6e",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "boy",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "girl",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "us",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "them",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "our",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "their",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "friend",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "mine",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#ad97a9c9",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#c8bc8980",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "we",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "they",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "kid",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "man",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "woman",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "person",
+          "link" : ""
+        }
+      ]
+    },
+    {
+      "key" : "groups",
+      "tiles" : [
+        {
+          "isAudible" : true,
+          "key" : "dog",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "cat",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "tow_truck",
+          "link" : ""
+        }
+      ]
+    },
+    {
+      "key" : "food",
+      "tiles" : [
+        {
+          "isAudible" : true,
+          "key" : "caviar",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "toast",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "cheese",
+          "link" : ""
+        }
+      ]
+    },
+    {
+      "key" : "locations",
+      "tiles" : [
+        {
+          "isAudible" : true,
+          "key" : "playground",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "grandmas_house",
+          "link" : ""
+        }
+      ]
+    },
+    {
+      "key" : "describe",
+      "tiles" : [
+        {
+          "isAudible" : true,
+          "key" : "red",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "white",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "blue",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#50bc26cb",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#5995613b",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#7df6d34d",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#5714b0be",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#c461e705",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#968fe0ea",
+          "link" : ""
+        },
+        {
+          "isAudible" : false,
+          "key" : "<spacer>#674c38f0",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "first",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "next",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "last",
+          "link" : ""
+        }
+      ]
+    },
+    {
+      "key" : "actions",
+      "tiles" : [
+        {
+          "isAudible" : true,
+          "key" : "run",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "jump",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "walk",
+          "link" : ""
+        }
+      ]
+    },
+    {
+      "key" : "questions",
+      "tiles" : [
+        {
+          "isAudible" : true,
+          "key" : "who",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "what",
+          "link" : ""
+        },
+        {
+          "isAudible" : true,
+          "key" : "where",
+          "link" : ""
+        }
+      ]
+    },
+    {
+      "barPlacement" : "bottom",
+      "key" : "<row>",
+      "tiles" : [
+        {
+          "isAudible" : false,
+          "key" : "keyboard",
+          "link" : "<system>:keyboard",
+          "linkColor" : "wayfinding"
+        },
+        {
+          "isAudible" : false,
+          "key" : "people",
+          "link" : "people",
+          "linkColor" : "pronoun"
+        },
+        {
+          "isAudible" : false,
+          "key" : "groups",
+          "link" : "groups",
+          "linkColor" : "wayfinding"
+        },
+        {
+          "isAudible" : false,
+          "key" : "eat",
+          "link" : "food",
+          "linkColor" : "wayfinding"
+        },
+        {
+          "isAudible" : false,
+          "key" : "places",
+          "link" : "locations",
+          "linkColor" : "wayfinding"
+        },
+        {
+          "isAudible" : false,
+          "key" : "describe",
+          "link" : "describe",
+          "linkColor" : "adjective"
+        },
+        {
+          "isAudible" : false,
+          "key" : "actions",
+          "link" : "actions",
+          "linkColor" : "wayfinding"
+        },
+        {
+          "isAudible" : false,
+          "key" : "question",
+          "link" : "questions",
+          "linkColor" : "wayfinding"
+        }
+      ]
+    }
+  ],
+  "sceneVersion" : "1.0.0",
+  "slug" : "malawi-base",
+  "tiles" : [
+    {
+      "displayName" : "finished",
+      "key" : "finished",
+      "wordClass" : "actions"
+    },
+    {
+      "displayName" : "tow truck",
+      "key" : "tow_truck",
+      "wordClass" : "unspecified"
+    },
+    {
+      "displayName" : "caviar",
+      "key" : "caviar",
+      "wordClass" : "unspecified"
+    }
+  ],
+  "version" : "1.0.0"
+}

@@ -56,7 +56,7 @@ is the package that carries them, plus the rules for who writes what.
 | AI off | `SentenceEngine.canGenerateSentences` | Single words on any non-English board |
 | Locale-only words | `ConceptKey` | Type `ny:nsima`; stored `ny-nsima`, named "nsima" |
 | Label tool | `tools/apply_labels.py` | Board + labels.csv → labelled board |
-| Demo boards | `tools/localization/es-demo/`, `ny-demo/` | Spanish (295 words, 40 page titles) and Chichewa (29 words, placeholder) |
+| Demo boards | `tools/localization/es-demo/`, `ny-demo/`, `brandis-board/` | Spanish (295 words, 40 page titles) and Chichewa (placeholder: 62 labels, ~175 Malawi-drawn pictures, 11 local words) |
 
 ## The kit format
 
@@ -95,14 +95,24 @@ chichewa-malawi/
 ### labels.csv
 
 ```
-key,label,says,english
-page:food,Chakudya,,Food
-eat,kudya,,eat
+key,label,says,english,art,as
+page:food,Chakudya,,Food,,
+eat,kudya,,eat,art/eat.heic,
+he,,,he,art/he.heic,
+pizza,nsima,,pizza,art/nsima.heic,nsima
 ```
 
 - `key`: a concept id, or `page:<key>` for a page title.
 - `label`: the Name shown and, while Says follows it, spoken.
 - `says`: reserved for stage 5. Must be empty today; the tool refuses it.
+- `art` (optional): a picture file, relative to the CSV, that this board uses for the word.
+  The tool copies the word into the board under `<language>-<key>` and points that word's
+  placements at the copy, so the picture changes on this board only. If the label is blank,
+  only the picture changes and the word keeps its English name.
+- `as` (optional, requires `art`): a local word that takes the English word's cells. The
+  pizza row above makes the word `ny-nsima`, named "nsima", in every cell that held pizza.
+- Carried words keep their part of speech (`partOfSpeech` in the board file), so a redrawn
+  pronoun stays pronoun-coloured.
 - Any other column (`english`, `note`) is for reviewers and is ignored.
 - `#` lines are comments; the demo files use them for the placeholder warning.
 
@@ -161,7 +171,16 @@ board's pages heavily, a flavor is the wrong model and a forked board is right.
 ### Malawi (Chichewa)
 
 - **Labels:** the team writes `labels.csv` against BlasterAI 60, starting with the home page
-  and the core folders. The demo's 29 placeholder rows show the shape.
+  and the core folders. The demo's placeholder rows show the shape.
+- **Pictures:** the demo carries about 175 tiles drawn in the Malawi probe's style
+  (`docs/imageset-malawi-log.md`, round 3) through the `art` column, and 11 local foods and
+  places through `as`. It's a hack for the demo: the pictures live in one board file
+  (4.5 MB), not in an image set, so the team can see their board before a set exists.
+- **Two Chichewa demo boards.** `ny-demo/BlasterAI60-ny` is the whole system board with a
+  small set localized (every tile fully populated, the people pages most of all).
+  `brandis-board/` is Brandi's spreadsheet board and nothing else: her cells as she wrote
+  them (`brandis-board-source.blasterboard`, exported from her sheet), with the same
+  treatment and 21 more drawn tiles (sing, pray, wash, bathroom…), sharing `ny-demo/art/`.
 - **Voice:** none on iOS, so taps are silent. Stage 5 (recorded audio) is the fix; the kit's
   `audio/` folder is where it lands.
 - **Chrome:** the catalog's Chichewa entries are placeholders and marked `needs_review`. The

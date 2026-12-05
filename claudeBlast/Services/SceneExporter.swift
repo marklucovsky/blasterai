@@ -178,7 +178,8 @@ enum SceneExporter {
             art: variants.isEmpty ? nil : variants,
             // Only when it points somewhere else. An alias equal to the key is
             // the default and carrying it would be noise in every file.
-            bundleImage: tile.bundleImage == tile.key ? nil : tile.bundleImage
+            bundleImage: tile.bundleImage == tile.key ? nil : tile.bundleImage,
+            partOfSpeech: tile.partOfSpeechRaw.isEmpty ? nil : tile.partOfSpeechRaw
         )
     }
 

@@ -137,9 +137,16 @@ struct ExportableTile: Codable {
     /// Written only when it differs from `key`, so the common case costs nothing
     /// and an older file's absence means exactly what it should: no alias.
     var bundleImage: String?
+    /// `TileModel.partOfSpeechRaw`: the word's type, which picks its colour.
+    ///
+    /// A custom word's type is either a therapist's correction or the
+    /// classifier's answer, and without it an imported word falls back to its
+    /// class's default, so a pronoun arrives orange and "stop" arrives green.
+    /// Written only when set; an older file's absence means "derive it".
+    var partOfSpeech: String?
 
     enum CodingKeys: String, CodingKey {
-        case key, wordClass, displayName, imageData, art, bundleImage
+        case key, wordClass, displayName, imageData, art, bundleImage, partOfSpeech
     }
 }
 

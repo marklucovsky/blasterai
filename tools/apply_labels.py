@@ -47,6 +47,22 @@ Lines starting with `#` are comments. A blank label leaves that word alone.
     eat,comer,,eat
     i,yo,,I
 
+An optional `art` column swaps a word's picture **on this board only**: a
+path, relative to the CSV, to a HEIC or PNG of at most 512 px and 600 KB. The
+board's placements of that word move to a word of its own, `<language>-<key>`
+(`ny-mom`, typed `ny:mom`; `ConceptKey`), which the file carries with that
+picture as Playful 3D art, so BlasterAI 60 and every other board keep theirs.
+It is how the Malawi demo shows its redrawn people, homes and food before a
+Malawi image set exists (`docs/imageset-malawi-log.md`); it is a demo device,
+not how a localized set ships (`docs/design-localized-image-sets.md`).
+
+With art, an optional `as` column puts a local word in the English word's cells
+instead: `pizza,nsima,,pizza,art/nsima.heic,nsima` moves this board's pizza
+placements to `ny-nsima`, named "nsima", with that picture. The board then
+offers nsima where BlasterAI 60 offers pizza; every other board keeps pizza.
+An art row may leave the label blank: the picture changes and the word keeps
+its English name, counted with the words that stay English.
+
 THE SOURCE BOARD
 ----------------
 `BlasterAI60.blasterboard` is the shipping board exported whole. Rebuild it from
@@ -56,15 +72,21 @@ the app's own bundle with the test that checks it exports whole:
       -only-testing:claudeBlastTests/SerialTests/BoardLanguageTests test
 """
 import argparse
+import base64
 import copy
 import csv
 import io
 import json
+import struct
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = ROOT / "claudeBlast" / "Resources" / "page_templates.json"
+VOCABULARY = ROOT / "claudeBlast" / "Resources" / "vocabulary.json"
+PARTS_OF_SPEECH = ROOT / "claudeBlast" / "Resources" / "parts_of_speech.json"
+ART_SET = "playful_3d"          # ImageSetID.playful3D: the set the demo art was drawn from
+MAX_ART_BYTES = 600 * 1024      # BlasterSceneFormat.maxImageDataSize
 ROW_PAGE_KEY = "<row>"
 ID_AUTHORITY = "localization-kit"
 SYSTEM_SUFFIX = " - System Supplied"
@@ -82,15 +104,20 @@ def read_labels(text):
     for row in reader:
         key = (row.get("key") or "").strip()
         label = (row.get("label") or "").strip()
-        if not key or not label:
-            continue
+        art = (row.get("art") or "").strip()
         if key.startswith("page:"):
-            pages[key[len("page:"):]] = label
+            if label:
+                pages[key[len("page:"):]] = label
+            continue
+        if not key or not (label or art):
             continue
         if key in words:
             raise SystemExit(f"labels: {key} appears twice")
         says = (row.get("says") or "").strip()
-        words[key] = {"label": label, "says": says}
+        local = (row.get("as") or "").strip()
+        if local and not art:
+            raise SystemExit(f"labels: {key} names a local word ({local}) but no art for it")
+        words[key] = {"label": label, "says": says, "art": art, "as": local}
     return words, pages
 
 
@@ -120,8 +147,24 @@ def slugify(name):
     return "".join(out) or "board"
 
 
-def apply(board, words, pages, language, name=None, templates=None, description=None):
-    """A labelled copy of `board`, and the keys left in English."""
+def art_key(language, key, local=""):
+    """The board's own word for a key whose picture it swaps: `ny-mom`, or
+    `ny-nsima` when the row puts a local word (`as`) in its cells."""
+    return f"{language}-{local or key}"
+
+
+def apply(board, words, pages, language, name=None, templates=None, description=None,
+          art=None, word_classes=None, names=None, parts=None):
+    """A labelled copy of `board`, and the keys left in English.
+
+    `art` maps a key to its picture's bytes; those placements move to the
+    board's own word (`art_key`), carried in the file's `tiles`, named by its
+    label or, for a picture-only row, by `names` (the English word), and
+    keeping the English word's part of speech (`parts`) so its colour holds."""
+    art = art or {}
+    names = names or {}
+    parts = parts or {}
+    word_classes = word_classes or {}
     out = copy.deepcopy(board)
     if templates is not None and not any(p["key"] == ROW_PAGE_KEY for p in out["pages"]):
         out["pages"].append(own_row(templates))
@@ -135,10 +178,28 @@ def apply(board, words, pages, language, name=None, templates=None, description=
             if not key or key.startswith(SPACER_PREFIX):
                 continue
             row = words.get(key)
-            if row is None:
+            if row is None or not row["label"]:
                 unlabelled.add(key)
+            if row is None:
                 continue
-            tile["label"] = row["label"]
+            if row["label"]:
+                tile["label"] = row["label"]
+            if key in art:
+                tile["key"] = art_key(language, key, row.get("as", ""))
+
+    if art:
+        carried = {t["key"]: t for t in out.get("tiles") or []}
+        for key, data in sorted(art.items()):
+            own = art_key(language, key, words[key].get("as", ""))
+            carried[own] = {
+                "key": own,
+                "wordClass": word_classes.get(key, "unspecified"),
+                "displayName": words[key]["label"] or names.get(key, key.replace("_", " ").strip()),
+                "art": [{"imageSet": ART_SET, "imageData": base64.b64encode(data).decode("ascii")}],
+            }
+            if key in parts:
+                carried[own]["partOfSpeech"] = parts[key]
+        out["tiles"] = [carried[k] for k in sorted(carried)]
 
     name = name or board["name"].removesuffix(SYSTEM_SUFFIX)
     slug = slugify(name)
@@ -160,6 +221,8 @@ def main(argv=None):
     ap.add_argument("--name")
     ap.add_argument("--description")
     ap.add_argument("--no-row", action="store_true", help="do not give the board its own navigation bar")
+    ap.add_argument("--not-template", action="store_true",
+                    help="import as a board you can use, even if the source was a template")
     ap.add_argument("-o", "--out")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args(argv)
@@ -175,17 +238,48 @@ def main(argv=None):
     if any(w["says"] for w in words.values()):
         raise SystemExit("labels: the says column is reserved for stage 5; leave it empty")
     templates = None if args.no_row else json.loads(TEMPLATES.read_text())
-    out, unlabelled = apply(board, words, pages, args.language, args.name, templates, args.description)
+    art = {k: read_art(Path(args.labels).parent / w["art"]) for k, w in words.items() if w["art"]}
+    vocabulary = json.loads(VOCABULARY.read_text()) if art else []
+    # A word the board brought with it (a spreadsheet's `finished, actions`)
+    # keeps the class it came with; the bundled vocabulary covers the rest.
+    word_classes = {t["key"]: t["wordClass"] for t in board.get("tiles") or []
+                    if t.get("wordClass") not in (None, "", "unspecified")}
+    word_classes.update({t["key"]: t["wordClass"] for t in vocabulary})
+    # TileModelCodable.resolvedLabel: the label, else the key with spaces.
+    names = {t["key"]: t.get("label") or t["key"].replace("_", " ").strip() for t in vocabulary}
+    parts = ({key: pos for pos, keys in json.loads(PARTS_OF_SPEECH.read_text()).items() for key in keys}
+             if art else {})
+    out, unlabelled = apply(board, words, pages, args.language, args.name, templates, args.description,
+                            art, word_classes, names, parts)
+    if args.not_template:
+        out["isTemplate"] = False
 
-    used = {t.get("key") for p in out["pages"] for t in p["tiles"]}
+    used = {t.get("key") for p in out["pages"] for t in p["tiles"]} | set(art)
     unused = sorted(set(words) - used)
     Path(args.out).write_text(json.dumps(out, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
     placements = sum(1 for p in out["pages"] for t in p["tiles"] if "label" in t)
     print(f"{args.out}: {placements} placements labelled, {len(words)} words, {len(pages)} page titles")
     if unused:
         print(f"  {len(unused)} labelled words are not on the board: {' '.join(unused)}")
+    if art:
+        print(f"  {len(art)} pictures swapped on this board: {' '.join(sorted(art))}")
     print(f"  {len(unlabelled)} words stay in English")
     return 0
+
+
+def read_art(path):
+    """A picture's bytes, refused when the app would refuse it on import."""
+    data = path.read_bytes()
+    if len(data) > MAX_ART_BYTES:
+        raise SystemExit(f"art: {path} is {len(data) // 1024} KB; the limit is {MAX_ART_BYTES // 1024} KB")
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        width, height = struct.unpack(">II", data[16:24])
+        if max(width, height) > 512:
+            raise SystemExit(f"art: {path} is {width}x{height}; scale it to 512 px "
+                             f"(sips -Z 512 -s format heic IN --out OUT.heic)")
+    elif data[4:12] not in (b"ftypheic", b"ftypmif1", b"ftypheix"):
+        raise SystemExit(f"art: {path} is neither PNG nor HEIC")
+    return data
 
 
 def self_test():
@@ -223,6 +317,32 @@ def self_test():
     assert sum(p["key"] == ROW_PAGE_KEY for p in again["pages"]) == 1, "the row is added once"
     out2, _ = apply(board, words, pages, "es")
     assert out2["name"] == "BlasterAI 60", "the system suffix is dropped"
+    swapped, _ = apply(board, words, pages, "ny", "B", templates, art={"eat": b"pic"},
+                       word_classes={"eat": "actions"})
+    home2, food2 = swapped["pages"][0], swapped["pages"][1]
+    assert home2["tiles"][0]["key"] == "ny-eat" and food2["tiles"][0]["key"] == "ny-eat", \
+        "a swapped picture moves every placement to the board's own word"
+    assert home2["tiles"][0]["label"] == "comer"
+    assert swapped["tiles"] == [{"key": "ny-eat", "wordClass": "actions", "displayName": "comer",
+                                 "art": [{"imageSet": ART_SET, "imageData": "cGlj"}]}], swapped["tiles"]
+    assert "tiles" not in out, "no art, no carried words"
+    local_words, _ = read_labels("key,label,says,art,as\neat,nsima,,x.heic,nsima\n")
+    local, _ = apply(board, local_words, {}, "ny", "B", art={"eat": b"pic"})
+    assert local["pages"][1]["tiles"][0] == {"key": "ny-nsima", "label": "nsima", "link": "",
+                                             "isAudible": True}, local["pages"][1]["tiles"][0]
+    assert [t["key"] for t in local["tiles"]] == ["ny-nsima"]
+    pic_words, _ = read_labels("key,label,art\neat,,x.heic\n")
+    pic, pic_left = apply(board, pic_words, {}, "ny", "B", art={"eat": b"pic"}, names={"eat": "eat"})
+    assert "label" not in pic["pages"][1]["tiles"][0] and pic["pages"][1]["tiles"][0]["key"] == "ny-eat"
+    assert pic["tiles"][0]["displayName"] == "eat" and "eat" in pic_left, "a picture-only row stays English"
+    assert "partOfSpeech" not in pic["tiles"][0]
+    typed, _ = apply(board, pic_words, {}, "ny", "B", art={"eat": b"pic"}, parts={"eat": "verb"})
+    assert typed["tiles"][0]["partOfSpeech"] == "verb", "the colour comes along"
+    try:
+        read_labels("key,label,as\neat,nsima,nsima\n")
+        raise AssertionError("a local word with no art was accepted")
+    except SystemExit:
+        pass
     try:
         read_labels("key,english\neat,eat\n")
         raise AssertionError("a file without a label column is refused")
