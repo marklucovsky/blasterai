@@ -204,8 +204,12 @@ enum PackImporter {
             FetchDescriptor<ReceivedPack>(predicate: #Predicate { $0.packID == pack.id })
         ).first
 
+        // A pack updates the pictures it brought itself, and fills gaps;
+        // anything else held here is kept (see `TileArtVariant.importAction`).
         let existingVariants = (try? context.fetch(FetchDescriptor<TileArtVariant>())) ?? []
-        var heldVariants = Set(existingVariants.map { "\($0.tileKey)|\($0.imageSetRaw)" })
+        var heldVariants = Dictionary(existingVariants.map { ("\($0.tileKey)|\($0.imageSetRaw)", $0) },
+                                      uniquingKeysWith: { first, _ in first })
+        let source = "pack:\(pack.id)"
 
         var newWordCount = 0
         var existingWordCount = 0
@@ -252,12 +256,21 @@ enum PackImporter {
                 // fills the slot the reader will look in.
                 let artKey = tile.artKey
                 let slot = "\(artKey)|\(entry.imageSet)"
-                guard !heldVariants.contains(slot) else { continue }
-                TileArtVariant.upsert(tileKey: artKey,
-                                      imageSet: ImageSetID(entry.imageSet),
-                                      imageData: decoded,
-                                      context: context)
-                heldVariants.insert(slot)
+                let held = heldVariants[slot]
+                switch TileArtVariant.importAction(held: held, incoming: decoded, source: source) {
+                case .fill, .update:
+                    break
+                case .same:
+                    if let held, held.sourceID.isEmpty { held.sourceID = source }
+                    continue
+                case .differs:
+                    continue
+                }
+                heldVariants[slot] = TileArtVariant.upsert(tileKey: artKey,
+                                                           imageSet: ImageSetID(entry.imageSet),
+                                                           imageData: decoded,
+                                                           source: source,
+                                                           context: context)
                 if !artUpdatedKeys.contains(word.key) { artUpdatedKeys.append(word.key) }
             }
         }

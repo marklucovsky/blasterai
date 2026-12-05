@@ -89,6 +89,17 @@ extension View {
     func inSetupLocale() -> some View { modifier(SetupLocaleModifier()) }
 }
 
+extension String {
+    /// `String(localized:)` in `locale`'s language rather than the app's: text
+    /// built in code, which a `Text` cannot look up on its own, still follows
+    /// the environment's locale (Setup's, when it follows the board).
+    init(localized resource: LocalizedStringResource, in locale: Locale) {
+        var resource = resource
+        resource.locale = locale
+        self.init(localized: resource)
+    }
+}
+
 private struct SetupLocaleModifier: ViewModifier {
     @Environment(\.setupLocale) private var setupLocale
     @Environment(\.locale) private var locale

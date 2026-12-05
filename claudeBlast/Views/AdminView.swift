@@ -42,6 +42,7 @@ struct AdminView: View {
     var cacheMissCount: Int { metricTotal(subjectType: "sentence", eventType: .used) }
     @Environment(\.modelContext) var modelContext
     @Environment(SentenceEngine.self) var sentenceEngine
+    @Environment(\.locale) var locale
 
     // API key lives in the Keychain (per-device, non-synced). @State seeds
     // from the vault when the view is constructed; writes flow through

@@ -458,8 +458,16 @@ struct TileGridEditor<Cell: View>: View {
     private func anchorHintBar(_ mode: AnchorMove) -> some View {
         HStack(spacing: 12) {
             Image(systemName: "hand.point.up.left").foregroundStyle(.tint)
-            Text("Tap a tile to move \(selectedKeys.count) \(mode == .before ? "before" : "after") it")
-                .font(.subheadline)
+            // Two whole sentences, not a spliced "before"/"after": the
+            // word order differs by language.
+            Group {
+                if mode == .before {
+                    Text("Tap a tile to move \(selectedKeys.count) before it")
+                } else {
+                    Text("Tap a tile to move \(selectedKeys.count) after it")
+                }
+            }
+            .font(.subheadline)
             Spacer()
             Button("Cancel") { anchorMode = nil }
         }

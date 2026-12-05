@@ -143,13 +143,24 @@ enum SceneImporter {
         /// On the device WITH a custom image, and the file carries a (different)
         /// one → needs the importer's consent; never replaced without it.
         let collisions: [ExportableTile]
+        /// Words whose per-set art differs from a picture this device holds that
+        /// this board did not supply — the caregiver's own, another board's, or
+        /// stored before sources were recorded. Kept unless the importer chooses
+        /// the board's pictures (`replaceArt`). A board's own earlier pictures
+        /// are not listed: an update replaces those without asking.
+        var artChanges: [ExportableTile] = []
     }
 
     /// Categorize the file's custom tiles against the device's tiles. Word
     /// identity (key/displayName/wordClass) is never changed by import; this only
     /// governs images.
-    static func analyze(_ exportable: ExportableScene, deviceTiles: [TileModel]) -> ImportAnalysis {
+    static func analyze(_ exportable: ExportableScene, deviceTiles: [TileModel],
+                        variants: [TileArtVariant] = []) -> ImportAnalysis {
         let lookup = Dictionary(deviceTiles.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+        let held = Dictionary(variants.map { ("\($0.tileKey)|\($0.imageSetRaw)", $0) },
+                              uniquingKeysWith: { first, _ in first })
+        let source = exportable.id ?? ""
+        var artChanges: [ExportableTile] = []
         var newWords: [ExportableTile] = []
         var fillWords: [ExportableTile] = []
         var collisions: [ExportableTile] = []
@@ -166,8 +177,25 @@ enum SceneImporter {
             } else {
                 newWords.append(tile)
             }
+            let artKey = artKey(for: tile, device: lookup[tile.key])
+            let differs = (tile.art ?? []).contains { entry in
+                guard let data = Data(base64Encoded: entry.imageData), !data.isEmpty else { return false }
+                return TileArtVariant.importAction(held: held["\(artKey)|\(entry.imageSet)"],
+                                                   incoming: data, source: source) == .differs
+            }
+            if differs { artChanges.append(tile) }
         }
-        return ImportAnalysis(newWords: newWords, fillWords: fillWords, collisions: collisions)
+        return ImportAnalysis(newWords: newWords, fillWords: fillWords, collisions: collisions,
+                              artChanges: artChanges)
+    }
+
+    /// The key a tile's picture is stored under. A page cover arrives as
+    /// `page_farm` aliasing `packcover_farm`; storing under `page_farm` put the
+    /// sender's art where the recipient never looks, so a shared board reported
+    /// the same covers missing art forever.
+    static func artKey(for incoming: ExportableTile, device: TileModel?) -> String {
+        device?.artKey
+            ?? (incoming.bundleImage?.isEmpty == false ? incoming.bundleImage! : incoming.key)
     }
 
     /// Install a template carried inside a scene's file (`ExportableScene.templates`).
@@ -247,6 +275,7 @@ enum SceneImporter {
                            context: ModelContext,
                            sourceURL: String = "",
                            acceptedImageCollisions: Set<String> = [],
+                           replaceArt: Bool = false,
                            resolution: SceneImportResolution? = nil,
                            asCarried: Bool = false) throws -> ImportResult {
         let decoder = JSONDecoder()
@@ -285,6 +314,27 @@ enum SceneImporter {
             try installIncluded(included, context: context, sourceURL: sourceURL)
         }
 
+        // The board's id, which is also where its pictures come from.
+        let incomingID = exportable.id ?? ""
+
+        // Dedupe by sceneID: a scene already present with the same id is the SAME
+        // published scene — refresh it in place (upgrade to the incoming version)
+        // rather than piling up duplicate imports. Local flags (isActive/isDefault)
+        // and the receiver's own `receivedLabel` are preserved.
+        let existing: BlasterScene? = incomingID.isEmpty ? nil : (try? context.fetch(
+            FetchDescriptor<BlasterScene>(predicate: #Predicate { $0.sceneID == incomingID })
+        ))?.first
+
+        // Has the receiver edited their existing copy since importing it?
+        let isModified = existing.map {
+            $0.importedContentHash.isEmpty || $0.contentHash != $0.importedContentHash
+        } ?? false
+
+        // Pictures are replaced only when this import is the one that lands.
+        // An edited copy that is kept (or not yet decided on) keeps its
+        // pictures too; so does a fork, which leaves the edited copy beside it.
+        let artMayReplace = !(existing != nil && isModified && resolution != .takeUpdate)
+
         // Fetch existing tiles + categorize the file's custom tiles.
         let deviceTiles = try context.fetch(FetchDescriptor<TileModel>())
         var tileLookup = Dictionary(deviceTiles.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
@@ -305,10 +355,12 @@ enum SceneImporter {
             return decoded
         }
 
-        // Which (key, set) pairs already hold art on this device, so incoming
-        // variants can fill gaps without ever overwriting the recipient's own.
+        // What this device holds per (picture, set), and where it came from:
+        // a gap is filled, this board's own earlier picture is updated, and
+        // anything else is replaced only with the importer's consent.
         let existingVariants = (try? context.fetch(FetchDescriptor<TileArtVariant>())) ?? []
-        var heldVariants = Set(existingVariants.map { "\($0.tileKey)|\($0.imageSetRaw)" })
+        var heldVariants = Dictionary(existingVariants.map { ("\($0.tileKey)|\($0.imageSetRaw)", $0) },
+                                      uniquingKeysWith: { first, _ in first })
 
         /// Apply a tile's per-set art.
         ///
@@ -336,22 +388,29 @@ enum SceneImporter {
                     if !oversizedImages.contains(incoming.key) { oversizedImages.append(incoming.key) }
                     continue
                 }
-                // Fill-if-absent. The recipient's own art for a set always wins;
-                // there is no consent prompt for canonical art because nothing is
-                // ever taken away.
-                // Keyed by the picture. A page cover arrives as `page_farm`
-                // aliasing `packcover_farm`; storing under `page_farm` put the
-                // sender's art where the recipient never looks, so a shared
-                // board reported the same covers missing art forever.
-                let artKey = tileLookup[incoming.key]?.artKey
-                    ?? (incoming.bundleImage?.isEmpty == false ? incoming.bundleImage! : incoming.key)
+                let artKey = Self.artKey(for: incoming, device: tileLookup[incoming.key])
                 let slot = "\(artKey)|\(entry.imageSet)"
-                guard !heldVariants.contains(slot) else { continue }
-                TileArtVariant.upsert(tileKey: artKey,
-                                      imageSet: ImageSetID(entry.imageSet),
-                                      imageData: decoded,
-                                      context: context)
-                heldVariants.insert(slot)
+                let held = heldVariants[slot]
+                switch TileArtVariant.importAction(held: held, incoming: decoded, source: incomingID) {
+                case .fill:
+                    break
+                case .update:
+                    guard artMayReplace else { continue }
+                case .differs:
+                    guard artMayReplace, replaceArt else { continue }
+                case .same:
+                    // Already this picture. One stored before sources were
+                    // recorded is adopted, so this board's next update reaches it.
+                    if let held, held.sourceID.isEmpty, !incomingID.isEmpty, artMayReplace {
+                        held.sourceID = incomingID
+                    }
+                    continue
+                }
+                heldVariants[slot] = TileArtVariant.upsert(tileKey: artKey,
+                                                           imageSet: ImageSetID(entry.imageSet),
+                                                           imageData: decoded,
+                                                           source: incomingID,
+                                                           context: context)
                 if !imageUpdatedKeys.contains(incoming.key) { imageUpdatedKeys.append(incoming.key) }
             }
         }
@@ -436,23 +495,10 @@ enum SceneImporter {
         let importedRow = pages.first { $0.key == BlasterScene.rowPageKey }
 
         // Decentralized identity carried in the file (absent on legacy exports).
-        let incomingID = exportable.id ?? ""
         let incomingSlug = exportable.slug ?? (incomingID.isEmpty ? "" : SceneIdentity.slug(from: exportable.name))
         let incomingVersion = exportable.sceneVersion ?? ""
         let incomingAuthor = exportable.authorName ?? ""
 
-        // Dedupe by sceneID: a scene already present with the same id is the SAME
-        // published scene — refresh it in place (upgrade to the incoming version)
-        // rather than piling up duplicate imports. Local flags (isActive/isDefault)
-        // and the receiver's own `receivedLabel` are preserved.
-        let existing: BlasterScene? = incomingID.isEmpty ? nil : (try? context.fetch(
-            FetchDescriptor<BlasterScene>(predicate: #Predicate { $0.sceneID == incomingID })
-        ))?.first
-
-        // Has the receiver edited their existing copy since importing it?
-        let isModified = existing.map {
-            $0.importedContentHash.isEmpty || $0.contentHash != $0.importedContentHash
-        } ?? false
 
         // Only a grid this build knows; an unknown one is treated as undeclared.
         let incomingDesignedFor = exportable.designedFor

@@ -56,6 +56,14 @@ It is how the Malawi demo shows its redrawn people, homes and food before a
 Malawi image set exists (`docs/imageset-malawi-log.md`); it is a demo device,
 not how a localized set ships (`docs/design-localized-image-sets.md`).
 
+`--more-art SET=DIR` (repeatable) carries a second drawing of every art row's
+picture for another image set: `DIR/<the art file's name>`, DIR relative to the
+CSV. `--more-art classic=art-classic` gives each `ny-` word Classic art beside
+its Playful 3D art. One Classic entry serves all three Classic tones: the app
+looks for a word's art in the active set, then in Classic
+(`ImageSetID.universalBackfill`), so Medium and Dark find it there, and a
+picture that draws its own skin tones should not be repeated per tone.
+
 With art, an optional `as` column puts a local word in the English word's cells
 instead: `pizza,nsima,,pizza,art/nsima.heic,nsima` moves this board's pizza
 placements to `ny-nsima`, named "nsima", with that picture. The board then
@@ -154,14 +162,16 @@ def art_key(language, key, local=""):
 
 
 def apply(board, words, pages, language, name=None, templates=None, description=None,
-          art=None, word_classes=None, names=None, parts=None):
+          art=None, word_classes=None, names=None, parts=None, more_art=None):
     """A labelled copy of `board`, and the keys left in English.
 
     `art` maps a key to its picture's bytes; those placements move to the
     board's own word (`art_key`), carried in the file's `tiles`, named by its
     label or, for a picture-only row, by `names` (the English word), and
-    keeping the English word's part of speech (`parts`) so its colour holds."""
+    keeping the English word's part of speech (`parts`) so its colour holds.
+    `more_art` maps a key to further `(imageSet, bytes)` drawings of it."""
     art = art or {}
+    more_art = more_art or {}
     names = names or {}
     parts = parts or {}
     word_classes = word_classes or {}
@@ -195,7 +205,8 @@ def apply(board, words, pages, language, name=None, templates=None, description=
                 "key": own,
                 "wordClass": word_classes.get(key, "unspecified"),
                 "displayName": words[key]["label"] or names.get(key, key.replace("_", " ").strip()),
-                "art": [{"imageSet": ART_SET, "imageData": base64.b64encode(data).decode("ascii")}],
+                "art": [{"imageSet": image_set, "imageData": base64.b64encode(pic).decode("ascii")}
+                        for image_set, pic in [(ART_SET, data), *more_art.get(key, [])]],
             }
             if key in parts:
                 carried[own]["partOfSpeech"] = parts[key]
@@ -223,6 +234,9 @@ def main(argv=None):
     ap.add_argument("--no-row", action="store_true", help="do not give the board its own navigation bar")
     ap.add_argument("--not-template", action="store_true",
                     help="import as a board you can use, even if the source was a template")
+    ap.add_argument("--more-art", action="append", default=[], metavar="SET=DIR",
+                    help="also carry DIR/<art file name> as SET's art for every art row "
+                         "(DIR relative to the CSV), e.g. classic=art-classic")
     ap.add_argument("-o", "--out")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args(argv)
@@ -239,6 +253,17 @@ def main(argv=None):
         raise SystemExit("labels: the says column is reserved for stage 5; leave it empty")
     templates = None if args.no_row else json.loads(TEMPLATES.read_text())
     art = {k: read_art(Path(args.labels).parent / w["art"]) for k, w in words.items() if w["art"]}
+    more_art = {}
+    for spec in args.more_art:
+        image_set, _, folder = spec.partition("=")
+        if not (image_set and folder) or image_set == ART_SET:
+            ap.error(f"--more-art {spec}: expected SET=DIR, SET not {ART_SET}")
+        for k, w in words.items():
+            if w["art"]:
+                pic = Path(args.labels).parent / folder / Path(w["art"]).name
+                if not pic.exists():
+                    raise SystemExit(f"art: {k} has no {image_set} drawing at {pic}")
+                more_art.setdefault(k, []).append((image_set, read_art(pic)))
     vocabulary = json.loads(VOCABULARY.read_text()) if art else []
     # A word the board brought with it (a spreadsheet's `finished, actions`)
     # keeps the class it came with; the bundled vocabulary covers the rest.
@@ -250,7 +275,7 @@ def main(argv=None):
     parts = ({key: pos for pos, keys in json.loads(PARTS_OF_SPEECH.read_text()).items() for key in keys}
              if art else {})
     out, unlabelled = apply(board, words, pages, args.language, args.name, templates, args.description,
-                            art, word_classes, names, parts)
+                            art, word_classes, names, parts, more_art)
     if args.not_template:
         out["isTemplate"] = False
 
@@ -263,6 +288,8 @@ def main(argv=None):
         print(f"  {len(unused)} labelled words are not on the board: {' '.join(unused)}")
     if art:
         print(f"  {len(art)} pictures swapped on this board: {' '.join(sorted(art))}")
+    for spec in args.more_art:
+        print(f"  each also drawn for {spec.partition('=')[0]}")
     print(f"  {len(unlabelled)} words stay in English")
     return 0
 
@@ -338,6 +365,11 @@ def self_test():
     assert "partOfSpeech" not in pic["tiles"][0]
     typed, _ = apply(board, pic_words, {}, "ny", "B", art={"eat": b"pic"}, parts={"eat": "verb"})
     assert typed["tiles"][0]["partOfSpeech"] == "verb", "the colour comes along"
+    two, _ = apply(board, pic_words, {}, "ny", "B", art={"eat": b"pic"},
+                   more_art={"eat": [("classic", b"cls")]})
+    assert two["tiles"][0]["art"] == [{"imageSet": ART_SET, "imageData": "cGlj"},
+                                      {"imageSet": "classic", "imageData": "Y2xz"}], \
+        "a second drawing rides beside the first, keyed by its set"
     try:
         read_labels("key,label,as\neat,nsima,nsima\n")
         raise AssertionError("a local word with no art was accepted")

@@ -104,9 +104,9 @@ struct ImageSetID: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
 
 extension ImageSetID {
     var descriptor: ImageSetDescriptor? { ImageSetCatalog.descriptor(for: self) }
-    var displayName: String { descriptor?.displayName ?? rawValue }
+    var displayName: String { descriptor?.localizedName ?? rawValue }
     var shortName: String { descriptor?.shortName ?? rawValue }
-    var summary: String { descriptor?.summary ?? "" }
+    var summary: String { descriptor.map { String(localized: String.LocalizationValue($0.summary)) } ?? "" }
     var isShippable: Bool { descriptor?.isShippable ?? false }
     var isSystemOwned: Bool { descriptor?.isSystemOwned ?? false }
 
@@ -224,6 +224,9 @@ struct ImageSetDescriptor: Identifiable, Hashable, Sendable {
     let variantIndex: Int
 
     var isSystemOwned: Bool { !systemSetKey.isEmpty }
+    /// `displayName` in the UI language. The English name stays the identity
+    /// TileScript matches against; this is only for showing.
+    var localizedName: String { String(localized: String.LocalizationValue(displayName)) }
     var slug: String { id.rawValue }
     var acceptsNewWords: Bool { isGenerationTarget && !stylePromptKey.isEmpty }
     var isStyleBase: Bool { variantIndex == 0 }
@@ -254,7 +257,7 @@ struct TileStyle: Identifiable, Hashable, Sendable {
     var base: ImageSetDescriptor { variants[0] }
     var setIDs: [ImageSetID] { variants.map(\.id) }
     /// "Classic" — what a caregiver calls the family, not any one variant.
-    var displayName: String { base.styleName }
+    var displayName: String { String(localized: String.LocalizationValue(base.styleName)) }
 
     /// The variants to produce when `set` is the one a caregiver actually uses,
     /// or every variant when `set` belongs to some other style (or is nil).
@@ -501,6 +504,6 @@ enum ImageSetCatalog {
     }
 
     static func displayName(for id: ImageSetID) -> String {
-        descriptor(for: id)?.displayName ?? id.rawValue
+        descriptor(for: id)?.localizedName ?? id.rawValue
     }
 }

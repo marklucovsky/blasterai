@@ -89,7 +89,8 @@ enum BrownsStage: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var label: String { "Stage \(rawValue)" }
+    var label: String { String(localized: labelResource) }
+    var labelResource: LocalizedStringResource { "Stage \(rawValue)" }
 
     /// Whether a tray chip carries its picture, or just the word.
     ///

@@ -1432,7 +1432,8 @@ struct TileGridView: View {
                 Button {
                     setTileStyle(set.id)
                 } label: {
-                    let name = set.isShippable ? set.displayName : "\(set.displayName) (incomplete)"
+                    let name: LocalizedStringKey = set.isShippable ? LocalizedStringKey(set.displayName)
+                        : "\(Text(LocalizedStringKey(set.displayName))) (incomplete)"
                     if set.id == imageResolver.activeSet {
                         Label(name, systemImage: "checkmark")
                     } else {
@@ -1441,7 +1442,7 @@ struct TileGridView: View {
                 }
             }
         } label: {
-            menuLabel("Tile Style", value: Text(verbatim: ImageSetCatalog.displayName(for: imageResolver.activeSet)),
+            menuLabel("Tile Style", value: Text(LocalizedStringKey(imageResolver.activeSet.descriptor?.displayName ?? imageResolver.activeSet.rawValue)),
                       systemImage: "paintpalette")
         }
     }

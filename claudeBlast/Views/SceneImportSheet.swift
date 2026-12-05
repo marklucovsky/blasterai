@@ -19,6 +19,7 @@ struct SceneImportSheet: View {
     let onDismiss: () -> Void
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.locale) private var locale
     @Environment(TileImageResolver.self) private var resolver
 
     @State private var preview: ExportableScene?
@@ -39,6 +40,10 @@ struct SceneImportSheet: View {
     @State private var deviceImage: [String: UIImage] = [:]
     /// Per-collision choice: true = take the shared image, false = keep yours.
     @State private var useShared: [String: Bool] = [:]
+    /// Words whose pictures here differ and were not brought by this board.
+    @State private var artChanges: [ExportableTile] = []
+    /// Take the board's pictures for `artChanges`. Off: yours are kept.
+    @State private var replaceArt = false
 
     /// Conflict detected before writing (an update to a locally-edited scene).
     @State private var conflict: SceneImporter.SceneImportConflict = .none
@@ -119,7 +124,19 @@ struct SceneImportSheet: View {
                     }
                 }
 
-                if newWords.isEmpty && fillWords.isEmpty && collisions.isEmpty {
+                if !artChanges.isEmpty {
+                    Section {
+                        thumbStrip(artChanges)
+                        Toggle("Use the board's pictures", isOn: $replaceArt)
+                    } header: {
+                        Label("\(artChanges.count) word\(artChanges.count == 1 ? " has" : "s have") a different picture here",
+                              systemImage: "photo.on.rectangle.angled")
+                    } footer: {
+                        Text("These pictures were made on this device or came from another board. They are kept unless you turn this on. Pictures this board brought before are updated without asking.")
+                    }
+                }
+
+                if newWords.isEmpty && fillWords.isEmpty && collisions.isEmpty && artChanges.isEmpty {
                     Section {
                         Label("No vocabulary changes — everything is already on this device.",
                               systemImage: "checkmark.circle")
@@ -185,11 +202,11 @@ struct SceneImportSheet: View {
         case .none:
             return nil
         case .modifiedExisting(let name):
-            return ("You've edited your copy of \u{201C}\(name)\u{201D}",
-                    "This file is a newer version. Choose what to do with your edited copy:")
+            return (String(localized: "You've edited your copy of \u{201C}\(name)\u{201D}", in: locale),
+                    String(localized: "This file is a newer version. Choose what to do with your edited copy:", in: locale))
         case .neverImported(let name):
-            return ("\u{201C}\(name)\u{201D} is already on this device",
-                    "This file is another version of it. Choose what to do with the one you have:")
+            return (String(localized: "\u{201C}\(name)\u{201D} is already on this device", in: locale),
+                    String(localized: "This file is another version of it. Choose what to do with the one you have:", in: locale))
         }
     }
 
@@ -290,7 +307,7 @@ struct SceneImportSheet: View {
         let problems = problems(result)
         let isClean = problems.isEmpty
         VStack(alignment: .leading, spacing: 4) {
-            Label(isClean ? bannerTitle(result) : "\(bannerTitle(result)) — check this one",
+            Label(isClean ? bannerTitle(result) : String(localized: "\(bannerTitle(result)) — check this one", in: locale),
                   systemImage: isClean ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                 .foregroundStyle(isClean ? .green : .orange).font(.headline)
             if result.wasUpdate {
@@ -364,10 +381,12 @@ struct SceneImportSheet: View {
             levelChange = SceneImporter.levelChange(for: data, context: modelContext)
 
             let deviceTiles = (try? modelContext.fetch(FetchDescriptor<TileModel>())) ?? []
-            let analysis = SceneImporter.analyze(scene, deviceTiles: deviceTiles)
+            let variants = (try? modelContext.fetch(FetchDescriptor<TileArtVariant>())) ?? []
+            let analysis = SceneImporter.analyze(scene, deviceTiles: deviceTiles, variants: variants)
             newWords = analysis.newWords
             fillWords = analysis.fillWords
             collisions = analysis.collisions
+            artChanges = analysis.artChanges
 
             let byKey = Dictionary(deviceTiles.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
             for tile in collisions {
@@ -391,9 +410,13 @@ struct SceneImportSheet: View {
                 data, context: modelContext,
                 sourceURL: url.scheme == "https" ? url.absoluteString : "",
                 acceptedImageCollisions: accepted,
+                replaceArt: replaceArt,
                 resolution: resolution)
-            // Re-render any tiles whose image was filled or replaced.
+            // Re-render any tiles whose image was filled or replaced. Per-set
+            // art is cached under the picture's key, which may be an alias, so
+            // a replaced picture clears the whole art cache.
             for key in result.imageUpdatedKeys { resolver.invalidatePhoto(for: key) }
+            if !result.imageUpdatedKeys.isEmpty { resolver.invalidateSyncedArt() }
             // And drop the art-alias table: an imported scene mints tiles whose
             // picture lives under another key — every page link for a bundled
             // pack points at `packcover_<slug>`. The table is loaded once, so
@@ -461,9 +484,9 @@ struct SceneImportSheet: View {
 
     private func bannerTitle(_ result: SceneImporter.ImportResult) -> String {
         switch lastResolution {
-        case .keepMine: return "Kept Your Version"
-        case .keepBoth: return "Imported as a Copy"
-        default:        return result.wasUpdate ? "Updated" : "Imported"
+        case .keepMine: return String(localized: "Kept Your Version", in: locale)
+        case .keepBoth: return String(localized: "Imported as a Copy", in: locale)
+        default:        return String(localized: result.wasUpdate ? "Updated" : "Imported", in: locale)
         }
     }
 

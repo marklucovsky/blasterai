@@ -67,7 +67,8 @@ Base Playful 3D, model `gpt-image-2.6-sunburst`, medium quality, Mark's key.
 | 2 | 16 | $0.86 | Chitenje prints varied in the style prompt; skin tones and prints named for four people; reference pack frozen from round 1: `teacher`, `boy`, `house`, `dinner` |
 | 3 | 170 | $9.15 | The Chichewa demo board's pictures: people, pronouns, feelings, social, 11 Malawian foods and places; 10 redrawn (see [Round 3](#round-3-the-chichewa-demo)) |
 | 4 | 21 | $1.13 | Brandi's board (`tools/localization/brandis-board/`): the words her spreadsheet uses that round 3 hadn't drawn (verbs, object pronouns, places) |
-| **Total** | 223 drawn | **$12.00** | |
+| 5 | 209 | $11.52 | Every demo picture again with Classic as the base (`malawi_classic`): 8 anchor draws, 198 tiles, 3 redrawn (see [Round 5](#round-5-classic)) |
+| **Total** | 432 drawn | **$23.52** | |
 
 ### Round 1
 
@@ -121,6 +122,35 @@ Round 3 drew art for the stage 4 Chichewa demo board (`tools/localization/ny-dem
 - **One shirt for everybody.** Unnamed boys and men default to a blue shirt, so a page of people reads as one person. Clothing colour belongs in the subject line, the same as the print.
 - **Derived tiles need their own redraw.** `your_turn` is a `draw_series` edit of `my_turn` in the master set, so generation copied Playful 3D's picture. The demo uses Malawi's `my_turn`, mirrored.
 - **A carried word needs its part of speech.** No word class says pronoun or negation, so the board's redrawn `he` or `no` lost its Fitzgerald colour on import. The board format now carries `partOfSpeech` (see the [kit spec](design-localization-kit.md)).
+
+### Round 5: Classic
+
+The demo boards carried only Playful 3D pictures, so a caregiver on Classic saw them anyway. Round 5 drew the same 198 pictures (every file in `ny-demo/art/`, same subjects) in Classic's style, into `ny-demo/art-classic/`.
+
+- **Base: Classic, seeded from Classic Dark.** `derive_set.py` only knows Classic Light as a base, and the three tones share one style prompt, so the set is `--base classic`. The anchor round's reference pack was the Classic pack's four tiles (`big`, `car`, `me`, `speak`) taken from Classic Dark instead, so the model first saw Classic's line and flat fill on dark-skinned figures.
+- **Style prompt:** Malawi's notes (people, chitenje, homes, food), then two Classic lines (skin is one flat brown fill; prints are a few bold flat shapes), then Classic's own description.
+- **Hair needed a line of its own.** The first anchors copied the reference figures' wavy hair onto the boy. A sentence asking for short, close-cropped, tightly coiled natural hair, "never the wavy or straight hair of the reference figures", fixed it.
+- **Frozen pack:** `boy` (second try), `dinner`, `house`, `teacher` (first try), drawn at medium. Classic's own default is low; medium was kept for the prints and faces.
+- **Redrawn:** `uncle` (a third person cut off at the chest), `mtedza` (read as bread), `watch` (a blank computer monitor). No failures, no text, no skin inversions.
+- **Not cut.** Classic's bundled art has its white cut away; these keep their white ground, so the app draws them on Classic's white card. Cutting would also eat nsima, phala and white maize.
+
+**On the boards.** `apply_labels.py --more-art classic=DIR` carries a second drawing per art row. Each `ny-` word now has two art entries, `playful_3d` and `classic`. One Classic entry serves all three tones, because the app looks for a word's art in the active set and then in Classic (`ImageSetID.universalBackfill`). Rebuilt with:
+
+```
+python3 tools/apply_labels.py --board BlasterAI60.blasterboard \
+  --labels tools/localization/ny-demo/labels.csv --language ny \
+  --name "BlasterAI 60 — Chichewa (placeholder labels)" \
+  --description "BlasterAI 60 with placeholder Chichewa labels, not reviewed by a Chichewa speaker." \
+  --more-art classic=art-classic -o tools/localization/ny-demo/BlasterAI60-ny.blasterboard
+python3 tools/apply_labels.py --board tools/localization/brandis-board/brandis-board-source.blasterboard \
+  --labels tools/localization/brandis-board/labels.csv --language ny --name "brandis-board" \
+  --description "prototype board for spreadsheet based development" --not-template \
+  --more-art classic=../ny-demo/art-classic -o tools/localization/brandis-board/brandis-board.blasterboard
+```
+
+The Chichewa board grew from 4.8 MB to 9.0 MB, and Brandi's board from 1.8 MB to 3.5 MB.
+
+**Still weak.** Unnamed boys wear a red shirt, copied from the anchor `boy`, much as round 3's wore blue. Classic Malawi's buildings carry more line detail (brick courses, roof ribs) than stock Classic's.
 
 ### What we'd do next
 
