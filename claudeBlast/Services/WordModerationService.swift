@@ -367,7 +367,7 @@ struct WordModerationService {
     }
 
     private static func reviewName(_ tile: TileModel) -> String {
-        tile.displayName.isEmpty ? tile.value : tile.displayName
+        tile.name
     }
 
     // MARK: - Add-Tiles path (persist review state on materialized tiles)
@@ -381,7 +381,7 @@ struct WordModerationService {
     @MainActor
     static func reviewTiles(_ tiles: [TileModel], apiKey: String, context: ModelContext) async {
         guard !tiles.isEmpty, !apiKey.isEmpty else { return }
-        let name: (TileModel) -> String = { $0.displayName.isEmpty ? $0.value : $0.displayName }
+        let name: (TileModel) -> String = { $0.name }
         let review = await WordModerationService(apiKey: apiKey).review(tiles.map(name))
         let verdicts = review.verdicts
         let cache = SentenceCacheManager(modelContext: context)

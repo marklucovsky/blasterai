@@ -12,7 +12,8 @@ irreversible and the rest are not.
 
 **Status:** assessment only when written. Superseded in two places by the 2026-08-24
 re-cut: Brown's Stages moved **into** S3 (§10 update), and print/PDF export anchors **S4**
-(§8 update).
+(§8 update). **§12 (2026-12-04) records the decisions on names, boards in other
+languages, the two localization domains and locale-only keys.**
 
 ---
 
@@ -122,7 +123,7 @@ localized they stop being identical, and the app will show one language and spea
 The defensive fallbacks are the tell: two of them already exist, which means the ambiguity
 has been felt.
 
-**To decide (cheap now, ugly later):** one field is the *written label* and one is the
+**Decided 2026-12-04 — see §12.1.** **To decide (cheap now, ugly later):** one field is the *written label* and one is the
 *spoken string*, and they are legitimately different — in many languages the written form and
 the natural spoken form diverge, and for AAC specifically a tile may read "bathroom" and
 speak "I need to use the bathroom." Pick the assignment, document it on `TileModel`, and
@@ -845,6 +846,94 @@ mission work and the App Store work pulling the same direction.
 - **The boundary must be enforced, not just intended.** The failure mode is someone later
   wiring "add a word" in-country straight into `WordModerationService` or `TileImageGenerator`
   with a Khmer string. That's the moment all the risks above come back, quietly.
+
+---
+
+## 12. Decisions, 2026-12-04: names, boards in other languages, and keys
+
+Session 22, stage 4, ahead of the Malawi kickoff on 2026-12-11. It answers §3 and closes
+#167, and it is what the localization kit (`docs/design-localization-kit.md`) builds on.
+Two cases tested every choice:
+
+- **Malawi (Chichewa).** Native speakers write the labels. iOS has no Chichewa voice. There
+  are no AI sentences, and paper boards come first.
+- **Japan (Japanese).** A family on build 15 in English. iOS has good Japanese voices; the
+  open problems are kana or kanji by age, long labels and a kana keyboard.
+
+### 12.1 A word's Name and what it Says (answers §3)
+
+| Field | Meaning | Read by |
+|---|---|---|
+| `key` | The concept id (§2). Never shown when a name exists, never translated | Art, cache, history, pages |
+| `displayName` | The word's **Name**: what is written | Tile, tray chip, printed board, Find Word, OBF label |
+| `value` | What it **Says**: what is spoken | Tap speech, sentence speech, the sentence prompt, OBF vocalization |
+| `TileEntry.label` | One placement's Name, beating `displayName` on that page | Every shown reader on that page |
+
+- **What the word Says follows its Name unless a caregiver sets it apart.** Uses for setting
+  it apart: a name the voice mangles, and later a phrase ("bathroom" → "I need the bathroom").
+- **A placement label is spoken too while Says follows the Name.** A page that calls `dog`
+  "puppy" says "puppy".
+- **Every reader goes through one helper** (`TileModel+Naming.swift`: `name`,
+  `name(label:)`, `spoken(label:)`, `rename(to:)`, `setSays`). The tray, PDF, OBF export,
+  Find Word, word predictor and moderation now agree. The two `displayName.isEmpty ? value`
+  fallbacks are gone.
+- **Cache and history stay keyed on tile keys**, so a rename does not change any sentence's
+  identity. When what a word Says changes, cached sentences that contain it are deleted,
+  because they were built from the old spoken word.
+- **A rename survives vocabulary updates.** `BootstrapLoader.applyBundledLabels` only
+  relabels a word still carrying the key-spelled default.
+- **No schema change.** Both fields were already in the V1 CloudKit schema, and
+  `TileEntry.label` lives in the pages JSON.
+- **In the app (#167):** Tile Settings has a Name section. It shows the name, the
+  Everywhere / This page scope, and Says (collapsed). The word id is labelled as such, so the
+  key, the name and the cell (Edit Cell) read as three different things.
+
+### 12.2 Language belongs to the board
+
+- **A scene carries a language** (`BlasterScene.languageRaw`, BCP 47, empty for English).
+  The device and the profile don't carry it. A household can have an English board and a
+  Chichewa board on one iPad.
+- **A board in another language is the same board with a placement label on every word.**
+  It inherits the art, the pages and the links. Words with no label keep their English name
+  until someone writes one.
+- **Speech on a non-English board** follows §11.1, minus recorded audio (stage 5). It speaks
+  with a voice for the board's language if iOS has one (Japanese: yes). If not, it stays
+  silent rather than read Chichewa with an English voice.
+- **AI sentences are off on a non-English board** (§11). Single-word mode only.
+- **Locale flavors of a system board.** BlasterAI 60 can have an `es` or `ny` flavor: the same
+  scene with that language's labels, and later its audio, with en-US as the default. The
+  Chichewa demo for 12-11 is the first test of whether the system board wants this.
+
+### 12.3 Two localization domains
+
+The app has two localization domains. Each resolves to a locale, with English as the
+fallback:
+
+1. **Talk Mode.** What the speaker sees: the vocabulary and the chrome around it (system
+   row, tray buttons, search / Find Word, keyboard, prompts). It follows the **board's**
+   language. Mechanism: the Talk Mode view tree runs under `.environment(\.locale,
+   boardLocale)`, so its strings resolve from the String Catalog in the board's language.
+2. **Everything else** (Setup, Settings, editors). It follows the **device** language, unless
+   **UI follows board language** is on. That device setting is for multilingual households
+   and for testing a localized board in the US.
+
+This corrects §6/§9's single "caregiver UI" line. Translating the Talk Mode chrome is part of
+localizing a board. Translating Setup is the separate, later handoff deadline (§9).
+
+### 12.4 Words that exist in only one language
+
+- **People see and type `ny:nsima`.** The prefix is a BCP 47 tag, parsed in the editor, imports
+  and links the way `sys:` is.
+- **It is stored as `ny-nsima`**, not `ny_nsima`. `_` already joins English words, and 43 of
+  our 1,132 keys begin with a two- or three-letter word and `_`. Several of those are real
+  language tags: `be_quiet` (Belarusian), `no_way` (Norwegian), `my_turn` (Burmese), `is_it`
+  (Icelandic), `so_much_fun` (Somali). No key today contains `-`, and file and asset names
+  allow it (`{prefix}_ny-nsima.heic`). `normalizeKey` keeps `-` out of ordinary keys, so the
+  form stays unambiguous.
+- **One helper owns the mapping** (`ConceptKey`: display ↔ stored, language, base). The `:`
+  form is a level of indirection: versioning or namespaces later change one place.
+- **It does not break §2.** A locale-only key is still a concept id, and it is ASCII. It names
+  a concept that has no English word, so nothing is translated.
 
 ---
 

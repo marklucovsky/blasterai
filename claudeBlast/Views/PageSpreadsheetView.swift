@@ -1120,7 +1120,8 @@ struct PageSpreadsheetView: View {
             PageTileCell(tile: tile, link: entry.link, linkColor: entry.linkColor,
                          isAudible: entry.isAudible, isConcealed: entry.isConcealed,
                          revealLevel: scene.revealLevelCount > 0 && !wholePage ? entry.revealLevel : 0,
-                         isAbovePreview: previewLevel > 0 && entry.isAboveLevel(previewLevel))
+                         isAbovePreview: previewLevel > 0 && entry.isAboveLevel(previewLevel),
+                         label: entry.label)
                 .overlay(alignment: .bottomTrailing) {
                     TileReviewBadge(tile: tile,
                                     onKeep: { onKeepReview(tile) },

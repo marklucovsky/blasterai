@@ -52,7 +52,7 @@ enum SceneCover {
     @discardableResult
     static func ensure(for scene: BlasterScene, context: ModelContext) -> TileModel {
         if let tile = find(for: scene, context: context) {
-            if tile.displayName != scene.name, !scene.name.isEmpty { tile.displayName = scene.name }
+            if tile.displayName != scene.name, !scene.name.isEmpty { tile.rename(to: scene.name) }
             return tile
         }
         let tile = TileModel(key: key(for: scene), value: scene.name, wordClass: PageLink.wordClass)

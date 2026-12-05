@@ -101,9 +101,10 @@ enum PackInstaller {
             // beside a lowercase core board. A system tile that differs from the
             // pack only in case takes the pack's spelling; anything that differs
             // by more than case was renamed on purpose and is left alone.
-            if tile.isSystem, tile.value != w.displayName,
-               tile.value.lowercased() == w.displayName.lowercased() {
-                tile.value = w.displayName
+            // Name and Says move together while they agree (`TileModel.rename`).
+            if tile.isSystem, tile.name != w.displayName,
+               tile.name.lowercased() == w.displayName.lowercased() {
+                tile.rename(to: w.displayName)
             }
         }
         return added

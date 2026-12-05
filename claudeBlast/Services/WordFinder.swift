@@ -129,7 +129,7 @@ enum WordFinder {
                 }
                 let path = paths[pageKey] ?? [pageKey]
                 let finding = Finding(key: entry.key,
-                                      label: tile.displayName.isEmpty ? tile.value : tile.displayName,
+                                      label: tile.name,
                                       pageKey: pageKey,
                                       pageTitle: page.title,
                                       path: path,

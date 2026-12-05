@@ -665,7 +665,7 @@ enum BoardPDFRenderer {
             rowPages.contains($0.link) || (BoardChrome.inherits(scene) && printed.contains($0.link))
         }
         let walked = BoardPagination.boardOrder(pages, homeKey: scene.homePageKey, roots: roots,
-                                                label: { tileLookup[$0.key]?.displayName })
+                                                label: { entry in tileLookup[entry.key]?.name(label: entry.label) ?? entry.label })
         let visible = BoardPagination.filtered(walked, filter: options.filter, tileLookup: tileLookup)
         let chrome = options.matchesScreenLayout && BoardChrome.inherits(scene)
             ? Array(BoardChrome.row(for: scene, level: scene.effectiveRevealLevel, inherited: inheritedNavBar)
@@ -842,9 +842,10 @@ enum BoardPDFRenderer {
         // board puts the word above the picture inside the same bordered cell,
         // and for a good reason: a finger resting on the tile covers the picture
         // and not the word.
-        let label = tile?.displayName.isEmpty == false
-            ? tile!.displayName
-            : PageNaming.displayName(entry.key)
+        // The placement's own name beats the word's (`TileModel.name(label:)`).
+        let label = tile?.name(label: entry.label)
+            ?? entry.label.flatMap { $0.isEmpty ? nil : $0 }
+            ?? PageNaming.displayName(entry.key)
         // Shrink to fit before truncating, exactly as `TileView` does on screen
         // with `minimumScaleFactor(0.6)`, and for the same reason — a whole word
         // slightly smaller beats half a word at the size asked for. It matters

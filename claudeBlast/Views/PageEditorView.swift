@@ -570,7 +570,7 @@ struct PageEditorView: View {
 
         let title = trimmed.isEmpty ? PageNaming.displayName(pageKey) : trimmed
         if let link = tileLookup[PageLink.key(forPage: pageKey)] {
-            link.displayName = title
+            link.rename(to: title)
         }
         PageCover.renamed(page: pageKey, in: scene, to: title, lookup: tileLookup)
         try? modelContext.save()
@@ -682,6 +682,8 @@ struct PageTileCell: View {
     /// Above the level the editor is previewing: muted like a concealed cell,
     /// because that is what the child at that level sees.
     var isAbovePreview: Bool = false
+    /// This placement's name (`TileEntry.label`), shown over the word's own.
+    var label: String? = nil
 
     var body: some View {
         // The editor draws the tile the way the child will see it: the board's
@@ -691,7 +693,7 @@ struct PageTileCell: View {
         // colours, and a caregiver arranging by colour was arranging against a
         // picture that did not exist.
         TileFace(tile: tile, key: tile.key, link: link, linkColor: linkColor,
-                 isAudible: isAudible, labelFontSize: 10)
+                 isAudible: isAudible, labelFontSize: 10, labelOverride: label)
         .opacity(isConcealed || isAbovePreview ? 0.32 : 1)
         // Outside the muting, and pinned to the square rather than the whole
         // card: the badge says "this word is hidden", so it must stay legible on
@@ -980,7 +982,7 @@ struct TilePropertiesSheet: View {
                 Section {
                     VStack(alignment: .leading, spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(tile?.displayName ?? tileKey)
+                            Text(tile?.name(label: entry?.label) ?? tileKey)
                                 .font(.headline)
                             HStack(spacing: 6) {
                                 // A word someone added can have its class
@@ -1012,7 +1014,7 @@ struct TilePropertiesSheet: View {
                             }
                             // Key is the stable id used in TileScript / scene JSON — surface it (copyable).
                             HStack(spacing: 8) {
-                                Text("key: \(tile?.key ?? tileKey)")
+                                Text("Word id: \(tile?.key ?? tileKey)")
                                     .font(.caption.monospaced())
                                     .foregroundStyle(.secondary)
                                     .textSelection(.enabled)
@@ -1039,6 +1041,10 @@ struct TilePropertiesSheet: View {
                                            wordClass: tile?.wordClass ?? "")
                     }
                     .padding(.vertical, 4)
+                }
+
+                if let tile {
+                    WordNameSection(tile: tile, scene: scene, pageKey: pageKey)
                 }
 
                 if let tile {

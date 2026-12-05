@@ -434,16 +434,18 @@ final class SentenceEngine {
     /// its tray chip). If there's room under the cap the tile is appended; a
     /// locked group transitions to `.unlockedEditable` (its sentence is now
     /// stale) and the idle timers restart. At cap the tap is ignored.
-    func addTile(_ tile: TileModel) {
+    /// `label` is the placement's own name for the word (`TileEntry.label`),
+    /// so the chip and the spoken word match the tile that was pressed.
+    func addTile(_ tile: TileModel, label: String? = nil) {
         // A grid tap resumes normal flow — clears any lingering edit-pause left by
         // a bubble long-press the caregiver dismissed without acting.
         caregiverEditing = false
         if interactionMode == .singleWord {
-            appendSpokenWord(tile)
+            appendSpokenWord(tile, label: label)
             return
         }
 
-        let selection = TileSelection(from: tile)
+        let selection = TileSelection(from: tile, label: label)
 
         // Mash-to-escalate: re-tapping the MOST RECENT tile is the child turning
         // up the volume ("she really means chocolate"). Route it into the
@@ -502,8 +504,8 @@ final class SentenceEngine {
     /// press is logged as its own utterance**, mashes included, so the therapist
     /// activity log stays meaningful in this mode. Speech itself is driven by the
     /// grid tap (the view), so this is data-only and won't double-speak.
-    private func appendSpokenWord(_ tile: TileModel) {
-        let selection = TileSelection(from: tile)
+    private func appendSpokenWord(_ tile: TileModel, label: String? = nil) {
+        let selection = TileSelection(from: tile, label: label)
 
         // Mash-to-escalate: re-tapping the same word bumps a run count on the last
         // strip tile (surfaced as an escalation badge) instead of flooding the
@@ -1642,7 +1644,7 @@ extension SentenceEngine {
     /// The vocabulary's tile for a typed word, or a text chip.
     func selection(forTyped word: String) -> TileSelection {
         let tiles = (try? modelContext?.fetch(FetchDescriptor<TileModel>())) ?? []
-        return TypedWords.match(word, in: tiles).map(TileSelection.init(from:)) ?? .typed(word)
+        return TypedWords.match(word, in: tiles).map { TileSelection(from: $0) } ?? .typed(word)
     }
 
     private func commitTypedWord(speaking: Bool = true) {

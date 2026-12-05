@@ -439,7 +439,7 @@ private struct ActiveTrayCard: View {
         }
             return sum + (showsPictures && !tile.isTyped
                    ? (isFlush ? kPlainChipWidth : kActiveCardWidth)
-                   : Self.wordWidth(of: tile.value))
+                   : Self.wordWidth(of: tile.name))
         }
         let typing: CGFloat = draft.isEmpty ? 0
             : (MathHelper.isMathText(draft) ? MathChipView.width(of: draft, height: (isFlush ? kCardHeight : kActiveCardHeight) * 0.7)
@@ -812,7 +812,7 @@ private struct ActiveTileCard: View {
             } else if showsPicture && !tile.isTyped { picture } else { word }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(tile.isMath ? "Say \(SpeechNormalizer.line(tile.value))" : "Remove \(tile.value)")
+        .accessibilityLabel(tile.isMath ? "Say \(SpeechNormalizer.line(tile.value))" : "Remove \(tile.name)")
     }
 
     /// The word alone — no card, no colour behind it.
@@ -838,7 +838,7 @@ private struct ActiveTileCard: View {
     /// Still a button: tapping a word removes it. That is now the *secondary*
     /// way to do it, behind the backspace control.
     private var word: some View {
-        Text(tile.value)
+        Text(tile.name)
             .font(.headline)
             .foregroundStyle(.primary)
             .lineLimit(1)
@@ -870,7 +870,7 @@ private struct ActiveTileCard: View {
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                     .padding(.horizontal, kCardVerticalPadding - 1)
                     .padding(.top, kCardVerticalPadding - 1)
-                Text(tile.value)
+                Text(tile.name)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(TileColorResolver.label(on: accent))
                     .lineLimit(1)
@@ -909,7 +909,7 @@ struct PlainTrayPicture: View {
             TileImageView(key: tile.key, wordClass: tile.wordClass, drawsOnTint: true)
                 .aspectRatio(1, contentMode: .fit)
                 .frame(maxHeight: .infinity)
-            Text(tile.value)
+            Text(tile.name)
                 .font(.system(size: labelSize, weight: .medium))
                 .foregroundStyle(Color(white: 0.1))
                 .lineLimit(1)
@@ -1471,7 +1471,7 @@ struct TileGroupBubble: View {
                         .frame(width: kHistoryTileSize, height: kHistoryTileSize)
                         .background(Color.white)
                         .clipShape(RoundedRectangle(cornerRadius: 4))
-                    Text(tile.value)
+                    Text(tile.name)
                         .font(.caption2)
                         .fontWeight(.semibold)
                         .foregroundStyle(TileColorResolver.label(on: accent))

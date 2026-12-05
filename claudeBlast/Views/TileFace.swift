@@ -61,7 +61,14 @@ struct TileFace: View {
          isAudible: Bool = true, labelFontSize: CGFloat = 11, wayMark: WayMark? = nil,
          labelOverride: String? = nil) {
         self.imageKey = tile?.bundleImage ?? key
-        self.label = labelOverride ?? tile?.displayName ?? key
+        // A placement label wins; then the word's name (#167).
+        if let tile {
+            self.label = tile.name(label: labelOverride)
+        } else if let labelOverride, !labelOverride.isEmpty {
+            self.label = labelOverride
+        } else {
+            self.label = key
+        }
         self.wordClass = tile?.wordClass ?? ""
         self.isLink = !link.isEmpty
         self.accent = link.isEmpty

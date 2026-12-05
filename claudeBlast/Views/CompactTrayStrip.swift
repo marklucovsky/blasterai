@@ -385,7 +385,7 @@ private struct ChipsRow: View {
                         // Word only, unenclosed — see `ActiveTileCard.word` for
                         // why the card and the colour both go rather than just
                         // the picture.
-                        Text(tile.value)
+                        Text(tile.name)
                             .font(.system(size: max(9, chipSize * 0.26),
                                           weight: .semibold))
                             .foregroundStyle(.primary)
@@ -397,7 +397,7 @@ private struct ChipsRow: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Remove \(tile.value)")
+                .accessibilityLabel("Remove \(tile.name)")
             }
         }
         .fixedSize(horizontal: true, vertical: true)
@@ -613,7 +613,7 @@ private struct TilePill: View {
                 .background(Color.white)
                 .clipShape(Circle())
 
-            Text(tile.value)
+            Text(tile.name)
                 .font(.system(size: labelSize, weight: .semibold))
                 .foregroundStyle(TileColorResolver.label(on: accent))
                 .lineLimit(1)
