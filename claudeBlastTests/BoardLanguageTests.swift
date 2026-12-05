@@ -136,6 +136,25 @@ struct BoardLanguageTests {
         #expect(bare.newWord?.displayName == "moni")
     }
 
+    /// A carried word keeps its part of speech, so its colour survives the trip:
+    /// the Chichewa demo's redrawn "he" is a pronoun, not a people-class noun.
+    @Test func aCarriedWordKeepsItsPartOfSpeech() throws {
+        let source = TestStore.freshContext()
+        let he = TileModel(key: "ny-he", value: "he", wordClass: "people")
+        he.storedPartOfSpeech = .pronoun
+        source.insert(he)
+        let scene = BlasterScene(name: "Chichewa", homePageKey: "home")
+        scene.pages = [PageSpec(key: "home", tiles: [TileEntry(key: "ny-he", link: "")])]
+        source.insert(scene)
+        let data = try SceneExporter.encode(SceneExporter.export(scene, tileLookup: ["ny-he": he]))
+        #expect(String(decoding: data, as: UTF8.self).contains("\"partOfSpeech\" : \"pronoun\""))
+
+        let target = TestStore.freshContext()
+        _ = try SceneImporter.importJSON(data, context: target)
+        let imported = try target.fetch(FetchDescriptor<TileModel>()).first { $0.key == "ny-he" }
+        #expect(imported?.storedPartOfSpeech == .pronoun)
+    }
+
     // MARK: - The kit's source board
 
     /// BlasterAI 60 exports whole, every page in the file, which is what

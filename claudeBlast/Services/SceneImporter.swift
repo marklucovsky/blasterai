@@ -319,6 +319,16 @@ enum SceneImporter {
         /// device they own. It belongs in `TileArtVariant`, keyed by the set it
         /// was drawn for, which is exactly how a custom word's art is stored
         /// natively.
+        /// The file's word type, filled only where the recipient has none and the
+        /// bundle has no answer, so it never overrides a correction or a bundled word.
+        func applyPartOfSpeech(_ incoming: ExportableTile, to tile: TileModel) {
+            guard tile.partOfSpeechRaw.isEmpty,
+                  PartOfSpeechIndex.bundledPartOfSpeech(for: tile.key) == nil,
+                  let raw = incoming.partOfSpeech, let pos = PartOfSpeech(rawValue: raw) else { return }
+            tile.storedPartOfSpeech = pos
+            PartOfSpeechIndex.setStored(pos, for: tile.key)
+        }
+
         func applyArt(_ incoming: ExportableTile) {
             for entry in incoming.art ?? [] {
                 guard let decoded = Data(base64Encoded: entry.imageData), !decoded.isEmpty else { continue }
@@ -361,6 +371,7 @@ enum SceneImporter {
             if let alias = incoming.bundleImage, !alias.isEmpty {
                 tile.bundleImage = alias
             }
+            applyPartOfSpeech(incoming, to: tile)
             context.insert(tile)
             tileLookup[tile.key] = tile
             newTileCount += 1
@@ -371,6 +382,7 @@ enum SceneImporter {
         // 2. Fill-if-empty → existing tile has no image; apply the shared one.
         for incoming in analysis.fillWords {
             guard let tile = tileLookup[incoming.key] else { continue }
+            applyPartOfSpeech(incoming, to: tile)
             if !tile.hasUserImage, let image = decodedImage(incoming) {
                 tile.userImageData = image
                 imageUpdatedKeys.append(incoming.key)

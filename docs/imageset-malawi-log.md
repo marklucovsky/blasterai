@@ -65,7 +65,9 @@ Base Playful 3D, model `gpt-image-2.6-sunburst`, medium quality, Mark's key.
 |---|---|---|---|
 | 1 | 16 | $0.86 | Style prompt and subjects as first written; Playful 3D's reference pack (`cookie`, `hot`, `mom`, `play`) |
 | 2 | 16 | $0.86 | Chitenje prints varied in the style prompt; skin tones and prints named for four people; reference pack frozen from round 1: `teacher`, `boy`, `house`, `dinner` |
-| **Total** | 32 drawn | **$1.72** | |
+| 3 | 170 | $9.15 | The Chichewa demo board's pictures: people, pronouns, feelings, social, 11 Malawian foods and places; 10 redrawn (see [Round 3](#round-3-the-chichewa-demo)) |
+| 4 | 21 | $1.13 | Brandi's board (`tools/localization/brandis-board/`): the words her spreadsheet uses that round 3 hadn't drawn (verbs, object pronouns, places) |
+| **Total** | 223 drawn | **$12.00** | |
 
 ### Round 1
 
@@ -98,6 +100,27 @@ Base Playful 3D, model `gpt-image-2.6-sunburst`, medium quality, Mark's key.
 
 - **Unnamed prints drift back to big flowers.** The prints on `mom`, `baby` and `dress` are still flowers, now in blue. A full run would need a print named per tile, or a stronger line in the style prompt.
 - **The skin range stays compressed.** The teacher is darker, but the girl and cook asked for light brown look much like everyone else. The model pulls skin tones towards the middle. If the team wants a range, it has to be asked for tile by tile, or met with variants (question 2).
+
+### Round 3: the Chichewa demo
+
+Round 3 drew art for the stage 4 Chichewa demo board (`tools/localization/ny-demo/`), not a set. The board itself carries the pictures, keyed `ny-<key>`, so BlasterAI 60 and every other board stay unchanged. It used round 2's spec and frozen pack with no team input, so it is still an outsider's guess.
+
+- **What was drawn:**
+  - every tile with a person on the home, people, family, feelings and social pages;
+  - the pronouns drawn as people (`he`, `she`, `we`, `they`, `my`, `your`…);
+  - 141 tiles in the first pass.
+- **Local words:** 11 drawn as Malawian words in English words' cells, using the label tool's `as` column:
+  - nsima for pizza, nsomba for hot dog, ndiwo for nuggets, nyemba for macaroni;
+  - mandasi for pancakes, phala for cereal, mtedza for goldfish crackers;
+  - mango for strawberry, tiyi for iced tea, thobwa for lemonade, nyanja (the lake) for beach.
+- **Fixes:** 10 redrawn, then 8 more tiles to close gaps the demo walk found (`actions`, `for`, `too`, `yummy`, `yucky`, `folder_breakfast`, `stepmom`, `stepdad`).
+
+**Lessons.**
+
+- **Name the chitenje print on every tile.** The style prompt's line about varied prints was not enough: across 141 tiles, the prints drifted back to one yellow flower. Nine tiles were redrawn, each with a named print (indigo geometric, green leaf, orange wax-print…).
+- **One shirt for everybody.** Unnamed boys and men default to a blue shirt, so a page of people reads as one person. Clothing colour belongs in the subject line, the same as the print.
+- **Derived tiles need their own redraw.** `your_turn` is a `draw_series` edit of `my_turn` in the master set, so generation copied Playful 3D's picture. The demo uses Malawi's `my_turn`, mirrored.
+- **A carried word needs its part of speech.** No word class says pronoun or negation, so the board's redrawn `he` or `no` lost its Fitzgerald colour on import. The board format now carries `partOfSpeech` (see the [kit spec](design-localization-kit.md)).
 
 ### What we'd do next
 

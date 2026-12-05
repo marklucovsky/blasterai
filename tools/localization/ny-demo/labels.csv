@@ -4,35 +4,195 @@
 # team's labels before anyone uses this board with a child.
 # There is no Chichewa system voice, so this board is silent on tap until
 # recorded audio (stage 5). Words not listed stay in English.
-key,label,says,english
-page:food,Chakudya,,Food
-page:people,Anthu,,People
-hello,moni,,hello
-hi,moni,,hi
-bye,tsalani bwino,,bye
-yes,inde,,yes
-no,ayi,,no
-please,chonde,,please
-thank_you,zikomo,,thank you
-i,ine,,I
-you,iwe,,you
-mom,amayi,,mom
-dad,abambo,,dad
-eat,kudya,,eat
-drink,kumwa,,drink
-go,pita,,go
-come,bwera,,come
-help,thandizo,,help
-more,zina,,more
-stop,imani,,stop
-play,sewera,,play
-sleep,kugona,,sleep
-all_done,ndatha,,all done
-water,madzi,,water
-milk,mkaka,,milk
-banana,nthochi,,banana
-happy,wokondwa,,happy
-sad,wachisoni,,sad
-hungry,ndili ndi njala,,hungry
-sick,kudwala,,sick
-people,anthu,,people
+# Rows with an art file swap that word's picture on this board only, drawn in the
+# Malawi probe's style (docs/imageset-malawi-log.md, rounds 2 and 3): outsiders'
+# guesses, drawn for the team to correct, not a reviewed set. An art row with no
+# label changes only the picture. A row with `as` puts a Malawian word in the
+# English word's cells (pizza's cells offer nsima on this board only).
+key,label,says,english,art,as
+page:food,Chakudya,,Food,,
+page:people,Anthu,,People,,
+hello,moni,,hello,art/hello.heic,
+hi,moni,,hi,art/hi.heic,
+bye,tsalani bwino,,bye,art/bye.heic,
+yes,inde,,yes,,
+no,ayi,,no,,
+please,chonde,,please,art/please.heic,
+thank_you,zikomo,,thank you,art/thank_you.heic,
+i,ine,,I,art/i.heic,
+you,iwe,,you,art/you.heic,
+mom,amayi,,mom,art/mom.heic,
+dad,abambo,,dad,art/dad.heic,
+eat,kudya,,eat,art/eat.heic,
+drink,kumwa,,drink,art/drink.heic,
+go,pita,,go,art/go.heic,
+come,bwera,,come,art/come.heic,
+help,thandizo,,help,art/help.heic,
+more,zina,,more,,
+stop,imani,,stop,art/stop.heic,
+play,sewera,,play,art/play.heic,
+sleep,kugona,,sleep,,
+all_done,ndatha,,all done,art/all_done.heic,
+water,madzi,,water,,
+milk,mkaka,,milk,,
+banana,nthochi,,banana,,
+happy,wokondwa,,happy,art/happy.heic,
+sad,wachisoni,,sad,art/sad.heic,
+hungry,ndili ndi njala,,hungry,art/hungry.heic,
+sick,kudwala,,sick,art/sick.heic,
+people,anthu,,people,art/people.heic,
+grandma,agogo,,grandma,art/grandma.heic,
+baby,mwana,,baby,art/baby.heic,
+boy,mnyamata,,boy,art/boy.heic,
+girl,mtsikana,,girl,art/girl.heic,
+teacher,mphunzitsi,,teacher,art/teacher.heic,
+doctor,dokotala,,doctor,art/doctor.heic,
+cook,kuphika,,cook,art/cook.heic,
+house,nyumba,,house,art/house.heic,
+school,sukulu,,school,art/school.heic,
+church,tchalitchi,,church,art/church.heic,
+store,msika,,store,art/store.heic,
+breakfast,chakudya cham'mawa,,breakfast,art/breakfast.heic,
+dinner,chakudya chamadzulo,,dinner,art/dinner.heic,
+corn,chimanga,,corn,art/corn.heic,
+dress,diresi,,dress,art/dress.heic,
+me,,,me,art/me.heic,
+my,,,my,art/my.heic,
+he,,,he,art/he.heic,
+she,,,she,art/she.heic,
+it,,,it,art/it.heic,
+get,,,get,art/get.heic,
+want,,,want,art/want.heic,
+do,,,do,art/do.heic,
+can,,,can,art/can.heic,
+your,,,your,art/your.heic,
+that,,,that,art/that.heic,
+like,,,like,art/like.heic,
+read,,,read,art/read.heic,
+put,,,put,art/put.heic,
+we,,,we,art/we.heic,
+they,,,they,art/they.heic,
+this,,,this,art/this.heic,
+open,,,open,art/open.heic,
+watch,,,watch,art/watch.heic,
+feel,,,feel,art/feel.heic,
+make,,,make,art/make.heic,
+look,,,look,art/look.heic,
+see,,,see,art/see.heic,
+here,,,here,art/here.heic,
+social,,,social,art/social.heic,
+describe,,,describe,art/describe.heic,
+whats_up,,,whats up,art/whats_up.heic,
+how_are_you,,,how are you,art/how_are_you.heic,
+goodbye,,,goodbye,art/goodbye.heic,
+see_you_later,,,see you later,art/see_you_later.heic,
+goodnight,,,goodnight,art/goodnight.heic,
+awesome,,,awesome,art/awesome.heic,
+cool,,,cool,art/cool.heic,
+great,,,great,art/great.heic,
+funny,,,funny,art/funny.heic,
+oh,,,oh,art/oh.heic,
+oh_my,,,oh my,art/oh_my.heic,
+uh_oh,,,uh oh,art/uh_oh.heic,
+no_way,,,no way,art/no_way.heic,
+youre_welcome,,,youre welcome,art/youre_welcome.heic,
+sorry,pepani,,sorry,art/sorry.heic,
+excuse_me,,,excuse me,art/excuse_me.heic,
+no_problem,,,no problem,art/no_problem.heic,
+never_mind,,,never mind,art/never_mind.heic,
+i_love_you,,,i love you,art/i_love_you.heic,
+i_love_it,,,i love it,art/i_love_it.heic,
+give_me_five,,,give me five,art/give_me_five.heic,
+break,,,break,art/break.heic,
+my_turn,,,my turn,art/my_turn.heic,
+your_turn,,,your turn,art/your_turn.heic,
+problem,,,problem,art/problem.heic,
+i_dont_know,,,i dont know,art/i_dont_know.heic,
+maybe,,,maybe,art/maybe.heic,
+okay,,,okay,art/okay.heic,
+sounds_good,,,sounds good,art/sounds_good.heic,
+really,,,really,art/really.heic,
+me_too,,,me too,art/me_too.heic,
+folder_hello_bye,,,folder hello bye,art/folder_hello_bye.heic,
+folder_reactions,,,folder reactions,art/folder_reactions.heic,
+folder_manners,,,folder manners,art/folder_manners.heic,
+folder_respond,,,folder respond,art/folder_respond.heic,
+excited,,,excited,art/excited.heic,
+silly,,,silly,art/silly.heic,
+proud,,,proud,art/proud.heic,
+okay_,,,okay,art/okay_.heic,
+calm,,,calm,art/calm.heic,
+safe,,,safe,art/safe.heic,
+brave,,,brave,art/brave.heic,
+angry,,,angry,art/angry.heic,
+mad,,,mad,art/mad.heic,
+grumpy,,,grumpy,art/grumpy.heic,
+frustrated,,,frustrated,art/frustrated.heic,
+jealous,,,jealous,art/jealous.heic,
+bored,,,bored,art/bored.heic,
+curious,,,curious,art/curious.heic,
+strong,,,strong,art/strong.heic,
+upset,,,upset,art/upset.heic,
+lonely,,,lonely,art/lonely.heic,
+disappointed,,,disappointed,art/disappointed.heic,
+shy,,,shy,art/shy.heic,
+embarrassed,,,embarrassed,art/embarrassed.heic,
+surprised,,,surprised,art/surprised.heic,
+confused,,,confused,art/confused.heic,
+scared,,,scared,art/scared.heic,
+afraid,,,afraid,art/afraid.heic,
+nervous,,,nervous,art/nervous.heic,
+worried,,,worried,art/worried.heic,
+hurt,,,hurt,art/hurt.heic,
+dizzy,,,dizzy,art/dizzy.heic,
+weak,,,weak,art/weak.heic,
+thirsty,ndili ndi ludzu,,thirsty,art/thirsty.heic,
+tired,wotopa,,tired,art/tired.heic,
+folder_happy_feelings,,,folder happy feelings,art/folder_happy_feelings.heic,
+folder_angry_feelings,,,folder angry feelings,art/folder_angry_feelings.heic,
+folder_sad_feelings,,,folder sad feelings,art/folder_sad_feelings.heic,
+folder_worried_feelings,,,folder worried feelings,art/folder_worried_feelings.heic,
+folder_body_feelings,,,folder body feelings,art/folder_body_feelings.heic,
+brother,,,brother,art/brother.heic,
+sister,,,sister,art/sister.heic,
+student,,,student,art/student.heic,
+nurse,,,nurse,art/nurse.heic,
+his,,,his,art/his.heic,
+grandpa,,,grandpa,art/grandpa.heic,
+family,banja,,family,art/family.heic,
+our,,,our,art/our.heic,
+their,,,their,art/their.heic,
+friend,bwenzi,,friend,art/friend.heic,
+mine,,,mine,art/mine.heic,
+kid,,,kid,art/kid.heic,
+man,mwamuna,,man,art/man.heic,
+woman,mkazi,,woman,art/woman.heic,
+person,,,person,art/person.heic,
+folder_family,,,folder family,art/folder_family.heic,
+school_people,,,school people,art/school_people.heic,
+folder_helpers,,,folder helpers,art/folder_helpers.heic,
+aunt,,,aunt,art/aunt.heic,
+uncle,,,uncle,art/uncle.heic,
+cousin,,,cousin,art/cousin.heic,
+parent,,,parent,art/parent.heic,
+son,,,son,art/son.heic,
+daughter,,,daughter,art/daughter.heic,
+actions,,,actions,art/actions.heic,
+for,,,for,art/for.heic,
+too,,,too,art/too.heic,
+yummy,,,yummy,art/yummy.heic,
+yucky,,,yucky,art/yucky.heic,
+folder_breakfast,,,folder breakfast,art/folder_breakfast.heic,
+stepmom,,,stepmom,art/stepmom.heic,
+stepdad,,,stepdad,art/stepdad.heic,
+pizza,nsima,,pizza,art/nsima.heic,nsima
+hot_dog,nsomba,,hot dog,art/nsomba.heic,nsomba
+nuggets,ndiwo,,nuggets,art/ndiwo.heic,ndiwo
+macaroni,nyemba,,macaroni,art/nyemba.heic,nyemba
+pancakes,mandasi,,pancakes,art/mandasi.heic,mandasi
+cereal,phala,,cereal,art/phala.heic,phala
+goldfish_cracker,mtedza,,goldfish cracker,art/mtedza.heic,mtedza
+strawberry,mango,,strawberry,art/mango.heic,mango
+iced_tea,tiyi,,iced tea,art/tiyi.heic,tiyi
+lemonade,thobwa,,lemonade,art/thobwa.heic,thobwa
+beach,nyanja,,beach,art/nyanja.heic,nyanja
