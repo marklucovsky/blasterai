@@ -45,6 +45,7 @@ extension AdminView {
     var settingsSplit: some View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
             rootList
+                .id(uiFollowsBoardLanguage)  // its title too; see the detail below
                 .toolbar { adminDoneToolbar }
                 .toolbar(removing: .sidebarToggle)
                 .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 400)
@@ -57,6 +58,10 @@ extension AdminView {
                         overviewPage
                     }
                 }
+                // The navigation bar keeps the title it was given, so the page
+                // shown when the language toggle flips is rebuilt to pick up
+                // the new locale.
+                .id(uiFollowsBoardLanguage)
                 .navigationDestination(for: AdminPage.self) { page($0) }
                 // Where a board opens after it is made or chosen for editing.
                 .navigationDestination(item: $navigateToNewScene) { scene in
@@ -103,7 +108,7 @@ extension AdminView {
 
     /// One line, always: a long value (a board's name) truncates rather than
     /// wrapping under its label.
-    func rootRow(_ page: AdminPage, _ title: String, value: String? = nil) -> some View {
+    func rootRow(_ page: AdminPage, _ title: LocalizedStringKey, value: LocalizedStringKey? = nil) -> some View {
         NavigationLink(value: page) {
             HStack(spacing: 12) {
                 Text(title).layoutPriority(1)
@@ -476,6 +481,13 @@ extension AdminView {
             Section("Message Box") {
                 Stepper("Keeps \(trayBufferSize) messages", value: $trayBufferSize, in: 50...500, step: 50)
                 Button("Reset Session", role: .destructive) { sentenceEngine.resetSession() }
+            }
+            Section {
+                Toggle("Settings Follow the Board\u{2019}s Language", isOn: $uiFollowsBoardLanguage)
+            } header: {
+                Text("Language")
+            } footer: {
+                Text("Talk Mode always uses the board\u{2019}s language. Turn this on and Settings and the editors do too \u{2014} for a household that sets up in the board\u{2019}s language. Off, they follow the device.")
             }
         }
         .navigationTitle("Advanced")

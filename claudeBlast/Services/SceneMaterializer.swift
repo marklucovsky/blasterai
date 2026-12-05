@@ -58,6 +58,7 @@ enum SceneMaterializer {
         let isDefault: Bool
         let pages: [PageSpec]
         var designedFor: String = ""
+        var language: String = ""
         var revealLevelCount: Int = 0
         /// The level a new install starts at; 0 when the board has no levels.
         var revealLevel: Int = 0
@@ -111,6 +112,7 @@ enum SceneMaterializer {
             // the system row's on the default board. See `PageCover`.
             pages: PageCover.assigningDefaults(materializedPages, isSystemScene: scene.isDefault),
             designedFor: scene.designedFor ?? "",
+            language: scene.language ?? "",
             revealLevelCount: levelCount,
             revealLevel: levelCount > 0 ? min(max(scene.revealLevel ?? levelCount, 1), levelCount) : 0
         )

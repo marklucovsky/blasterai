@@ -92,6 +92,12 @@ final class SentenceEngine {
     private(set) var provider: any SentenceProvider
     var audioEnabled: Bool = true
     var voiceIdentifier: String = ""
+    /// The active board's language (`BlasterScene.languageRaw`), set by the
+    /// board view. Empty is English. A non-English board speaks with a voice
+    /// for its language or not at all, and offers no AI sentences (§11).
+    var boardLanguage: String = ""
+    /// True on an English board, the only kind AI sentences run on.
+    var boardIsEnglish: Bool { BoardLanguage.isEnglish(boardLanguage) }
     var compareProviders: Bool = false
 
     /// Max tiles per group. Prefers the active `ChildProfile.maxSelectedTiles`
@@ -264,7 +270,10 @@ final class SentenceEngine {
     /// because it sends nothing anywhere — and is only reachable by choice, in
     /// a development build.
     var canGenerateSentences: Bool {
-        !isKeyUnusable && !isMissingKey && (hasAIConsent || provider is MockSentenceProvider)
+        // A board in another language never generates: the prompt, evals and
+        // moderation are English-side (`docs/localization-impact.md` §11).
+        boardIsEnglish
+            && !isKeyUnusable && !isMissingKey && (hasAIConsent || provider is MockSentenceProvider)
     }
 
     /// Clear both refusal states — the caregiver has entered a different key.
@@ -1339,9 +1348,21 @@ final class SentenceEngine {
         let fromResolver: String? = (resolverVoice?.isEmpty ?? true) ? nil : resolverVoice
         let rate: Float? = profileResolver?.active != nil ? profileResolver?.ttsRate : nil
         let volume: Float? = profileResolver?.active != nil ? profileResolver?.ttsVolume : nil
+        var voice = override ?? fromResolver
+        var spokenKey = key
+        if !boardIsEnglish {
+            // A voice for the board's language, or silence rather than an
+            // English voice reading words it cannot say. `loneSpeech` is
+            // English (it says "I" as a word) and does not apply.
+            guard let match = BoardLanguage.voice(for: boardLanguage, preferred: voice,
+                                                  voices: BoardLanguage.installedVoices)
+            else { return }
+            voice = match
+            spokenKey = nil
+        }
         speechSynthesizer.speak(text,
-                                key: key,
-                                voiceIdentifier: override ?? fromResolver,
+                                key: spokenKey,
+                                voiceIdentifier: voice,
                                 rate: rate,
                                 volume: volume)
     }

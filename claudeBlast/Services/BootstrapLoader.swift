@@ -299,6 +299,7 @@ enum BootstrapLoader {
         scene.markFirstPartyIdentity()
         scene.pages = materialized.pages
         scene.designedFor = materialized.designedFor
+        scene.languageRaw = materialized.language
         scene.revealLevelCount = materialized.revealLevelCount
         scene.revealLevel = materialized.revealLevel
         scene.importedContentHash = scene.contentHash   // pristine baseline
@@ -513,6 +514,7 @@ enum BootstrapLoader {
             scene.homePageKey = materialized.homePageKey
             scene.pages = materialized.pages
             scene.designedFor = materialized.designedFor
+            scene.languageRaw = materialized.language
             scene.applyLevelDeclaration(count: materialized.revealLevelCount,
                                      initial: materialized.revealLevel)
             // Re-baseline: the freshly-applied bundle content IS the new pristine

@@ -1,0 +1,38 @@
+# PLACEHOLDER Chichewa labels for BlasterAI 60. Written by Claude from general
+# references for the stage 4 demo. NOT reviewed by a Chichewa speaker: spelling,
+# verb forms and register are unchecked. Replace the whole file with the Malawi
+# team's labels before anyone uses this board with a child.
+# There is no Chichewa system voice, so this board is silent on tap until
+# recorded audio (stage 5). Words not listed stay in English.
+key,label,says,english
+page:food,Chakudya,,Food
+page:people,Anthu,,People
+hello,moni,,hello
+hi,moni,,hi
+bye,tsalani bwino,,bye
+yes,inde,,yes
+no,ayi,,no
+please,chonde,,please
+thank_you,zikomo,,thank you
+i,ine,,I
+you,iwe,,you
+mom,amayi,,mom
+dad,abambo,,dad
+eat,kudya,,eat
+drink,kumwa,,drink
+go,pita,,go
+come,bwera,,come
+help,thandizo,,help
+more,zina,,more
+stop,imani,,stop
+play,sewera,,play
+sleep,kugona,,sleep
+all_done,ndatha,,all done
+water,madzi,,water
+milk,mkaka,,milk
+banana,nthochi,,banana
+happy,wokondwa,,happy
+sad,wachisoni,,sad
+hungry,ndili ndi njala,,hungry
+sick,kudwala,,sick
+people,anthu,,people

@@ -851,6 +851,11 @@ mission work and the App Store work pulling the same direction.
 
 ## 12. Decisions, 2026-12-04: names, boards in other languages, and keys
 
+**Status (stage 4 PR B):** §12.1 shipped in #214. §12.2–§12.4 are built: board language,
+speech by board voice or silence, AI off, the two domains with a String Catalog for the Talk
+Mode chrome, and `ConceptKey`. The Spanish and Chichewa demo boards and the label tool are in
+`tools/localization/`; the kit itself is specified in `docs/design-localization-kit.md`.
+
 Session 22, stage 4, ahead of the Malawi kickoff on 2026-12-11. It answers §3 and closes
 #167, and it is what the localization kit (`docs/design-localization-kit.md`) builds on.
 Two cases tested every choice:
@@ -928,8 +933,12 @@ localizing a board. Translating Setup is the separate, later handoff deadline (�
   our 1,132 keys begin with a two- or three-letter word and `_`. Several of those are real
   language tags: `be_quiet` (Belarusian), `no_way` (Norwegian), `my_turn` (Burmese), `is_it`
   (Icelandic), `so_much_fun` (Somali). No key today contains `-`, and file and asset names
-  allow it (`{prefix}_ny-nsima.heic`). `normalizeKey` keeps `-` out of ordinary keys, so the
-  form stays unambiguous.
+  allow it (`{prefix}_ny-nsima.heic`).
+- **A prefix is a tag only when it is a board language** (`BoardLanguage.options`: es, ny, ja
+  today). As built, `normalizeKey` does not rewrite `-` in ordinary keys: a caregiver's
+  `t-shirt` or `ok-sign` stays what it was, and a lookup of an existing word never changes.
+  The stored form stays unambiguous because no ordinary key starts with a board-language code
+  and `-`; adding a language to the list re-checks that (the bundled 1,132 have none).
 - **One helper owns the mapping** (`ConceptKey`: display ↔ stored, language, base). The `:`
   form is a level of indirection: versioning or namespaces later change one place.
 - **It does not break §2.** A locale-only key is still a concept id, and it is ASCII. It names

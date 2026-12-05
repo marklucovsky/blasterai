@@ -24,8 +24,22 @@ struct ContentView: View {
     @Environment(SceneArtCoordinator.self) private var sceneArtCoordinator
     @Environment(\.modelContext) private var modelContext
     @AppStorage(AppSettingsKey.demoMode) private var demoMode = false
+    @AppStorage(AppSettingsKey.uiFollowsBoardLanguage) private var uiFollowsBoard = false
+    /// The device's own locale, as it arrives here.
+    @Environment(\.locale) private var deviceLocale
 
     @Query private var deviceProfiles: [DeviceProfile]
+    @Query(filter: #Predicate<BlasterScene> { $0.isActive }) private var activeScenes: [BlasterScene]
+
+    /// The active board's language tag; empty is English.
+    private var boardLanguage: String { activeScenes.first?.languageRaw ?? "" }
+
+    /// Two localization domains (§12.3). Talk Mode — the board, its tray, rail,
+    /// keyboard and search — runs in the board's language. Everything presented
+    /// over it (Settings, the editors, imports) runs in the device's, unless
+    /// "UI follows board language" is on.
+    private var talkLocale: Locale { BoardLanguage.locale(for: boardLanguage) ?? deviceLocale }
+    private var setupLocale: Locale { uiFollowsBoard ? talkLocale : deviceLocale }
 
     @State private var activeDestination: Destination?
     @State private var pendingImportSheet: ImportSheetURL?
@@ -81,6 +95,11 @@ struct ContentView: View {
 
     private var mainContent: some View {
         TileGridView()
+            .environment(\.locale, talkLocale)
+            .environment(\.setupLocale, setupLocale)
+            .onChange(of: boardLanguage, initial: true) { _, language in
+                sentenceEngine.boardLanguage = language
+            }
             // A key with no permission behind it: ask once, on a caregiver's
             // device, and never over a script or a demo being captured.
             .modifier(AIConsentPrompt(
@@ -255,7 +274,8 @@ extension ContentView {
             caregiverMenu: caregiverMenu,
             adminRoute: adminRoute,
             importCoordinator: importCoordinator,
-            modelContext: modelContext)
+            modelContext: modelContext,
+            locale: setupLocale)
     }
 
     /// Mirrors what `claudeBlastApp` injects at the root. Adding an environment
@@ -273,9 +293,12 @@ extension ContentView {
         let adminRoute: AdminRouteCoordinator
         let importCoordinator: ImportCoordinator
         let modelContext: ModelContext
+        /// Setup's locale: the device's, or the board's when the UI follows it.
+        let locale: Locale
 
         func body(content: Content) -> some View {
             content
+                .environment(\.locale, locale)
                 .environment(engine)
                 .environment(navigation)
                 .environment(scriptRunner)

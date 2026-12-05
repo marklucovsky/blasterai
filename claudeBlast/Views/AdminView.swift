@@ -55,6 +55,7 @@ struct AdminView: View {
     @State var giftedKey: GiftedKeyRecord? = GiftedKeyRecord.load()
     @AppStorage(AppSettingsKey.providerChoice) var providerChoice: String = "openai"
     @AppStorage(AppSettingsKey.audioEnabled) var audioEnabled: Bool = true
+    @AppStorage(AppSettingsKey.uiFollowsBoardLanguage) var uiFollowsBoardLanguage: Bool = false
     @AppStorage(AppSettingsKey.tileSpeechEnabled) var tileSpeechEnabled: Bool = true
     @AppStorage(AppSettingsKey.hapticsEnabled) var hapticsEnabled: Bool = true
     @AppStorage(AppSettingsKey.keyboardHighlightVowels) var keyboardHighlightVowels: Bool = true
