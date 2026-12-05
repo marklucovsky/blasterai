@@ -50,7 +50,7 @@ struct WordPredictor {
         var byKey: [String: Int] = [:]
         var byWord: [String: Int] = [:]
         for tile in tiles where !tile.isHiddenFromChild && !tile.isStructuralChrome && tile.wordClass != "letter" {
-            let word = tile.displayName.isEmpty ? tile.value : tile.displayName
+            let word = tile.name
             let normalized = WordFinder.normalize(word)
             guard !normalized.isEmpty else { continue }
             // One entry a word: the core word over a pack's variant, as

@@ -158,6 +158,6 @@ enum PageCover {
     @MainActor
     static func renamed(page pageKey: String, in scene: BlasterScene, to title: String,
                         lookup: [String: TileModel]) {
-        lookup[ownKey(forPage: pageKey, in: scene)]?.displayName = title
+        lookup[ownKey(forPage: pageKey, in: scene)]?.rename(to: title)
     }
 }

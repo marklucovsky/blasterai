@@ -251,13 +251,13 @@ private struct WordChip: View {
             } else if showsPicture && !tile.isTyped { card } else { word }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Remove \(tile.value)")
+        .accessibilityLabel("Remove \(tile.name)")
     }
 
     /// The word alone, sized to itself — the strip as a line of text. Matches
     /// `ActiveTileCard.word`; see there for why the colour goes with the card.
     private var word: some View {
-        Text(tile.value)
+        Text(tile.name)
             .font(.headline)
             .foregroundStyle(.primary)
             .lineLimit(1)
@@ -285,7 +285,7 @@ private struct WordChip: View {
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                     .padding(plateInset)
 
-                Text(tile.value)
+                Text(tile.name)
                     .font(.system(size: wordSize, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)

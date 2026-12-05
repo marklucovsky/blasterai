@@ -208,14 +208,14 @@ enum OBFExporter {
                     : TileColorResolver.color(for: tile)
                 buttons.append(OBFButton(
                     id: buttonID,
-                    label: tile.displayName.isEmpty ? tile.key : tile.displayName,
+                    label: tile.name(label: entry.label).isEmpty ? tile.key : tile.name(label: entry.label),
                     image_id: tile.bundleImage,
                     // A navigation button travels rather than speaks, so it
                     // carries no vocalization. Same for a tile the caregiver
                     // silenced: OBF has no "present but silent" concept, and an
                     // absent vocalization is the closest true statement.
                     vocalization: (loadBoard == nil && entry.isAudible)
-                        ? (tile.value.isEmpty ? tile.displayName : tile.value)
+                        ? tile.spoken(label: entry.label)
                         : nil,
                     background_color: rgbString(accent.opacity(1)),
                     border_color: rgbString(accent),

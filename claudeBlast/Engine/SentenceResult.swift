@@ -9,7 +9,10 @@ import Foundation
 
 struct TileSelection: Sendable, Equatable, Hashable {
     let key: String
+    /// What is spoken, and what the sentence prompt reads (`TileModel.spoken`).
     let value: String
+    /// What is written on the chip (`TileModel.name`, or the placement's label).
+    let name: String
     let wordClass: String
 
     /// Part of speech captured when the tile was tapped, so a chip in the tray
@@ -22,9 +25,11 @@ struct TileSelection: Sendable, Equatable, Hashable {
     /// child just pressed.
     let partOfSpeech: PartOfSpeech?
 
-    init(key: String, value: String, wordClass: String, partOfSpeech: PartOfSpeech? = nil) {
+    init(key: String, value: String, wordClass: String, partOfSpeech: PartOfSpeech? = nil,
+         name: String? = nil) {
         self.key = key
         self.value = value
+        self.name = name ?? value
         self.wordClass = wordClass
         // No tile in hand, so this can reach layers 2 and 3 but not a stored
         // correction. Callers that have a TileModel should use `init(from:)`.
@@ -33,9 +38,12 @@ struct TileSelection: Sendable, Equatable, Hashable {
             ?? VocabularyClasses.known(wordClass)?.defaultPartOfSpeech
     }
 
-    init(from tile: TileModel) {
+    /// `label` is the placement's own name for the word, when the page gives
+    /// it one (`TileEntry.label`).
+    init(from tile: TileModel, label: String? = nil) {
         self.key = tile.key
-        self.value = tile.value
+        self.value = tile.spoken(label: label)
+        self.name = tile.name(label: label)
         self.wordClass = tile.wordClass
         self.partOfSpeech = tile.resolvedPartOfSpeech
     }

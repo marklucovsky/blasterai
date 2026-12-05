@@ -1573,13 +1573,13 @@ struct TileGridView: View {
             // Speak the word on tap. Always in single-word mode (the word IS the
             // communication); in sentence mode only when the preview is enabled.
             if tileSpeechEnabled || engine.interactionMode == .singleWord {
-                engine.speakTile(tile.displayName, key: tile.key)
+                engine.speakTile(tile.spoken(label: entry.label), key: tile.key)
             }
             // Universal: a grid tap adds, never deletes. The engine appends to
             // the FIFO strip (single-word, duplicates allowed) or to the active
             // group (sentence, no-op if the tile is already present). Removal is
             // a tray-chip tap.
-            engine.addTile(tile)
+            engine.addTile(tile, label: entry.label)
             if recorder.state == .recording {
                 if isAudibleNavTile {
                     recorder.recordAudibleNavigate(pageKey: resolvedLink)

@@ -440,7 +440,7 @@ struct CoverageView: View {
     }
 
     private func display(_ key: String) -> String {
-        tileLookup[key]?.value ?? key
+        tileLookup[key]?.name ?? key
     }
 }
 

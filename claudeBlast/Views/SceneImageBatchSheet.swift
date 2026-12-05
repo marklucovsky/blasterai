@@ -228,7 +228,7 @@ final class SceneImageBatchController {
                 if Task.isCancelled { return }
 
                 let tile = self.queue.removeFirst()
-                self.currentName = tile.displayName.isEmpty ? tile.value : tile.displayName
+                self.currentName = tile.name
 
                 let images: ArtResult
                 var failed: Bool

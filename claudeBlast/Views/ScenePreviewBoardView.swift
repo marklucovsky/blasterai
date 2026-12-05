@@ -180,7 +180,8 @@ struct ScenePreviewBoardView: View {
             // The board's own tile. A preview exists to be checked against
             // what the child will see, colours and folder badges included.
             TileFace(tile: tile, key: entry.key, link: entry.link, linkColor: entry.linkColor,
-                     isAudible: entry.isAudible, labelFontSize: labelFontSize)
+                     isAudible: entry.isAudible, labelFontSize: labelFontSize,
+                     labelOverride: entry.label)
         }
         .buttonStyle(.plain)
     }

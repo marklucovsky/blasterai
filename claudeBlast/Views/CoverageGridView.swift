@@ -239,7 +239,7 @@ struct CoverageGridView: View {
         // colour included, so an unpressed cell still reads as *that* cell,
         // only quieter.
         TileFace(tile: tile, key: entry.key, link: entry.link, linkColor: entry.linkColor,
-                 isAudible: entry.isAudible, labelFontSize: 9)
+                 isAudible: entry.isAudible, labelFontSize: 9, labelOverride: entry.label)
             .overlay {
                 if !isUsed {
                     RoundedRectangle(cornerRadius: TileFace.radius(TileLook.current()))
