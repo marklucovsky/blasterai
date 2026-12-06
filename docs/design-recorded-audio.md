@@ -1,0 +1,290 @@
+# Design: recorded audio per tile
+
+**Status:** stage 5 of the Malawi prep (session 22). This is the design. The first thing we
+build is the external recording pipeline (`tools/audio/`, §6), because it needs no schema
+change. The in-app pieces come in a build PR after the 2026-12-11 kickoff, because they add a
+CloudKit record type that has to be deployed to Production before any build writes it.
+Background: `docs/localization-impact.md` §5.1, §11 and §11.1, and
+`docs/design-localization-kit.md`.
+
+## Framing
+
+A recording is another way a word **says** itself. It is a second reader of Says, beside
+TTS, made once by a person who speaks the language and carried with the board.
+
+Three groups need it:
+
+- **Malawi.** Chichewa has no iOS voice, so a Chichewa board is silent today
+  (`BoardLanguage.swift:54`).
+- **GLP phrases.** For a gestalt language processor the melody of a phrase is the meaning,
+  and TTS flattens it. The SLP's 29 starter phrases ship as tiles today with TTS.
+- **Phonics keys.** IPA through TTS came out too clipped (`docs/keyboard-design.md:309`).
+
+**Most audio is made outside the app.** A team records the bulk of a large vocabulary in
+sessions, the same way the image pipeline makes art, and Claude helps drive, collect and
+process the recordings. The app is for light work: a GLP phrase, a new word, fixing one clip.
+
+**Audio has variants with fallback, the same as art.** A variant is a **voice key**: a free
+string that describes the voice, such as `ny:voice1`. The system enforces no convention. Our
+own recordings follow a naming scheme (§4), but any key works.
+
+## Assumptions
+
+- **No Chichewa TTS in time for the kickoff.** Stage 6 (on-device TTS research) may change
+  that. It would add a step to the resolver, not change this design.
+- **A team records most words in bulk**, on whatever records sound (a phone, a laptop, a
+  recorder), reading from a list. In-app recording is the exception.
+- **Clips are short.** A word or phrase runs 1–4 s. AAC-LC mono at 32 kbps is about 4 KB a
+  second, so roughly 10 KB a clip and 2–4 MB for a 200-word board, one voice.
+- **Recordings are content.** They sync like art (CKAsset) and travel with boards. They are
+  not device settings.
+- **A no-voice board is a single-word board.** Generated sentences are English-side
+  (§11 of the impact doc) and stay on TTS. A recording speaks a word, not a sentence.
+
+## Non-goals
+
+- TTS of any kind (stage 6), audio for generated sentences, and voice cloning.
+- **Per-placement clips.** There is one clip per word per voice. A label that differs by
+  page is rare, and that page can use a different word.
+- **A waveform editor in the first build.** Trimming is automatic. Manual fine-tuning comes
+  next: trim overrides in the tooling first (§6), start and end handles in the app later. The
+  record type carries trim fields from day one, so fine-tuning never needs a schema change.
+- **English-from-the-key on a non-English board.** The impact doc §11.1 settled this: a
+  confident wrong word teaches a false association. Silence is the honest end of the chain.
+
+## Goals
+
+1. A tapped word plays its clip when there is one for the board's language. Otherwise it
+   uses TTS, and on a board with no voice it stays silent, as today.
+2. Strip and tray Play queue the clips in order. A word with no clip falls back on its own,
+   to TTS or to silence.
+3. A team can record a whole vocabulary in one sitting: press record, read the list, press
+   process, review, done. Every clip is easy to tune and easy to redo.
+4. In the app, a caregiver can record, play back, re-record or remove a word's clip.
+5. A word can have several voices. A board names the voice it wants, and a missing voice
+   falls back.
+6. Clips travel in `.blasterboard` files, in a localization kit's `audio/` folder, and in
+   OBF `sounds`.
+7. Keyboard and phonics keys use the same store.
+
+## 1. The record: `TileAudioVariant`
+
+This is the audio twin of `TileArtVariant` (`Models/TileArtVariant.swift`).
+
+| Field | Type | Meaning |
+|---|---|---|
+| `tileKey` | `String` | The word's concept key, the same key art uses. Keyboard keys use `kbd_<id>`. |
+| `languageRaw` | `String` | The language the clip speaks. `""` means English. |
+| `voiceKey` | `String` | A free string, for example `ny:voice1`. `""` is the default voice. |
+| `audioData` | `Data`, `@Attribute(.externalStorage)` | AAC in an `.m4a` container, already trimmed and normalised. |
+| `trimStartMs`, `trimEndMs` | `Int`, default `0` | Fine-tuning on top of the stored audio, so a clip never needs re-recording to fix its edges. |
+| `gainDb` | `Double`, default `0` | Per-clip level fix. |
+| `durationMs` | `Int` | The untrimmed length, kept for display and sanity checks. |
+| `recordedBy` | `String`, default `""` | Free provenance, such as "Malawi team, Lilongwe 2026-12". |
+| `modified` | `Date` | Re-stamped by `upsert`. |
+
+There is one row per (`tileKey`, `languageRaw`, `voiceKey`), kept unique by `upsert` in the
+same way as art; `.unique` is not used. The schema follows the usual rules
+(`SchemaVersions.swift:22`): it is additive in V1, has no optionals, and gets a `step` and a
+`purge` in `CloudKitSchemaExerciser.swift` (`:139` and `:249`, next to `TileArtVariant`). It is deployed to Production
+before the build that writes it.
+
+**The language is stored, not parsed from the voice key.** A voice key is a name, and
+`ny:voice1` merely happens to start with a language. The language comes from the board the
+clip was recorded for, or from the kit's manifest.
+
+**A board picks a voice** with `BlasterScene.voiceKey: String = ""`, another additive field.
+A profile-level override can come later if a family wants one voice everywhere.
+
+## 2. The resolver: `TileAudioResolver`
+
+This is the twin of `TileImageResolver.image(for:)`, a chain rather than branching in the
+speech path. For a word on a board in language L, with a board voice V:
+
+1. A clip for (word, L, V).
+2. Any clip for (word, L): the most recently modified, so the team's latest take wins.
+3. TTS, if the board's language has a voice (`BoardLanguage.voice`, already shipped).
+4. Silence. Where the board has more than a few silent words, the caregiver sees a count,
+   such as "38 words have no sound", with a way to record them.
+
+On an English board (L = `""`) a GLP phrase's clip is found at step 1 or 2, so the
+recording replaces TTS. A Chichewa board's `eat`, labelled "kudya", plays the ny clip, while
+the English board's `eat` keeps TTS because no clip exists for (eat, `""`).
+
+The resolver caches decoded `AVAudioPlayer`s by (key, L, V) and is invalidated the way the
+image resolver is invalidated when art changes.
+
+## 3. Playback
+
+- Everything already goes through one choke point, `SentenceEngine.speak(_:key:)`
+  (`SentenceEngine.swift:1339`). Single-tile callers (tile tap, mash, single-tile Play,
+  TileScript) already pass `key`. When the resolver returns a clip, that call plays it
+  instead of TTS.
+- **Strip and tray Play** (`speakStrip`, `:1319`) join the words into one utterance today.
+  This changes to a queue of segments, each either a clip or a TTS run. Neighbouring TTS words
+  are merged into one utterance so English prosody isn't chopped up. Clips are played back to
+  back with a short gap of about 120 ms.
+- **Generated sentences** stay on TTS. They come from the English side and have no clips.
+- A new tap cuts off whatever is playing, clip or TTS, the same as `SpeechSynthesizer` does
+  today.
+- The audio session stays `.playback` / `.spokenAudio`. Recording switches to
+  `.playAndRecord` and switches back afterwards.
+- `Engine/AudioPlayer.swift` is an empty placeholder. The clip player goes there.
+
+## 4. Voice keys and our naming scheme
+
+The system accepts any string as a voice key and compares keys exactly. Nothing parses them.
+
+Our own recordings use `<lang>:<who>-<n>`, where:
+
+- `<lang>` is the board language;
+- `<who>` describes the voice, such as `f-adult`, `m-adult`, `f-child`, `m-child` or
+  `slp`;
+- `<n>` tells apart two people who share a description.
+
+For example, `ny:f-adult-1`, `ny:m-child-1`, `en:slp-1`.
+
+The scheme is documented here and in the kit spec. It is a convention for our tools and is
+never enforced. A team that writes `ny:voice1` or `grace` gets the same behaviour.
+
+## 5. In the app
+
+- **Record row.** A row in the tile editor sits beside `TilePhotoSection`
+  (`PageEditorView.swift:1051`) and shows:
+  - the board's voice key;
+  - Record (tap to start, tap to stop, 10 s cap);
+  - Play;
+  - Re-record;
+  - Remove.
+  Silence is trimmed automatically when the clip is saved. Recording uses `AVAudioRecorder`
+  with AAC-LC, mono, 22.05 kHz. The build adds an `NSMicrophoneUsageDescription`.
+- **Add Word.** `AddWordSheet` gets the same row, so a new word can have a sound from the
+  start.
+- **Later and small: a recording session.** From a board, step through the words with no
+  clip for the board's voice. For each one the app shows the picture and label, records,
+  plays it back, then offers keep, redo or skip. For bulk work the external pipeline is the
+  main route; this is for a caregiver filling a handful of gaps.
+- **Later: trim handles.** Start and end handles on a clip, writing `trimStartMs` and
+  `trimEndMs`.
+
+## 6. The external pipeline: `tools/audio/`
+
+This mirrors the image tooling, and Claude drives each step.
+
+1. **Script.** `make_script.py --board X.blasterboard [--labels labels.csv]` writes the
+   reading list in board page order, as numbered words with their labels. It produces two
+   files:
+   - a PDF to read from;
+   - `script.json`, which the splitter uses.
+
+   Short pages keep a session short, because a team can record one page at a time.
+2. **Record.** Press record and read the list straight through, with a pause of about one
+   second between words. Any device will do. A mistake is fixed by saying the word again: the
+   splitter keeps the last take of a word that is read twice in a row (§6.1).
+3. **Process.**
+   `split_takes.py --script script.json --take session.m4a --voice ny:f-adult-1 --out clips/`:
+   - It decodes the take, finds speech segments by energy against an adaptive noise floor,
+     and aligns the segments to the script in order.
+   - Each clip is trimmed with about 60 ms of padding, normalised to a common loudness (about
+     −16 LUFS), and encoded as AAC `.m4a`.
+   - It writes `clips/<voice>/<key>.m4a` plus `clips/report.json`.
+4. **Check.** Alignment is the risky step, so the splitter checks itself and never silently
+   shifts words onto the wrong keys:
+   - The segment count is compared with the word count.
+   - Each segment's length is compared with what its label predicts, from syllables or
+     characters.
+   - When counts disagree, it finds the likely insertion or omission and flags the words
+     around it.
+   - Flagged words are left out of the output, not guessed.
+5. **Review.** `review.html` (generated, local, no network) shows one row per word, with
+   these controls:
+   - picture, label, play;
+   - accept, redo, trim nudge and gain.
+
+   Decisions are saved to `overrides.json`.
+6. **Tune.** `overrides.json` holds per-word trim and gain and "use take N" choices. Running
+   the process again applies them, so a fix is never lost. To re-record one word, record it
+   alone, drop it in as `redo/<key>.m4a`, and process again.
+7. **Ship.**
+   - The clips go into the kit as `audio/<voice>/<key>.m4a`.
+   - `apply_labels.py --audio audio/` puts them on a board: an `audio` entry per tile, with
+     language and voice.
+
+**Streaming** is the stretch goal: the same splitter running on a growing file, so clips
+appear while the reader is still going. It is built on the same segmenter, so the batch
+version is not wasted.
+
+### 6.1 Repeated and missed words
+
+A reader stumbles. The rules are:
+
+- **Two segments where one word was expected**, with the second similar in length: keep the
+  second, flag both.
+- **A missing word**: the count is short by one and the lengths drift. Flag the region and
+  don't assign anything in it.
+- **Cough or noise**: a segment too short (under about 150 ms) or too long (over 3× the
+  expected length) is dropped and flagged.
+
+The review page shows every flag. Nothing flagged ships without a person accepting it.
+
+## 7. Transfer
+
+- **`.blasterboard`.**
+  - `ExportableTile` gets `audio: [{language, voiceKey, audioData}]`, with base64 data and
+    trim and gain already applied.
+  - Export caps each clip at 200 KB (a word clip is about 10 KB) and drops anything larger,
+    listing it.
+  - Import is fill-only, like art and partOfSpeech.
+  - The hand-written CodingKeys in `SceneTransferModels.swift` need the new key, or the field
+    is silently dropped.
+- **Kit.** The `audio/` folder that `docs/design-localization-kit.md` reserves becomes
+  `audio/<voice>/<key>.m4a`. The `says` column stays text and is still refused; a clip is not
+  a Says string.
+- **OBF.** `sounds` (`OBFModels.swift:53`, empty today) gets one sound per button that has a
+  clip, so CoughDrop and other apps play it.
+- **xlsx.** No audio. A spreadsheet stays text.
+- **PDF.** No audio. Paper is silent by nature.
+
+## 8. Privacy
+
+- The recordings are of adults: the team, an SLP, a caregiver. The child is not recorded.
+- Clips live on the device and in the family's iCloud only. They never go to OpenAI or
+  anywhere else.
+- The aggregates-only `StorageExport` and the usage report leave them out.
+- The microphone is used only while the Record button is held or toggled on.
+
+## 9. Size and sync
+
+- 200 words with one voice comes to about 2–4 MB.
+- Three voices for 1,200 words comes to about 36 MB. That is fine for CloudKit assets, but it
+  is real, so Settings shows audio storage beside art in the storage summary.
+- A board file grows by about 14 KB per clip after base64.
+
+## 10. Order of work
+
+1. **Now (no schema): the pipeline.** Built in this PR: `make_script.py` (board → reading list, `script.json` + a printable `script.html`) and `split_takes.py` (take → clips, `report.json`, `review.html`, `overrides.json`). `split_takes.py --self-test` synthesises takes with `say` (a clean read, a word said twice, a word said twice plus one skipped) and asserts the one property that matters: **no clip ships on the wrong word**. On the messy take it ships 7 of 12, all correct, and holds 5 around the skip for review.
+   - `tools/audio/make_script.py` and `split_takes.py`, plus the review page.
+   - Prove it on a recording Mark makes of the Chichewa demo's home page, read in English if
+     need be.
+   - This is what the Malawi team would use first.
+2. **Build PR after the kickoff:**
+   - `TileAudioVariant`, `BlasterScene.voiceKey`, the resolver, clip playback and the queue in
+     `speakStrip`;
+   - the record row;
+   - `.blasterboard` audio;
+   - deploy to Production first.
+3. **Then:**
+   - the in-app recording session;
+   - trim handles;
+   - OBF sounds;
+   - the "N words have no sound" count;
+   - phonics clips on the keyboard.
+
+## Open questions for the kickoff
+
+- **Voices.** Which voices does the team want? One adult reader, or a child's voice too?
+  The naming in §4 covers whatever they choose.
+- **Equipment.** Phone or laptop? A quiet room? The splitter's noise floor copes with a
+  room, not a market.
+- **Who signs off on a clip.** Does every clip need a native speaker's review before it
+  ships, beyond the reader themselves?
