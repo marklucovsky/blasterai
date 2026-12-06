@@ -76,8 +76,8 @@ https://claude.ai/artifact/Ra7i8fJ9Hc31BsrvUPSnYd
 | 2. Localized tile art + BlasterAI Stories + build 16 | `docs/design-localized-image-sets.md`, `docs/guides/localizing-tile-art.md`, `/stories/` on the site | done (#212) |
 | 3. Malawi probe sample (Mark's key) | `docs/imageset-malawi-log.md` | done |
 | 4. Word naming (#167) + localization decision + localization kit | `docs/localization-impact.md` | next |
-| 5. Recorded audio per tile: design | `docs/design-recorded-audio.md` | |
-| 6. TTS beyond the system voices (Say It) | `docs/research/tts-on-device.md` | |
+| 5. Recorded audio per tile: design | `docs/design-recorded-audio.md` | designed + pipeline (this PR); build with stage 6 |
+| 6. TTS beyond the system voices: Chichewa TTS for bulk clips | `docs/research/tts-chichewa.md` | next |
 
 The original list, kept for its detail:
 

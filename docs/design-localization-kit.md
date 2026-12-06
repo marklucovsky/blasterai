@@ -69,7 +69,7 @@ chichewa-malawi/
   labels.csv          concept → label (required)
   board.blasterboard  optional: a board this kit is for
   images/             optional: an image set (design-installable-image-sets.md)
-  audio/              optional: recorded audio (stage 5)
+  audio/              optional: recorded audio, audio/<voice>/<key>.m4a (docs/design-recorded-audio.md)
 ```
 
 ### kit.json
