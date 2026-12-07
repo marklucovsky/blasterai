@@ -193,6 +193,9 @@ struct ExportablePageTile: Codable {
     var label: String? = nil
     var inline: Int? = nil
     var hidesFolder: Bool? = nil
+    /// The cell's picture look (`TileEntry.artLook`). Absent inherits; `""`
+    /// is universal, chosen.
+    var look: String? = nil
 
     /// A placed tile as the file carries it, its link already mapped.
     init(_ entry: TileEntry, link: String) {
@@ -206,6 +209,7 @@ struct ExportablePageTile: Codable {
         label = entry.label
         inline = entry.inline
         hidesFolder = entry.hidesFolder ? true : nil
+        look = entry.artLook
     }
 
     init(key: String, isAudible: Bool, link: String, isConcealed: Bool? = nil, revealLevel: Int? = nil) {
@@ -222,7 +226,7 @@ struct ExportablePageTile: Codable {
                   isConcealed: isConcealed ?? false,
                   linkColor: linkColor, linkColorIsAuto: linkColorIsAuto ?? true,
                   revealLevel: max(0, revealLevel ?? 0), label: label,
-                  inline: inline, hidesFolder: hidesFolder ?? false)
+                  inline: inline, hidesFolder: hidesFolder ?? false, artLook: look)
     }
 }
 
@@ -243,6 +247,8 @@ struct ExportablePage: Codable {
     /// Where the navigation bar sits (`PageSpec.barPlacement`), on the bar's
     /// own page only. Absent for the top.
     var barPlacement: String? = nil
+    /// The page's picture look (`PageSpec.artLook`). Absent inherits the board's.
+    var look: String? = nil
 }
 
 struct ExportableScene: Codable {

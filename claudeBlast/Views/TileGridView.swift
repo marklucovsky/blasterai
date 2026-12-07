@@ -252,20 +252,36 @@ struct TileGridView: View {
             held.isConcealed = true
             return held
         }
+        // Each cell carries the look it draws from: its own, else the page's,
+        // else — on a mounted topic — the topic's board's. Cells left nil
+        // follow this board (`TileImageResolver.look`).
+        page.tiles = BoardLanguage.stamping(page.tiles, pageLook: page.artLook ?? mountedLook(key))
         return page
+    }
+
+    /// The look a mounted board's page brings, by page key; nil for this
+    /// board's own pages and BlasterAI 60's.
+    private func mountedLook(_ key: String) -> String? {
+        guard let id = TileToken.scenePageKey(key)?.sceneID, let owner = mountedScene(id) else { return nil }
+        return BoardLanguage.mountedLook(owner.languageRaw)
     }
 
     /// The words on a context item's source page, as the board shows it: a
     /// mounted scene's page, or a BlasterAI 60 page at the board's level.
     private func sourceWords(_ link: String, board: BlasterScene) -> [TileEntry] {
+        // Stamped with their source's look, so an inlined word shows the
+        // picture it has there.
         if let source = TileToken.scenePageKey(link) {
-            return mountedScene(source.sceneID)?.visiblePages
-                .first { $0.key == source.page }?.tiles ?? []
+            guard let owner = mountedScene(source.sceneID),
+                  let page = owner.visiblePages.first(where: { $0.key == source.page }) else { return [] }
+            return BoardLanguage.stamping(page.tiles,
+                                          pageLook: page.artLook ?? BoardLanguage.mountedLook(owner.languageRaw))
         }
         guard let systemKey = TileToken.systemPageKey(link) else { return [] }
         let pages = board.isDefault ? board.visiblePages
             : levels(board).systemPages
-        return pages.first { $0.key == systemKey }?.tiles ?? []
+        guard let page = pages.first(where: { $0.key == systemKey }) else { return [] }
+        return BoardLanguage.stamping(page.tiles, pageLook: page.artLook)
     }
 
     private var meContextKey: String? { MeScene.contextKey(inHistory: coordinator.navigationPath) }
@@ -1210,6 +1226,7 @@ struct TileGridView: View {
                 lastTappedKey = entry.key
                 handleTileTap(entry)
             }
+            .environment(\.artLook, entry.artLook)
             .opacity(isEmptyTopicsFolder(entry) ? 0.4 : 1)
             // Lift the tile that just pulsed (live tap or scripted) above its
             // neighbors so the grow animation draws on top — not half-under the

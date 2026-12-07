@@ -36,6 +36,9 @@ struct TilePhotoSection: View {
 
     @Environment(TileImageResolver.self) private var resolver
     @Environment(\.modelContext) private var modelContext
+    /// The cell's look (the tile sheet sets it): what this section shows,
+    /// refines and writes to. Nil is the board's.
+    @Environment(\.artLook) private var artLook
 
     @State private var pickerItem: PhotosPickerItem?
     @State private var errorMessage: String?
@@ -60,7 +63,7 @@ struct TilePhotoSection: View {
     /// `resolver.revision` keeps the labels in sync after art is (re)generated.
     private var hasActiveArt: Bool {
         _ = resolver.revision
-        return resolver.image(for: tile.key, in: resolver.activeSet) != nil
+        return resolver.image(for: tile.key, in: resolver.activeSet, look: artLook) != nil
     }
 
     /// Refine is offered only when there's active-set art AND no photo override —
@@ -262,6 +265,7 @@ struct TilePhotoSection: View {
             completing: work.style, for: tile, apiKey: apiKey, resolver: resolver)
         for (set, image) in images.images {
             if let err = TilePhotoCommit.applyVariant(image, to: tile, imageSet: set,
+                                                      look: artLook,
                                                       context: modelContext, resolver: resolver) {
                 errorMessage = err
             }
@@ -313,6 +317,7 @@ struct TilePhotoSection: View {
 
         for (set, image) in images.images {
             if let err = TilePhotoCommit.applyVariant(image, to: tile, imageSet: set,
+                                                      look: artLook,
                                                       context: modelContext, resolver: resolver) {
                 errorMessage = err
             }
@@ -338,8 +343,8 @@ struct TilePhotoSection: View {
     /// storing the result as this set's canonical variant. Each refine builds on
     /// the last image, so context is preserved.
     private func refineImage() async {
-        guard let base = resolver.image(for: tile.key, in: resolver.activeSet)
-                ?? resolver.image(for: tile.key) else { return }
+        guard let base = resolver.image(for: tile.key, in: resolver.activeSet, look: artLook)
+                ?? resolver.image(for: tile.key, look: artLook) else { return }
         isGenerating = true
         isRefining = true
         errorMessage = nil
@@ -348,6 +353,7 @@ struct TilePhotoSection: View {
             let image = try await TileImageGenerator.edit(
                 baseImage: base, instruction: imageDetail, apiKey: apiKey)
             if let err = TilePhotoCommit.applyVariant(image, to: tile, imageSet: resolver.activeSet,
+                                                      look: artLook,
                                                       context: modelContext, resolver: resolver) {
                 errorMessage = err
             }
@@ -393,17 +399,18 @@ enum TilePhotoCommit {
     static func applyVariant(_ image: UIImage,
                              to tile: TileModel,
                              imageSet: ImageSetID,
+                             look: String? = nil,
                              context: ModelContext,
                              resolver: TileImageResolver) -> String? {
         do {
             let processed = try TilePhotoProcessor.processArt(image, for: imageSet)
             // `artKey`, not `key`: reads resolve the alias, so a write that did
             // not would store an aliased tile's art where nothing looks.
-            // In the board's look layer, which is what this board draws: on a
-            // Malawi board a universal write would sit hidden under the MW
-            // picture. On a board with no look that layer is the universal one.
+            // In the layer the cell draws (`look`, else the board's): on a
+            // Malawi cell a universal write would sit hidden under the MW
+            // picture. A cell pinned to universal writes the universal one.
             TileArtVariant.upsert(tileKey: tile.artKey, imageSet: imageSet,
-                                  look: resolver.look,
+                                  look: look ?? resolver.look,
                                   imageData: processed, context: context)
             try context.save()
             resolver.invalidateVariants(for: tile.artKey)
@@ -424,11 +431,20 @@ struct ExistingArtPicker: View {
     var title = "Use Existing Art"
     /// When set, a toolbar button that takes the picture away.
     var onClear: (() -> Void)? = nil
-    let onPick: (TileModel) -> Void
+    var onPick: (TileModel) -> Void = { _ in }
+    /// For a cell: every word's picture in every look, its own word too, and
+    /// the look picked handed back with the word (`LookArtChooser`).
+    private var cellLook: (own: String, onPick: (TileModel, String) -> Void)? = nil
 
     init(tile: TileModel, onPick: @escaping (TileModel) -> Void) {
         self.excludingKey = tile.key
         self.onPick = onPick
+    }
+
+    /// A cell showing `look`: picking hands back the word and the look.
+    init(tile: TileModel, look: String, onPick: @escaping (TileModel, String) -> Void) {
+        self.excludingKey = tile.key
+        self.cellLook = (look, onPick)
     }
 
     init(title: String, onClear: (() -> Void)? = nil, onPick: @escaping (TileModel) -> Void) {
@@ -441,9 +457,15 @@ struct ExistingArtPicker: View {
 
     var body: some View {
         NavigationStack {
-            WordChooser(layout: .grid,
-                        rules: .init(excluding: excludingKey.map { [$0] } ?? []),
-                        pick: .one(onPick))
+            Group {
+                if let cellLook, let excludingKey {
+                    LookArtChooser(ownKey: excludingKey, ownLook: cellLook.own, onPick: cellLook.onPick)
+                } else {
+                    WordChooser(layout: .grid,
+                                rules: .init(excluding: excludingKey.map { [$0] } ?? []),
+                                pick: .one(onPick))
+                }
+            }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

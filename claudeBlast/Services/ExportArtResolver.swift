@@ -62,9 +62,15 @@ enum ExportArtResolver {
     /// look's — the recipient has the universal ones bundled, and the local
     /// look is exactly what it lacks. Another look's pictures never travel on
     /// this board.
+    ///
+    /// `looksByKey` is the looks each word is drawn in on the board — a page
+    /// or a cell may pin its own (`TileEntry.artLook`) — and overrides `look`
+    /// for the words it names. A look smaller than a country brings its
+    /// country's pictures too, which is what it falls back to.
     static func storedArt(for keys: [String],
                           tileLookup: [String: TileModel],
                           look: String = "",
+                          looksByKey: [String: Set<String>] = [:],
                           context: ModelContext) -> [String: StoredTileArt] {
         let wanted = Set(keys)
         guard !wanted.isEmpty else { return [:] }
@@ -87,7 +93,8 @@ enum ExportArtResolver {
         let variants = (try? context.fetch(FetchDescriptor<TileArtVariant>())) ?? []
         for variant in variants where wanted.contains(variant.tileKey) {
             guard let tile = tileLookup[variant.tileKey] else { continue }
-            let ownLook = !look.isEmpty && variant.lookRaw == look
+            let drawnIn = (looksByKey[variant.tileKey] ?? [look]).flatMap(BoardLanguage.lookChain)
+            let ownLook = !variant.lookRaw.isEmpty && drawnIn.contains(variant.lookRaw)
             guard ownLook || (!tile.isSystem && variant.lookRaw.isEmpty) else { continue }
             guard !variant.imageData.isEmpty else { continue }
             result[variant.tileKey, default: StoredTileArt()]
@@ -115,8 +122,9 @@ enum ExportArtResolver {
     /// child's board uses. Nil only when the tile has no art anywhere.
     static func rendered(_ key: String,
                          in set: ImageSetID,
+                         look: String? = nil,
                          resolver: TileImageResolver) -> UIImage? {
-        resolver.resolved(key, in: set)
+        resolver.resolved(key, in: set, look: look)
     }
 
     /// PNG bytes for a tile in a set. **The one place export produces PNG** —
@@ -130,9 +138,10 @@ enum ExportArtResolver {
     /// button colour behind the picture, as our board does.
     static func renderedPNG(_ key: String,
                             in set: ImageSetID,
+                            look: String? = nil,
                             resolver: TileImageResolver,
                             onWhite: Bool) -> Data? {
-        guard let image = rendered(key, in: set, resolver: resolver) else { return nil }
+        guard let image = rendered(key, in: set, look: look, resolver: resolver) else { return nil }
         return (onWhite ? image.flattenedOnWhite() : image).pngData()
     }
 }

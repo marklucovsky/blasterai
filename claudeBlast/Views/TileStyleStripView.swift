@@ -20,6 +20,7 @@ struct TileStyleStripView: View {
     let wordClass: String
 
     @Environment(TileImageResolver.self) private var resolver
+    @Environment(\.artLook) private var artLook
     @State private var showComparison = false
 
     private var styles: [ImageSetID] { ImageSetCatalog.selectable.map(\.id) }
@@ -61,12 +62,13 @@ private struct StyleThumb: View {
     var size: CGFloat
 
     @Environment(TileImageResolver.self) private var resolver
+    @Environment(\.artLook) private var artLook
 
     var body: some View {
         let _ = resolver.revision
         VStack(spacing: 3) {
             Group {
-                if let ui = resolver.image(for: tileKey, in: set) {
+                if let ui = resolver.image(for: tileKey, in: set, look: artLook) {
                     // White, not the system background: art is cut off its
                     // ground and would lose its outlines on dark grey.
                     Image(uiImage: ui).resizable().scaledToFit()
@@ -102,6 +104,7 @@ struct TileArtComparisonView: View {
     let wordClass: String
 
     @Environment(TileImageResolver.self) private var resolver
+    @Environment(\.artLook) private var artLook
     @Environment(\.dismiss) private var dismiss
     @State private var zoomed: ImageSetID?
 
@@ -141,7 +144,7 @@ struct TileArtComparisonView: View {
     @ViewBuilder
     private func styleCell(_ set: ImageSetID) -> some View {
         Group {
-            if let ui = resolver.image(for: tileKey, in: set) {
+            if let ui = resolver.image(for: tileKey, in: set, look: artLook) {
                 Image(uiImage: ui).resizable().scaledToFit()
                     .background(Color.white)   // cut-out art; see the strip above
                     .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -173,6 +176,7 @@ private struct ZoomedArtView: View {
     let set: ImageSetID
 
     @Environment(TileImageResolver.self) private var resolver
+    @Environment(\.artLook) private var artLook
     @Environment(\.dismiss) private var dismiss
     @State private var scale: CGFloat = 1
 
@@ -180,7 +184,7 @@ private struct ZoomedArtView: View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            if let ui = resolver.image(for: tileKey, in: set) {
+            if let ui = resolver.image(for: tileKey, in: set, look: artLook) {
                 Image(uiImage: ui).resizable().scaledToFit()
                     .background(Color.white)   // cut-out art on the black viewer
                     .padding()

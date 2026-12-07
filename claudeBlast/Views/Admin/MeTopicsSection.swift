@@ -234,6 +234,7 @@ struct ContextPageView: View {
     private func row(_ item: TileEntry, wordClass: String, name: String) -> some View {
         HStack(spacing: 12) {
             TileImageView(key: item.key, wordClass: wordClass)
+                .environment(\.artLook, item.artLook)
                 .frame(width: 36, height: 36)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 2) {

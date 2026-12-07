@@ -778,7 +778,7 @@ struct SceneEditorView: View {
                         // A board imported with a language not on the list
                         // still shows what it is.
                         if !BoardLanguage.options.contains(where: { $0.raw == scene.languageRaw }) {
-                            Text(scene.languageRaw).tag(scene.languageRaw)
+                            Text(BoardLanguage.displayName(scene.languageRaw)).tag(scene.languageRaw)
                         }
                     }
                     levelsRows

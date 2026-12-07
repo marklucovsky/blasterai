@@ -182,6 +182,9 @@ struct ScenePreviewBoardView: View {
             TileFace(tile: tile, key: entry.key, link: entry.link, linkColor: entry.linkColor,
                      isAudible: entry.isAudible, labelFontSize: labelFontSize,
                      labelOverride: entry.label)
+                .environment(\.artLook, BoardLanguage.effectiveLook(
+                    cell: entry.artLook, page: currentPage?.artLook,
+                    board: BoardLanguage.look(scene.languageRaw)))
         }
         .buttonStyle(.plain)
     }

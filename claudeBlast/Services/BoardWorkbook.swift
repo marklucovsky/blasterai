@@ -75,6 +75,10 @@ enum BoardWorkbook {
         var tabName: String = ""
         /// The cover the `#covers` tab names, by key; empty leaves it as is.
         var cover: String = ""
+        /// The tab's `Pictures:` line (`PageSpec.artLook`): nil when it has
+        /// none, which leaves the page's look as it is; `.some(nil)` for
+        /// `Pictures: Board`, back to the board's.
+        var artLook: String?? = nil
         /// Each placed cell as it would land, for the page preview: the
         /// placement, and the new word it makes, if any.
         var resolved: [(index: Int, entry: TileEntry, newWord: BulkWordParser.Word?)] = []
@@ -101,7 +105,7 @@ enum BoardWorkbook {
 
         static func == (a: PagePlan, b: PagePlan) -> Bool {
             a.key == b.key && a.title == b.title && a.existing == b.existing && a.placed == b.placed
-                && a.cover == b.cover
+                && a.cover == b.cover && a.artLook == b.artLook
                 && a.cells.map(\.index) == b.cells.map(\.index) && a.cells.map(\.text) == b.cells.map(\.text)
         }
     }
@@ -193,7 +197,19 @@ enum BoardWorkbook {
             var plan = PagePlan(key: key, title: title, existing: existing, cells: cells, placed: 0)
             plan.origin = origin
             plan.tabName = tab.name
+            if key != BlasterScene.rowPageKey, let line = details(of: tab)[picturesLabel.lowercased()] {
+                if let look = pictures(line) {
+                    plan.artLook = .some(look)
+                } else {
+                    preview.problems.append(Problem(page: key, row: 0, column: "", text: line,
+                                                    message: "\(picturesLabel): wants Board, Universal or a region such as MW or JP-HKD"))
+                }
+            }
             preview.pages.append(plan)
+        }
+        if let line = preview.details[languageLabel.lowercased()], BoardLanguage.tag(line) == nil {
+            preview.problems.append(Problem(page: "", row: 0, column: "", text: line,
+                                            message: "\(languageLabel): wants a language tag such as en, ny or ny-MW"))
         }
         guard !preview.pages.isEmpty else { return preview }
         let boardPages = preview.pages.filter { $0.key != BlasterScene.rowPageKey }
@@ -462,6 +478,15 @@ enum BoardWorkbook {
         for plan in writing where !plan.cover.isEmpty {
             if let i = pages.firstIndex(where: { $0.key == plan.key }) { pages[i].cover = plan.cover }
         }
+        for plan in writing {
+            guard let look = plan.artLook, let i = pages.firstIndex(where: { $0.key == plan.key }) else { continue }
+            pages[i].artLook = look
+        }
+        // `Language: ny-MW` sets the board's language — and so its pictures'
+        // look; a sheet without the line leaves it as it is.
+        if let line = preview.details[languageLabel.lowercased()], let tag = BoardLanguage.tag(line) {
+            scene.languageRaw = tag
+        }
         scene.pages = pages
         // A SystemRow tab makes the row the scene's own.
         if writing.contains(where: { $0.key == BlasterScene.rowPageKey }), scene.ownRow == nil {
@@ -542,14 +567,31 @@ enum BoardWorkbook {
     /// Navigation Bar tab.
     static let barPlacementLabel = "Bar Placement"
 
+    /// The board's language (`BlasterScene.languageRaw`), written over Home.
+    static let languageLabel = "Language"
+
+    /// A page's picture look (`PageSpec.artLook`), written over its tab.
+    static let picturesLabel = "Pictures"
+
+    /// What a `Pictures:` line sets: nil for Board (inherit), `""` for
+    /// Universal, else the look. `.none` when the value is none of these.
+    static func pictures(_ value: String) -> String?? {
+        switch value.trimmingCharacters(in: .whitespaces).lowercased() {
+        case "board", "inherit", "default": return .some(nil)
+        case "universal", "none": return .some("")
+        default: return BoardLanguage.normalizedLook(value).map { .some($0) } ?? .none
+        }
+    }
+
     /// The details lines a scene's sheet carries over Home, so a sheet that
     /// goes out and comes back in is the same scene: its name, description,
     /// whether it is a template, and the template it is built on.
     static func details(name: String, description: String, isTemplate: Bool,
-                        builtOn: String?) -> [(String, String)] {
+                        builtOn: String?, language: String = "") -> [(String, String)] {
         var lines = [("Name", name)]
         let about = description.trimmingCharacters(in: .whitespacesAndNewlines)
         if !about.isEmpty { lines.append(("Description", about)) }
+        if !language.isEmpty { lines.append((languageLabel, language)) }
         if isTemplate { lines.append(("Is Template", "yes")) }
         if let builtOn, !builtOn.isEmpty { lines.append(("Built On", builtOn)) }
         return lines
@@ -598,8 +640,12 @@ enum BoardWorkbook {
             }
             let name = page.hasCustomName && BoardCell.pageKey(page.displayName) == page.key
                 ? page.displayName : page.key
-            if page.key == homeKey, !details.isEmpty {
-                let lines = details.map { ["\($0.0):", $0.1] }
+            // A page that pins its pictures says so over its tab.
+            let pictures: [(String, String)] = page.artLook.map {
+                [(picturesLabel, $0.isEmpty ? "Universal" : $0)]
+            } ?? []
+            let lines = ((page.key == homeKey ? details : []) + pictures).map { ["\($0.0):", $0.1] }
+            if !lines.isEmpty {
                 return SpreadsheetTab(name: name, rows: lines + [[], [boardMarker]] + rows)
             }
             return SpreadsheetTab(name: name, rows: rows)

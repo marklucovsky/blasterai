@@ -466,7 +466,7 @@ enum MeScene {
             // A word on the list is inlined as itself, in list order.
             if isWordItem(item) {
                 if !item.key.hasPrefix("<"), used.insert(item.key).inserted {
-                    inlined.append(TileEntry(key: item.key, label: item.label))
+                    inlined.append(TileEntry(key: item.key, label: item.label, artLook: item.artLook))
                 }
                 continue
             }
@@ -476,7 +476,9 @@ enum MeScene {
                 if count != TileEntry.inlineAll, taken >= count { break }
                 guard !word.isEmptyCell, word.link.isEmpty, !word.key.hasPrefix("<"),
                       used.insert(word.key).inserted else { continue }
-                inlined.append(TileEntry(key: word.key, label: word.label))
+                // The word keeps the picture its source shows (`words` stamps
+                // the source page's and board's look on it).
+                inlined.append(TileEntry(key: word.key, label: word.label, artLook: word.artLook))
                 taken += 1
             }
         }

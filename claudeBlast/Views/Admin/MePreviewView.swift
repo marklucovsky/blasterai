@@ -119,6 +119,7 @@ struct MePreviewView: View {
             if let cell, !cell.tile.isEmptyCell {
                 VStack(spacing: 1) {
                     TileImageView(key: cell.tile.key, wordClass: lookup[cell.tile.key]?.wordClass ?? "")
+                        .environment(\.artLook, cell.tile.artLook)
                         .aspectRatio(1, contentMode: .fit)
                     Text(cell.tile.label ?? lookup[cell.tile.key]?.displayName ?? cell.tile.key)
                         .font(.system(size: 9)).lineLimit(1)

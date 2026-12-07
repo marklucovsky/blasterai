@@ -67,4 +67,10 @@ extension EnvironmentValues {
     /// A square-look tile's width over its height: 1 everywhere but a phone on
     /// its side (`GridLayoutSpec.tileHeight`).
     @Entry var tileAspect: CGFloat = 1
+
+    /// The picture look the tiles below draw from (`TileEntry.artLook`, a
+    /// page's, a mounted topic's). Nil follows the board
+    /// (`TileImageResolver.look`); `""` is universal pictures.
+    /// docs/design-language-art.md.
+    @Entry var artLook: String? = nil
 }

@@ -57,9 +57,20 @@ enum SceneExporter {
         let allKeys = sharedPages.flatMap { page in
             page.tiles.filter { !$0.isSpacer }.map(\.key) + (page.cover.isEmpty ? [] : [page.cover])
         }
+        // The looks each word is drawn in here: its cell's, else its page's,
+        // else the board's.
+        let boardLook = BoardLanguage.look(scene.languageRaw)
+        var looksByKey: [String: Set<String>] = [:]
+        for page in sharedPages {
+            let pageLook = page.artLook ?? boardLook
+            for entry in page.tiles where !entry.isSpacer {
+                looksByKey[entry.key, default: []].insert(entry.artLook ?? pageLook)
+            }
+            if !page.cover.isEmpty { looksByKey[page.cover, default: []].insert(pageLook) }
+        }
         let storedArt = context.map {
             ExportArtResolver.storedArt(for: allKeys, tileLookup: tileLookup,
-                                        look: BoardLanguage.look(scene.languageRaw), context: $0)
+                                        look: boardLook, looksByKey: looksByKey, context: $0)
         } ?? [:]
         // Clips in the board's language. A word with one travels in `tiles`,
         // system word or not: the clip is what the recipient lacks.
@@ -111,7 +122,8 @@ enum SceneExporter {
                                   displayName: page.hasCustomName ? page.displayName : nil,
                                   cover: page.cover.isEmpty ? nil : page.cover,
                                   shadows: page.shadows.isEmpty ? nil : page.shadows,
-                                  barPlacement: page.barPlacement)
+                                  barPlacement: page.barPlacement,
+                                  look: page.artLook)
         }
 
         return ExportableScene(

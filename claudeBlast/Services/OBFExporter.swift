@@ -78,6 +78,23 @@ enum OBFExporter {
     /// scene reaches in the core board travel with it (`ExportPages`): an OBF
     /// reader has no BlasterAI 60 to open them from. Empty for BlasterAI 60
     /// itself.
+    /// A picture's id in the package: the art key when it is drawn in the
+    /// board's look, else the key and its look (`dress@universal`,
+    /// `dress@MW`), so one word drawn two ways on the board travels as two
+    /// pictures — each cell as it shows (`TileEntry.artLook`).
+    static func imageID(_ artKey: String, look: String, boardLook: String) -> String {
+        look == boardLook ? artKey : "\(artKey)@\(look.isEmpty ? universalLookName : look)"
+    }
+
+    /// The art key and look an image id names (`imageID` reversed).
+    static func picture(ofImageID id: String, boardLook: String) -> (key: String, look: String) {
+        guard let at = id.lastIndex(of: "@") else { return (id, boardLook) }
+        let look = String(id[id.index(after: at)...])
+        return (String(id[..<at]), look == universalLookName ? "" : look)
+    }
+
+    private static let universalLookName = "universal"
+
     static func boards(for scene: BlasterScene,
                        tileLookup: [String: TileModel],
                        systemPages: [PageSpec] = [],
@@ -95,7 +112,13 @@ enum OBFExporter {
         let whole = ExportPages(scenePages: scene.visiblePages, systemPages: systemPages,
                                 systemHomePageKey: systemHomePageKey,
                                 rowKeys: inheritsRow ? BoardChrome.systemPageKeys(of: scene, inherited: inheritedNavBar) : [])
-        let scenePages = whole.pages
+        // Each cell in its look: its own, else its page's, else the board's.
+        let boardLook = BoardLanguage.look(scene.languageRaw)
+        let scenePages = whole.pages.map { page in
+            var page = page
+            page.tiles = BoardLanguage.stamping(page.tiles, pageLook: page.artLook ?? boardLook)
+            return page
+        }
         let pageKeys = Set(scenePages.map(\.key))
 
         let boards: [OBFBoard] = scenePages.map { page in
@@ -194,11 +217,12 @@ enum OBFExporter {
                     }
                 }
 
-                if seenImages.insert(tile.bundleImage).inserted {
-                    imageKeys.append(tile.bundleImage)
+                let imageID = imageID(tile.bundleImage, look: entry.artLook ?? boardLook, boardLook: boardLook)
+                if seenImages.insert(imageID).inserted {
+                    imageKeys.append(imageID)
                 }
-                images.append(OBFImage(id: tile.bundleImage,
-                                       path: "images/\(tile.bundleImage).png",
+                images.append(OBFImage(id: imageID,
+                                       path: "images/\(imageID).png",
                                        width: 512, height: 512,
                                        content_type: "image/png",
                                        license: license(for: tile, scene: scene)))
@@ -209,7 +233,7 @@ enum OBFExporter {
                 buttons.append(OBFButton(
                     id: buttonID,
                     label: tile.name(label: entry.label).isEmpty ? tile.key : tile.name(label: entry.label),
-                    image_id: tile.bundleImage,
+                    image_id: imageID,
                     // A navigation button travels rather than speaks, so it
                     // carries no vocalization. Same for a tile the caregiver
                     // silenced: OBF has no "present but silent" concept, and an
@@ -312,9 +336,12 @@ enum OBFExporter {
         var imagePaths: [String: String] = [:]
         let total = built.imageKeys.count
         progress(0, total)
+        let boardLook = BoardLanguage.look(scene.languageRaw)
         for (index, key) in built.imageKeys.enumerated() {
             try Task.checkCancellation()
-            if let png = ExportArtResolver.renderedPNG(key, in: imageSet, resolver: resolver, onWhite: false) {
+            let picture = picture(ofImageID: key, boardLook: boardLook)
+            if let png = ExportArtResolver.renderedPNG(picture.key, in: imageSet, look: picture.look,
+                                                           resolver: resolver, onWhite: false) {
                 let path = "images/\(key).png"
                 entries.append((path, png))
                 imagePaths[key] = path

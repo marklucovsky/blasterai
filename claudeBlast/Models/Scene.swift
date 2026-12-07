@@ -591,7 +591,7 @@ final class BlasterScene {
         var n = 2
         var candidate = "\(pageKey)_\(n)"
         while existing.contains(candidate) { n += 1; candidate = "\(pageKey)_\(n)" }
-        pages.append(PageSpec(key: candidate, tiles: src.tiles))
+        pages.append(PageSpec(key: candidate, tiles: src.tiles, artLook: src.artLook))
         self.pages = pages
         return candidate
     }

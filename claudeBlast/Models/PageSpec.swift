@@ -72,14 +72,21 @@ struct PageSpec: Codable, Hashable, Identifiable {
     /// no stored page's bytes, or content hash, change.
     var barPlacement: String? = nil
 
+    /// The picture look this page's cells draw from (`TileArtVariant.lookRaw`,
+    /// e.g. `MW`) unless a cell sets its own. Nil inherits the board's look;
+    /// `""` pins the page to universal pictures. Optional so the synthesized
+    /// encoder leaves it out and no stored page's bytes change.
+    var artLook: String? = nil
+
     init(key: String, displayName: String = "", tiles: [TileEntry], cover: String = "",
-         shadows: String = "", barPlacement: String? = nil) {
+         shadows: String = "", barPlacement: String? = nil, artLook: String? = nil) {
         self.key = key
         self.displayName = displayName
         self.tiles = tiles
         self.cover = cover
         self.shadows = shadows
         self.barPlacement = barPlacement
+        self.artLook = artLook
     }
 
     /// True when this page stands in for a BlasterAI 60 page.
@@ -106,6 +113,14 @@ struct PageSpec: Codable, Hashable, Identifiable {
         cover = try container.decodeIfPresent(String.self, forKey: .cover) ?? ""
         shadows = try container.decodeIfPresent(String.self, forKey: .shadows) ?? ""
         barPlacement = try container.decodeIfPresent(String.self, forKey: .barPlacement)
+        artLook = try container.decodeIfPresent(String.self, forKey: .artLook)
+    }
+
+    /// The JSON key is `look`, matching `ExportableTileArt.look`; the Swift
+    /// name avoids `TileLook`, which is the tile style.
+    private enum CodingKeys: String, CodingKey {
+        case key, displayName, tiles, cover, shadows, barPlacement
+        case artLook = "look"
     }
 }
 
@@ -332,13 +347,18 @@ struct TileEntry: Codable, Hashable, Identifiable {
     /// On a Me context page: words only, no folder to the source.
     var hidesFolder: Bool
 
+    /// The picture look this cell draws from, over its page's and its board's.
+    /// Nil inherits; `""` pins the cell to universal pictures — the red dress
+    /// on a Malawi board.
+    var artLook: String?
+
     /// `inline` meaning every word.
     static let inlineAll = 0
 
     init(key: String, link: String = "", isAudible: Bool = true,
          isConcealed: Bool = false, linkColor: String? = nil,
          linkColorIsAuto: Bool = true, revealLevel: Int = 0, label: String? = nil,
-         inline: Int? = nil, hidesFolder: Bool = false) {
+         inline: Int? = nil, hidesFolder: Bool = false, artLook: String? = nil) {
         self.key = key
         self.link = link
         self.isAudible = isAudible
@@ -349,6 +369,7 @@ struct TileEntry: Codable, Hashable, Identifiable {
         self.label = label
         self.inline = inline
         self.hidesFolder = hidesFolder
+        self.artLook = artLook
     }
 
     /// Hidden by the board's level: above `level` and not always-shown. Nil
@@ -430,6 +451,7 @@ struct TileEntry: Codable, Hashable, Identifiable {
         label = try container.decodeIfPresent(String.self, forKey: .label)
         inline = try container.decodeIfPresent(Int.self, forKey: .inline)
         hidesFolder = try container.decodeIfPresent(Bool.self, forKey: .hidesFolder) ?? false
+        artLook = try container.decodeIfPresent(String.self, forKey: .artLook)
     }
 
     /// Declared because both halves of Codable are hand-written, which stops
@@ -437,6 +459,7 @@ struct TileEntry: Codable, Hashable, Identifiable {
     private enum CodingKeys: String, CodingKey {
         case key, link, isAudible, isConcealed, linkColor, linkColorIsAuto, revealLevel, label
         case inline, hidesFolder
+        case artLook = "look"
     }
 
     /// Hand-written only to leave `revealLevel` out when it is 0.
@@ -459,5 +482,6 @@ struct TileEntry: Codable, Hashable, Identifiable {
         try container.encodeIfPresent(label, forKey: .label)
         try container.encodeIfPresent(inline, forKey: .inline)
         if hidesFolder { try container.encode(hidesFolder, forKey: .hidesFolder) }
+        try container.encodeIfPresent(artLook, forKey: .artLook)
     }
 }

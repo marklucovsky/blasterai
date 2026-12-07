@@ -119,6 +119,22 @@ struct PageEditorView: View {
     /// Not observed: filled from the body, so writing it never re-renders.
     @State private var tileLookupMemo = TileLookupMemo()
     private var page: PageSpec? { scene.editablePage(pageKey) }
+
+    /// The page's own look; nil inherits the board's. Choosing the board's
+    /// own look clears it.
+    private var pageLookBinding: Binding<String?> {
+        Binding(get: { page?.artLook }, set: { new in
+            let value = new == BoardLanguage.look(scene.languageRaw) ? nil : new
+            scene.updatePage(pageKey) { $0.artLook = value }
+            try? modelContext.save()
+        })
+    }
+
+    /// The look this page's cells draw from: the page's own, else the board's.
+    private var pageLook: String {
+        BoardLanguage.effectiveLook(cell: nil, page: page?.artLook,
+                                    board: BoardLanguage.look(scene.languageRaw))
+    }
     /// The scene's own row 1, edited as a one-row page.
     private var isRow: Bool { pageKey == BlasterScene.rowPageKey }
 
@@ -217,6 +233,7 @@ struct PageEditorView: View {
                     // the card and system colours behind it bled through.
                     TileImageView(key: PageCover.key(ofPage: pageKey, in: scene),
                                   wordClass: PageLink.wordClass)
+                        .environment(\.artLook, pageLook)
                         .frame(width: 40, height: 40)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                 }
@@ -277,6 +294,21 @@ struct PageEditorView: View {
                                  "stairs", labelled)
                 }
             }
+            if !isRow {
+                // The look this page's cells draw from (cells may pin their own).
+                let boardLook = BoardLanguage.look(scene.languageRaw)
+                Menu {
+                    Picker("Pictures", selection: pageLookBinding) {
+                        Text("\(BoardLanguage.lookName(boardLook)) (from board)").tag(String?.none)
+                        Text(BoardLanguage.lookName("")).tag(String?.some(""))
+                        ForEach(TileArtVariant.looks(context: modelContext), id: \.self) { look in
+                            Text(BoardLanguage.lookName(look)).tag(String?.some(look))
+                        }
+                    }
+                } label: {
+                    settingLabel("Pictures: \(BoardLanguage.lookName(pageLook))", "photo.stack", labelled)
+                }
+            }
             if !scene.isDefault, !isRow, scene.pages.contains(where: { $0.key != pageKey }) {
                 // Put a folder to this page on others — the step Add Page and
                 // Import Page offer once, here whenever it was skipped.
@@ -335,6 +367,7 @@ struct PageEditorView: View {
                                               inherited: chain?.navBar) : [],
                         barPlacement: BoardChrome.placement(for: scene, inherited: chain?.navBarPlacement),
                         previewLevel: previewLevel,
+                        pageLook: pageLook,
                         onProperties: { editingTileKey = $0 },
                         onAddWords: { openPicker(from: $0) },
                         onKeepReview: { keepReview($0) },
@@ -834,6 +867,33 @@ struct TilePropertiesSheet: View {
         scene.editablePage(pageKey)?.tiles.first { $0.key == tileKey }
     }
 
+    // MARK: - Pictures (look)
+
+    /// What the cell inherits: the page's look, else the board's.
+    private var inheritedLook: (look: String, from: ArtLookSource) {
+        if let pageLook = scene.editablePage(pageKey)?.artLook { return (pageLook, .page) }
+        return (BoardLanguage.look(scene.languageRaw), .board)
+    }
+
+    /// The look the cell draws from — what the sheet shows and draws into.
+    private var cellLook: String { entry?.artLook ?? inheritedLook.look }
+
+    /// The cell's own look; nil inherits.
+    private var artLookBinding: Binding<String?> {
+        Binding(get: { entry?.artLook }, set: { setCellLook($0) })
+    }
+
+    /// Pin the cell to `look`, or clear it back to inheriting when that is
+    /// what it would inherit anyway.
+    private func setCellLook(_ look: String?) {
+        let value = look == inheritedLook.look ? nil : look
+        scene.updatePage(pageKey) { page in
+            guard let t = page.tiles.firstIndex(where: { $0.key == tileKey }) else { return }
+            page.tiles[t].artLook = value
+        }
+        try? modelContext.save()
+    }
+
     private var automaticLabel: String {
         guard let automaticLinkSlot else { return "Automatic" }
         return "Automatic (\(automaticLinkSlot.label))"
@@ -1047,6 +1107,14 @@ struct TilePropertiesSheet: View {
                     WordNameSection(tile: tile, scene: scene, pageKey: pageKey)
                 }
 
+                Section {
+                    ArtLookRow(selection: artLookBinding, inherited: inheritedLook.look,
+                               inheritedFrom: inheritedLook.from,
+                               levelName: String(localized: "this cell"))
+                } footer: {
+                    Text("Which pictures this cell shows. Art made here is saved in this look.")
+                }
+
                 if let tile {
                     TilePhotoSection(tile: tile,
                                      onUseExistingArt: { isBorrowingArt = true }) { picked in
@@ -1148,6 +1216,8 @@ struct TilePropertiesSheet: View {
                     }
                 }
             }
+            // The sheet draws, refines and saves art in the cell's look.
+            .environment(\.artLook, cellLook)
             .navigationTitle("Tile Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1157,9 +1227,14 @@ struct TilePropertiesSheet: View {
             }
             .sheet(isPresented: $isBorrowingArt) {
                 if let tile {
-                    ExistingArtPicker(tile: tile) { source in
-                        TileArtBorrow.use(source, on: tile)
-                        TileArtBorrow.changed(tile, context: modelContext, resolver: resolver)
+                    ExistingArtPicker(tile: tile, look: cellLook) { source, look in
+                        // Another word's picture is borrowed for the word, as
+                        // before; the look is this cell's alone.
+                        if source.key != tile.key {
+                            TileArtBorrow.use(source, on: tile)
+                            TileArtBorrow.changed(tile, context: modelContext, resolver: resolver)
+                        }
+                        setCellLook(look)
                         isBorrowingArt = false
                     }
                 }

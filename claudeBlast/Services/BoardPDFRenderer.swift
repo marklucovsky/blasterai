@@ -561,12 +561,12 @@ private final class PrintImageCache {
     init(resolver: TileImageResolver) { self.resolver = resolver }
 
     /// A JPEG-backed image for `key`, sized for a tile `pointSize` points wide.
-    func image(for key: String, in set: ImageSetID, pointSize: CGFloat) -> CGImage? {
+    func image(for key: String, in set: ImageSetID, look: String, pointSize: CGFloat) -> CGImage? {
         let pixels = min(Self.sourcePixels, max(48, (pointSize / 72) * Self.targetDPI))
         let bucket = Int(ceil(pixels / 32) * 32)      // reuse across near-equal sizes
-        let id = "\(set.rawValue):\(key):\(bucket)"
+        let id = "\(set.rawValue):\(look):\(key):\(bucket)"
         if let hit = cache[id] { return hit }
-        guard let source = resolver.resolved(key, in: set) else { return nil }
+        guard let source = resolver.resolved(key, in: set, look: look) else { return nil }
         guard let made = Self.encode(source, pixels: CGFloat(bucket)) else { return nil }
         cache[id] = made
         return made
@@ -579,14 +579,14 @@ private final class PrintImageCache {
     /// synchronous closure with nowhere to await. Doing the expensive half here
     /// lets the whole board report progress and stay responsive, and leaves the
     /// blocking part brief.
-    func warm(keys: [String], in set: ImageSetID, pointSize: CGFloat,
+    func warm(keys: [(key: String, look: String)], in set: ImageSetID, pointSize: CGFloat,
               progress: @MainActor (Int, Int) -> Void) async throws {
         var seen = Set<String>()
-        let unique = keys.filter { seen.insert($0).inserted }
+        let unique = keys.filter { seen.insert("\($0.look)|\($0.key)").inserted }
         progress(0, unique.count)
-        for (index, key) in unique.enumerated() {
+        for (index, item) in unique.enumerated() {
             try Task.checkCancellation()
-            _ = image(for: key, in: set, pointSize: pointSize)
+            _ = image(for: item.key, in: set, look: item.look, pointSize: pointSize)
             progress(index + 1, unique.count)
             await Task.yield()
         }
@@ -646,6 +646,14 @@ enum BoardPDFRenderer {
                        resolver: TileImageResolver,
                        progress: @MainActor (Int, Int) -> Void = { _, _ in }) async throws -> Data {
         let images = PrintImageCache(resolver: resolver)
+        // Every cell carries the look it draws from, as on the board: its own,
+        // else its page's, else the board's.
+        let boardLook = BoardLanguage.look(scene.languageRaw)
+        let pages = pages.map { page in
+            var page = page
+            page.tiles = BoardLanguage.stamping(page.tiles, pageLook: page.artLook ?? boardLook)
+            return page
+        }
         let layout = SheetLayout.compute(paper: options.paper,
                                          orientation: options.orientation,
                                          columns: options.resolvedColumns,
@@ -676,8 +684,9 @@ enum BoardPDFRenderer {
 
         try await images.warm(keys: sheets.flatMap { sheet in
                                   sheet.tiles.map { entry in
-                                      tileLookup[entry.key].map { $0.bundleImage.isEmpty ? entry.key : $0.bundleImage }
-                                          ?? entry.key
+                                      (key: tileLookup[entry.key].map { $0.bundleImage.isEmpty ? entry.key : $0.bundleImage }
+                                          ?? entry.key,
+                                       look: entry.artLook ?? boardLook)
                                   }
                               },
                               in: imageSet, pointSize: layout.imageSide,
@@ -891,7 +900,9 @@ enum BoardPDFRenderer {
             UIColor.white.setFill()
             UIBezierPath(roundedRect: artRect, cornerRadius: 1.5).fill()
         }
-        if let cg = images.image(for: artKey, in: imageSet, pointSize: layout.imageSide),
+        if let cg = images.image(for: artKey, in: imageSet,
+                                 look: entry.artLook ?? BoardLanguage.look(scene.languageRaw),
+                                 pointSize: layout.imageSide),
            let ctx = UIGraphicsGetCurrentContext() {
             // CoreGraphics draws images bottom-up; a UIKit PDF context is
             // top-down, so the y axis is flipped for the duration of the draw.

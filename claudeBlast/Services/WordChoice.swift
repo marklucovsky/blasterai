@@ -67,4 +67,29 @@ enum WordChoice {
             .sorted { ($0.1, $0.0.key.count, $0.0.key) < ($1.1, $1.0.key.count, $1.0.key) }
             .map(\.0)
     }
+
+    /// One picture on offer in "Use Existing Art": a word in a look.
+    struct LookChoice: Hashable, Identifiable {
+        let key: String
+        /// `""` universal.
+        let look: String
+        var id: String { "\(look)|\(key)" }
+    }
+
+    /// Each word's pictures, one per look: its universal picture, then one for
+    /// every look it has art in (`looksByKey`, by picture key). The cell's own
+    /// word is offered too — in every look but the one it already shows, so
+    /// the red dress can be chosen back on a Malawi board. `filter` narrows to
+    /// one look (`""` universal); nil offers all.
+    static func lookChoices(_ tiles: [TileModel], looksByKey: [String: Set<String>],
+                            ownKey: String?, ownLook: String, filter: String?) -> [LookChoice] {
+        tiles.flatMap { tile -> [LookChoice] in
+            let looks = [""] + (looksByKey[tile.artKey] ?? []).sorted()
+            return looks.compactMap { look in
+                if let filter, look != filter { return nil }
+                if tile.key == ownKey, look == ownLook { return nil }
+                return LookChoice(key: tile.key, look: look)
+            }
+        }
+    }
 }

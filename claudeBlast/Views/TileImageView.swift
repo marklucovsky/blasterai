@@ -21,6 +21,7 @@ struct TileImageView: View {
     var drawsOnTint: Bool = false
 
     @Environment(TileImageResolver.self) private var resolver
+    @Environment(\.artLook) private var artLook
 
     /// The picture `loadImage` brought, and which request it answered — kept
     /// in case the cache lets it go before the next render.
@@ -28,7 +29,9 @@ struct TileImageView: View {
     @State private var loadedFor = ""
 
     /// A new key, set or photo starts a new load.
-    private var loadID: String { "\(resolver.activeSet.rawValue):\(key):\(resolver.revision)" }
+    private var loadID: String {
+        "\(resolver.activeSet.rawValue):\(artLook ?? resolver.look):\(key):\(resolver.revision)"
+    }
 
     var body: some View {
         // Touch `revision` so adding/removing a photo override re-renders this
@@ -37,7 +40,7 @@ struct TileImageView: View {
         // Never decode on the main thread to draw: bundled art not decoded yet
         // is drawn when it arrives (`TileImageResolver.peekImage`).
         Group {
-            switch resolver.peekImage(for: key) {
+            switch resolver.peekImage(for: key, look: artLook) {
             case .ready(let uiImage):
                 picture(uiImage)
             case .loading:
@@ -57,9 +60,9 @@ struct TileImageView: View {
             }
         }
         .task(id: loadID) {
-            guard case .loading = resolver.peekImage(for: key) else { return }
+            guard case .loading = resolver.peekImage(for: key, look: artLook) else { return }
             let id = loadID
-            let image = await resolver.loadImage(for: key)
+            let image = await resolver.loadImage(for: key, look: artLook)
             loaded = image
             loadedFor = id
         }

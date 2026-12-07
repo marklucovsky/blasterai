@@ -1,8 +1,8 @@
 # Pictures per look
 
-Status: built, session 22 (stage 7), 2026-12-07. Replaces the `ny-<word>`
-forks the Chichewa demo boards used to carry their own pictures. Page and cell
-looks are stage 8.
+Status: built, session 22. Stage 7 (2026-12-07, #220) stored pictures by look
+and retired the `ny-<word>` forks; stage 8 (same day) resolves the look per
+page and per cell. Stage 8 is its own section below.
 
 ## Framing
 
@@ -26,10 +26,17 @@ its region, in BCP 47 terms:
 
 | Board locale | Speech, clips, AI | Pictures |
 |---|---|---|
-| `ny-MW` | Chichewa (`ny`) | Malawi (`MW`) |
+| `ny`, `ny-MW` | Chichewa (`ny`) | Malawi (`MW`) |
 | `en-MW` | English | Malawi (`MW`) |
-| `ny` | Chichewa | universal |
-| `en-US`, `""` | English | universal |
+| `ny-001` | Chichewa | universal |
+| `""` (English default) | English | universal |
+
+A tag without a region takes its language's likely region (CLDR likely
+subtags): `ny` is Malawi's, `ja` Japan's, `en` the US's, `es` Spain's. Where no
+one has drawn that region's pictures, its cells show universal ones, so
+English and Spanish boards look exactly as before. Region `001`, the World in
+UN M.49, asks for universal pictures outright (Mark, 2026-12-07: "99% of the
+ny tags there really mean ny-MW").
 
 ## Assumptions
 
@@ -45,15 +52,10 @@ its region, in BCP 47 terms:
 
 ## Non-goals
 
-- **Page and cell looks** (stage 8). A US class's "Malawi" folder on an `en-US`
-  board, or a topic mounted with its own look, needs the look resolved per
-  cell (cell → page → board). This stage stores pictures by look and takes the
-  look from the board, which is what the storage and file format must get
-  right before the CloudKit field is deployed.
+- **Page and cell looks** — stage 8, below.
 - Localization packs as a format: sparse image sets plus app strings plus a
   localized default board (a peer of BlasterAI 60) plus clips. This is the art
   layer such a pack will fill.
-- Choosing a look's picture in "Use Existing Art" (stage 8, with cell looks).
 - Language fallback (`en-GB` → `en`) for clips and speech.
 
 ## Goals
@@ -80,9 +82,12 @@ already has.
 
 **Locale → language and look** (`BoardLanguage`). `base("ny-MW")` is `ny`;
 `look("ny-MW")` is `MW` (the region subtag: two letters or three digits,
-uppercased; a script such as `Hant` is not a region); `clipLanguage` is the
-language part, `""` for English. The board language picker gains "Chichewa,
-Malawi pictures" (`ny-MW`) and "English, Malawi pictures" (`en-MW`).
+uppercased; a script such as `Hant` is not a region). A tag with no region
+takes its likely one (`Locale.Language.maximalIdentifier`), so `look("ny")` is
+`MW` too; `001` gives universal. `clipLanguage` is the language part, `""` for
+English. The board language picker offers "Chichewa" (`ny`, Malawi pictures),
+"Chichewa, universal pictures" (`ny-001`) and "English, Malawi pictures"
+(`en-MW`); a board tagged `ny-MW` shows the system's name for it.
 
 **Storage.** `TileArtVariant` is (word, set, look). `upsert(…look:…)` writes one
 row per triple; `held(…)` reads it; `slot` is the key import and dedup use.
@@ -137,16 +142,115 @@ base words: nsomba → `fish`, nyemba → `beans`, nyanja → `lake`, mandasi �
 `donut`, mtedza → `nuts`, phala → `oatmeal`, and the new `mango` and `tea`;
 Brandi's `finished` → `all_done`.
 
-## Next: stage 8
+## Stage 8: looks per page and per cell
 
-Resolve the look per cell: `TileEntry.look` → `PageSpec.look` →
-`BlasterScene`'s locale region → universal. The resolver takes the look as an
-argument instead of one global, so `TileImageView`, its cache keys and
-`peekImage` carry it. A topic's pages bring their own look when mounted.
-"Use Existing Art" shows each look's picture of a word as its own choice and
-sets the cell's look.
+### Framing
+
+Stage 7 took the look from one place, the active board's locale, held globally
+by the resolver. Mark's device test found the gaps: on a `ny-MW` board there was
+no way to show the red dress in one cell; a US class could not build a Malawi
+folder on an `en-US` board; a topic mounted on another board could not bring
+its own look. Japan showed why the look has to nest: northern, southern and
+rural pictures inside one country.
+
+### Assumptions
+
+- `TileEntry.artLook` and `PageSpec.artLook` are `String?`, written only when
+  set (JSON key `look`), inside `pagesData`: no CloudKit field, and no stored
+  page's bytes or content hash move. **Nil inherits; `""` is universal,
+  chosen** — that is how one cell on a Malawi board shows the red dress.
+- A look may be smaller than a country: `JP-HKD` falls back to `JP`, then to
+  universal (`BoardLanguage.lookChain`). A board's locale still gives only a
+  region; a smaller look is set on a page or a cell.
+- Borrowing another word's picture ("Use Existing Art") stays word-level
+  (`bundleImage`); the look it sets is the cell's.
+- The Swift name is `artLook`: `TileLook` already means the tile style.
+
+### Non-goals
+
+- A board-wide look other than its locale region.
+- Cell looks in a workbook: a cell's text has no room for one, so a
+  spreadsheet export and re-import drops them. The board's language and each
+  page's look do travel (below).
+- Template pages carrying their template's locale: they follow the host board
+  unless the page sets its own look.
+- A look column in `apply_labels.py`; the kit still sets the board's.
+
+### Goals
+
+1. A cell or a page can pin a look, universal included; a mounted topic shows
+   its own board's look.
+2. "Use Existing Art" offers each look's picture, the cell's own word included,
+   with a look filter; picking sets the cell's look.
+3. The tile sheet shows the cell's look and where it comes from, lets it be
+   changed, and draws, refines and saves art in that look.
+4. Board files carry page and cell looks and the pictures each needs.
+
+### As built
+
+**Resolution.** A cell's look is its own, else its page's, else its board's
+(`BoardLanguage.effectiveLook`). The board's is the active board's locale region
+(`TileImageResolver.look`, set by ContentView as before) — except on a mounted
+topic's page (`<scene:ID>:`), which takes the topic's board's
+(`BoardLanguage.mountedLook`: its region — `US` for an `en-US` topic, which
+shows universal pictures wherever there are no US ones — `""` for a topic with
+no region, and nil — follow the host — for a board with no language, which is
+every Me page).
+`TileGridView.currentPage` writes the page's look into every inheriting cell
+(`BoardLanguage.stamping`), and each cell hands its look to its tile through the
+environment (`\.artLook`); nil follows the board. Me pages' inlined words are
+stamped with their source page's and board's look first, so they keep their
+pictures.
+
+**Resolver.** Every lookup takes `look: String?` (nil is the board's):
+`peekImage`, `loadImage`, `image(for:)`, `image(for:in:)`, `resolved`,
+`drawsCutOut`, `hasArt`, `hasResolvedArt`. The look step walks the chain for
+each set in [active, Classic backfill]; the cross-set fallback accepts
+universal and the chain, most specific first. The `any:` and cut-out cache keys
+and `TileImageView.loadID` carry the look, and `invalidateVariants` drops every
+look it has cached for the word. `setLook` no longer empties the caches —
+answers are keyed by look — it only bumps `revision`.
+
+**Surfaces.** The child's board, the page editor's grid and cover, the scene
+preview, the coverage grid and the Me previews draw each cell in its look. The
+PDF stamps pages the same way and keys its image cache by look. Trays, the
+prediction bar, word lists, profile pictures and onboarding have no cell and
+follow the board.
+
+**Editing.** Tile Settings has a **Pictures** row: the look in force and where
+it comes from ("Malawi (from board)"), and a list — inherit, Universal, every
+look the device holds pictures for, or a typed one (`JP-HKD`). Choosing what
+the cell would inherit anyway clears it. The sheet draws in the cell's look, so
+its preview, style strip, Generate, Refine and fill all show and write that
+look (`TilePhotoCommit.applyVariant(look:)`). The page editor's settings bar has
+the same choice for the page.
+
+**Use Existing Art** for a cell (`LookArtChooser`) lists (word, look) pairs:
+every word's universal picture plus one per look it has art in, in the sets the
+board draws (`TileArtVariant.looksByKey`). The cell's own word is offered in
+every look but the one it shows. A segmented filter narrows to one look.
+Picking the same word sets only the cell's look; another word borrows it as
+before and sets the look. The profile picture keeps the plain word chooser.
+
+**Spreadsheet.** A `Language: ny` line over Home (or `ny-MW`, or `ny-001` for universal pictures) sets the board's language
+(and so its look); a `Pictures: MW` line over a tab sets that page's look —
+`Universal` for universal, `Board` to inherit. Export writes both (Pictures
+only for a page that pins one). A line that is neither a language tag nor a
+look is a problem in the preview, and a sheet without the lines leaves the
+board as it is.
+
+**OBZ.** Each cell's picture in its look: an image id is the art key when the
+cell draws in the board's look, else `key@look` (`dress@universal`,
+`dress@JP-HKD`), so one word drawn two ways travels as two pictures.
+
+**Transfer.** `ExportablePage.look` and `ExportablePageTile.look`. The exporter
+collects, per word, the looks it is drawn in on the board, and
+`ExportArtResolver.storedArt(looksByKey:)` carries each look's pictures (and its
+country's for a smaller look) — so a Malawi page on an `en-US` board travels
+with its Malawi pictures, and a word drawn universal everywhere carries none.
 
 ## Deploy
 
 `CD_TileArtVariant.CD_lookRaw` to Production before the next build, alongside
-the four already pending (`docs/cloudkit-schema-checklist.md`).
+the four already pending (`docs/cloudkit-schema-checklist.md`). Stage 8 adds no
+CloudKit field.
