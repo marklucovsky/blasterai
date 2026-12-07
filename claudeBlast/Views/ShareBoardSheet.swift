@@ -609,7 +609,8 @@ struct ShareBoardSheet: View {
         let details: [(String, String)] = if case .scene(let scene) = subject {
             BoardWorkbook.details(name: scene.name, description: scene.descriptionText,
                                   isTemplate: scene.isTemplate,
-                                  builtOn: chain?.templates.first.map { BlasterScene.copyRoot(of: $0.name) })
+                                  builtOn: chain?.templates.first.map { BlasterScene.copyRoot(of: $0.name) },
+                                  language: scene.languageRaw)
         } else { [] }
         let tabs = BoardWorkbook.tabs(for: pages, homeKey: scene.homePageKey, cols: cols, row: row,
                                       details: details)

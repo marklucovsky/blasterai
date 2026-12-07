@@ -240,6 +240,7 @@ struct CoverageGridView: View {
         // only quieter.
         TileFace(tile: tile, key: entry.key, link: entry.link, linkColor: entry.linkColor,
                  isAudible: entry.isAudible, labelFontSize: 9, labelOverride: entry.label)
+            .environment(\.artLook, entry.artLook)
             .overlay {
                 if !isUsed {
                     RoundedRectangle(cornerRadius: TileFace.radius(TileLook.current()))

@@ -46,10 +46,13 @@ struct TileArtLookTests {
         #expect(BoardLanguage.look("ny-MW") == "MW")
         #expect(BoardLanguage.look("en-mw") == "MW")
         #expect(BoardLanguage.look("es-419") == "419")
-        #expect(BoardLanguage.look("ny") == "")
-        #expect(BoardLanguage.look("") == "")
-        #expect(BoardLanguage.look("zh-Hant") == "", "a script is not a region")
-        #expect(BoardLanguage.look("zh-Hant-TW") == "TW")
+        #expect(BoardLanguage.look("ny") == "MW", "a bare language takes its likely region")
+        #expect(BoardLanguage.look("ja") == "JP")
+        #expect(BoardLanguage.look("ny-001") == "", "the World: universal pictures")
+        #expect(BoardLanguage.look("") == "", "the English default board stays universal")
+        #expect(BoardLanguage.look("zh-Hant") == "TW", "a script is not a region; its likely one is")
+        #expect(BoardLanguage.look("zh-Hant-HK") == "HK")
+        #expect(BoardLanguage.normalizedLook("001") == "")
         #expect(BoardLanguage.clipLanguage("ny-MW") == "ny")
         #expect(BoardLanguage.clipLanguage("en-MW") == "")
         #expect(BoardLanguage.base("ny-MW") == "ny")
@@ -75,8 +78,10 @@ struct TileArtLookTests {
             resolver.activeSet = .classic
             resolver.setLook(BoardLanguage.look("en-MW"))
             #expect(side(resolver.image(for: "dress")) == 7)
+            resolver.setLook(BoardLanguage.look("ny-001"))
+            #expect(side(resolver.image(for: "dress")) == 512, "Chichewa for the World: universal")
             resolver.setLook(BoardLanguage.look("ny"))
-            #expect(side(resolver.image(for: "dress")) == 512, "Chichewa without a region: universal")
+            #expect(side(resolver.image(for: "dress")) == 7, "plain Chichewa is Malawi's")
         }
     }
 

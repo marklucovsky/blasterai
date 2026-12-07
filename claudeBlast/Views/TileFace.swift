@@ -54,6 +54,7 @@ struct TileFace: View {
 
     @Environment(TileImageResolver.self) private var resolver
     @Environment(\.tileAspect) private var tileAspect
+    @Environment(\.artLook) private var artLook
 
     /// A tile as a page holds it, coloured the way the board colours it: part
     /// of speech for a word, the link's own slot for a folder.
@@ -122,7 +123,7 @@ struct TileFace: View {
     /// preview. An opaque picture straight on the tint would be a white square.
     private var layout: TileLayout {
         let declared = resolver.activeSet.tileLayout
-        if declared == .cutOut && (imageData != nil || !resolver.drawsCutOut(imageKey)) { return .card }
+        if declared == .cutOut && (imageData != nil || !resolver.drawsCutOut(imageKey, look: artLook)) { return .card }
         return declared
     }
 

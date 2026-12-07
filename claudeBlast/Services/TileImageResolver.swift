@@ -46,13 +46,23 @@ final class TileImageResolver {
 
     /// Switch the look; drops the variant caches, which hold answers for the
     /// old one.
+    ///
+    /// This is the board's look, the default for every call that names none.
+    /// A cell that pins its own (`TileEntry.artLook`, a page's, a mounted
+    /// topic's) passes it as `look:`; the caches are keyed by look, so the
+    /// two never mix.
     func setLook(_ new: String) {
         guard new != look else { return }
         look = new
-        variantCache.removeAllObjects()
-        variantMisses.removeAll()
         revision &+= 1
     }
+
+    /// The look a call asks for: its own, else the board's.
+    private func wanted(_ look: String?) -> String { look ?? self.look }
+
+    /// Every look a lookup has been made for, so `invalidateVariants` can drop
+    /// all of a word's cached layers rather than the board's alone.
+    @ObservationIgnored private var seenLooks: Set<String> = [""]
 
     /// Bumped whenever a per-key photo override is added or removed so SwiftUI
     /// views that read it (TileImageView) re-render. NSCache reads/writes are
@@ -81,8 +91,8 @@ final class TileImageResolver {
     @ObservationIgnored private var overrideMisses = Set<String>()
 
     /// Decoded custom per-style art (TileArtVariant), keyed "variant:<set>:<key>"
-    /// (and "variant:any:<key>" for the cross-style fallback), plus a negative
-    /// cache of "<set>:<key>" / "any:<key>" with no variant — so bundled tiles
+    /// (and "variant:any:<look>|<key>" for the cross-style fallback), plus a negative
+    /// cache of "<look>/<set>:<key>" / "any:<look>|<key>" with no variant — so bundled tiles
     /// never fetch.
     @ObservationIgnored private var variantCache = NSCache<NSString, UIImage>()
     @ObservationIgnored private var variantMisses = Set<String>()
@@ -175,8 +185,8 @@ final class TileImageResolver {
     ///      Contrast ships one). With full backfill coverage this is rarely
     ///      reached; kept defensively.
     ///   5. nil → TileImageView renders its letter-on-color placeholder.
-    func image(for key: String) -> UIImage? {
-        resolved(key, in: activeSet)
+    func image(for key: String, look: String? = nil) -> UIImage? {
+        resolved(key, in: activeSet, look: look)
     }
 
     /// Whether the picture `image(for:)` returns has its ground cut away, so a
@@ -191,19 +201,19 @@ final class TileImageResolver {
     /// change of art bumps it. Not observed: the views already re-render on
     /// `revision`, and an observed cache filled from inside `body` would
     /// re-render them again.
-    func drawsCutOut(_ key: String) -> Bool {
+    func drawsCutOut(_ key: String, look: String? = nil) -> Bool {
         if cutOutRevision != revision {
             cutOutCache.removeAll()
             cutOutRevision = revision
         }
-        let cacheKey = "\(activeSet.rawValue):\(key)"
+        let cacheKey = "\(activeSet.rawValue):\(wanted(look)):\(key)"
         if let known = cutOutCache[cacheKey] { return known }
         // Never decode to answer this. Bundled art still on its way is cut
         // exactly when its set cuts art — a cut set ships no opaque tile
         // (`tools/board_spec/cutout.json`) — and the answer is not kept, so
         // the next render after the picture lands asks the picture itself.
         let picture: UIImage?
-        switch peekImage(for: key) {
+        switch peekImage(for: key, look: look) {
         case .loading: return activeSet.cutsArt
         case .ready(let image): picture = image
         case .none: picture = nil
@@ -240,28 +250,29 @@ final class TileImageResolver {
     /// on the main thread: ~400 ms of frozen screen on an iPhone 16 Pro (2026-11).
     /// Photos and variants stay synchronous — they are few, and they come from
     /// the main context.
-    func peekImage(for key: String) -> Peek {
+    func peekImage(for key: String, look: String? = nil) -> Peek {
+        let look = wanted(look)
         if let photo = userPhoto(for: key) { return .ready(photo) }
         let art = artKey(for: key)
         if let glyph = GlyphTile.image(for: art, in: activeSet) { return .ready(glyph) }
         var sets = [activeSet]
         if activeSet != ImageSetID.universalBackfill { sets.append(ImageSetID.universalBackfill) }
-        if let local = lookImage(for: art, in: sets) { return .ready(local) }
+        if let local = lookImage(for: art, in: sets, look: look) { return .ready(local) }
         for set in sets {
             let name = Self.resourceName(art, set)
             if let cached = cache.object(forKey: NSString(string: name)) { return .ready(cached) }
             if bundleURL(for: name) != nil { return .loading(name) }
             if let variant = variantImage(for: art, in: set) { return .ready(variant) }
         }
-        if let variant = anyVariantImage(for: art) { return .ready(variant) }
+        if let variant = anyVariantImage(for: art, look: look) { return .ready(variant) }
         if let placeholder = placeholderImage(for: activeSet) { return .ready(placeholder) }
         return .none
     }
 
     /// The picture `peekImage` is waiting on, decoded off the main thread.
     /// Nil when there is no picture at all.
-    func loadImage(for key: String) async -> UIImage? {
-        switch peekImage(for: key) {
+    func loadImage(for key: String, look: String? = nil) async -> UIImage? {
+        switch peekImage(for: key, look: look) {
         case .ready(let image): return image
         case .none: return nil
         case .loading(let name): return await decode(name, lane: .visible)
@@ -398,10 +409,10 @@ final class TileImageResolver {
     /// caregiver concealing the ZERO tile — because the class counts from one —
     /// should see the same 0 in the strip that the child sees on the board, not
     /// five placeholders suggesting the tile is unfinished.
-    func image(for key: String, in imageSet: ImageSetID) -> UIImage? {
+    func image(for key: String, in imageSet: ImageSetID, look: String? = nil) -> UIImage? {
         let art = artKey(for: key)
         if let glyph = GlyphTile.image(for: art, in: imageSet) { return glyph }
-        if let local = lookImage(for: art, in: Self.ladder(imageSet)) { return local }
+        if let local = lookImage(for: art, in: Self.ladder(imageSet), look: wanted(look)) { return local }
         return rawImage(for: art, in: imageSet)
     }
 
@@ -412,7 +423,8 @@ final class TileImageResolver {
     /// child's device sits on Playful-3D must follow the same photo → set →
     /// backfill → any-variant order, or a printed sheet disagrees with the screen
     /// for exactly the tiles where it matters (custom words, photo overrides).
-    func resolved(_ key: String, in imageSet: ImageSetID) -> UIImage? {
+    func resolved(_ key: String, in imageSet: ImageSetID, look: String? = nil) -> UIImage? {
+        let look = wanted(look)
         // The photo override is looked up on the tile's OWN key, deliberately.
         // A caregiver photograph belongs to the word they attached it to: a photo
         // on `him` must win for `him` and must not leak onto `he`, which is
@@ -429,13 +441,13 @@ final class TileImageResolver {
         if let glyph = GlyphTile.image(for: art, in: imageSet) { return glyph }
 
         // The board look's own picture, in this set or the backfill.
-        if let local = lookImage(for: art, in: Self.ladder(imageSet)) { return local }
+        if let local = lookImage(for: art, in: Self.ladder(imageSet), look: look) { return local }
 
         if let img = rawImage(for: art, in: imageSet) { return img }
         if imageSet != ImageSetID.universalBackfill,
            let img = rawImage(for: art, in: ImageSetID.universalBackfill) { return img }
         // A custom word arted in only one style still shows (its variant) in others.
-        if let img = anyVariantImage(for: art) { return img }
+        if let img = anyVariantImage(for: art, look: look) { return img }
         return placeholderImage(for: imageSet)
     }
 
@@ -447,12 +459,13 @@ final class TileImageResolver {
     /// every body render: on the bundled board it decoded ~600 tiles several
     /// times over into 512² bitmaps, which is gigabytes, and the OS killed the
     /// app for it. Counting art should never cost what drawing it costs.
-    func hasArt(for key: String, in imageSet: ImageSetID) -> Bool {
+    func hasArt(for key: String, in imageSet: ImageSetID, look: String? = nil) -> Bool {
         let art = artKey(for: key)
         // A glyph always has art, in every set, without a file existing — so it
         // must never be reported as a word needing generation.
         if GlyphTile.isGlyphKey(art) { return true }
-        if !look.isEmpty, variantExists(for: art, in: imageSet, look: look) { return true }
+        for layer in BoardLanguage.lookChain(wanted(look))
+        where variantExists(for: art, in: imageSet, look: layer) { return true }
         if bundledArtExists(for: art, in: imageSet) { return true }
         return variantExists(for: art, in: imageSet)
     }
@@ -466,13 +479,13 @@ final class TileImageResolver {
     /// scene on every render. With more tiles than `cache` holds, nothing stayed
     /// cached: ~600 ms per render on an iPad mini, hanging the editor while it
     /// scrolled. Same failure, and same fix, as `hasArt` above.
-    func hasResolvedArt(for key: String) -> Bool {
+    func hasResolvedArt(for key: String, look: String? = nil) -> Bool {
         if hasUserPhoto(for: key) { return true }
         let art = artKey(for: key)
-        if hasArt(for: art, in: activeSet) { return true }
+        if hasArt(for: art, in: activeSet, look: look) { return true }
         if activeSet != ImageSetID.universalBackfill,
-           hasArt(for: art, in: ImageSetID.universalBackfill) { return true }
-        if anyVariantExists(for: art) { return true }
+           hasArt(for: art, in: ImageSetID.universalBackfill, look: look) { return true }
+        if anyVariantExists(for: art, look: wanted(look)) { return true }
         return placeholderExists(for: activeSet)
     }
 
@@ -490,13 +503,13 @@ final class TileImageResolver {
     }
 
     /// `anyVariantImage(for:)` as a question: a row count, no blob faulted in.
-    private func anyVariantExists(for key: String) -> Bool {
+    private func anyVariantExists(for key: String, look: String) -> Bool {
         guard let context else { return false }
-        if variantMisses.contains("any:\(key)") { return false }
-        if variantCache.object(forKey: NSString(string: "variant:any:\(key)")) != nil { return true }
-        let want = look
+        if variantMisses.contains(Self.anyPair(key, look)) { return false }
+        if variantCache.object(forKey: NSString(string: "variant:\(Self.anyPair(key, look))")) != nil { return true }
+        let chain = [""] + BoardLanguage.lookChain(look)
         var descriptor = FetchDescriptor<TileArtVariant>(predicate: #Predicate {
-            $0.tileKey == key && ($0.lookRaw == "" || $0.lookRaw == want)
+            $0.tileKey == key && chain.contains($0.lookRaw)
         })
         descriptor.fetchLimit = 1
         return ((try? context.fetchCount(descriptor)) ?? 0) > 0
@@ -573,6 +586,7 @@ final class TileImageResolver {
     private func variantImage(for key: String, in imageSet: ImageSetID,
                               look want: String = "") -> UIImage? {
         guard let context else { return nil }
+        seenLooks.insert(want)
         let pair = "\(want)/\(imageSet.rawValue):\(key)"
         if variantMisses.contains(pair) { return nil }
         let cacheKey = NSString(string: "variant:\(pair)")
@@ -594,18 +608,21 @@ final class TileImageResolver {
 
     /// Any variant for `key` (preferring the backfill set), for the cross-style
     /// fallback — a word arted in one style still shows in another.
-    private func anyVariantImage(for key: String) -> UIImage? {
+    private func anyVariantImage(for key: String, look: String) -> UIImage? {
         guard let context else { return nil }
-        let missKey = "any:\(key)"
+        seenLooks.insert(look)
+        let missKey = Self.anyPair(key, look)
         if variantMisses.contains(missKey) { return nil }
-        let cacheKey = NSString(string: "variant:any:\(key)")
+        let cacheKey = NSString(string: "variant:\(missKey)")
         if let cached = variantCache.object(forKey: cacheKey) { return cached }
 
-        // Universal pictures and the board look's own — never another
-        // look's. The look's own come first, then the backfill set.
-        let want = look
+        // Universal pictures and the look's own (and its country's, for a
+        // smaller look) — never another look's. The most specific come
+        // first, then the backfill set.
+        let layers = BoardLanguage.lookChain(look)
+        let chain = [""] + layers
         let descriptor = FetchDescriptor<TileArtVariant>(predicate: #Predicate {
-            $0.tileKey == key && ($0.lookRaw == "" || $0.lookRaw == want)
+            $0.tileKey == key && chain.contains($0.lookRaw)
         })
         guard let variants = try? context.fetch(descriptor), !variants.isEmpty else {
             variantMisses.insert(missKey); return nil
@@ -613,7 +630,7 @@ final class TileImageResolver {
         let backfill = ImageSetID.universalBackfill.rawValue
         let chosen = variants.min { rank($0) < rank($1) } ?? variants[0]
         func rank(_ v: TileArtVariant) -> Int {
-            (v.lookRaw == want ? 0 : 2) + (v.imageSetRaw == backfill ? 0 : 1)
+            (layers.firstIndex(of: v.lookRaw) ?? layers.count) * 2 + (v.imageSetRaw == backfill ? 0 : 1)
         }
         guard let img = Self.decodedImage(from: chosen.imageData) else {
             variantMisses.insert(missKey); return nil
@@ -622,15 +639,20 @@ final class TileImageResolver {
         return img
     }
 
-    /// The board look's own picture for `key`, trying `sets` in order. Nil on
-    /// a board with no look, which sees universal pictures only.
-    private func lookImage(for key: String, in sets: [ImageSetID]) -> UIImage? {
-        guard !look.isEmpty else { return nil }
-        for set in sets {
-            if let img = variantImage(for: key, in: set, look: look) { return img }
+    /// The look's own picture for `key`: each look in its chain (`JP-HKD`,
+    /// then `JP`), trying `sets` in order. Nil for universal, which sees
+    /// universal pictures only.
+    private func lookImage(for key: String, in sets: [ImageSetID], look: String) -> UIImage? {
+        for layer in BoardLanguage.lookChain(look) {
+            for set in sets {
+                if let img = variantImage(for: key, in: set, look: layer) { return img }
+            }
         }
         return nil
     }
+
+    /// The cache and miss key for the cross-style fallback of `key` in `look`.
+    private static func anyPair(_ key: String, _ look: String) -> String { "any:\(look)|\(key)" }
 
     /// A set, then the universal backfill if it is a different set.
     private static func ladder(_ set: ImageSetID) -> [ImageSetID] {
@@ -644,14 +666,17 @@ final class TileImageResolver {
         // installed set's id must invalidate too, or regenerated art keeps
         // showing the old image until relaunch.
         for set in ImageSetCatalog.all.map(\.id) {
-            for layer in Set(["", look]) {
+            for layer in seenLooks.union(["", look]) {
                 let pair = "\(layer)/\(set.rawValue):\(key)"
                 variantCache.removeObject(forKey: NSString(string: "variant:\(pair)"))
                 variantMisses.remove(pair)
             }
         }
-        variantCache.removeObject(forKey: NSString(string: "variant:any:\(key)"))
-        variantMisses.remove("any:\(key)")
+        for layer in seenLooks.union(["", look]) {
+            let pair = Self.anyPair(key, layer)
+            variantCache.removeObject(forKey: NSString(string: "variant:\(pair)"))
+            variantMisses.remove(pair)
+        }
         revision &+= 1
     }
 

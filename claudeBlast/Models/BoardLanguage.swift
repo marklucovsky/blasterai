@@ -25,8 +25,10 @@ enum BoardLanguage {
     static let options: [Option] = [
         Option(raw: "", name: "English"),
         Option(raw: "es", name: "Spanish (Español)"),
+        // A bare language takes its likely region's pictures (`look`): `ny`
+        // is Malawi's. `-001` (World) asks for universal pictures instead.
         Option(raw: "ny", name: "Chichewa (Chinyanja)"),
-        Option(raw: "ny-MW", name: "Chichewa, Malawi pictures"),
+        Option(raw: "ny-001", name: "Chichewa, universal pictures"),
         Option(raw: "en-MW", name: "English, Malawi pictures"),
         Option(raw: "ja", name: "Japanese (日本語)"),
     ]
@@ -37,15 +39,116 @@ enum BoardLanguage {
     }
 
     /// The picture look a tag asks for: its region, uppercased (`"ny-MW"` →
-    /// `"MW"`). Empty when the tag has none, which means universal pictures.
-    /// The language part decides speech, clips and AI; the region decides
-    /// pictures (`TileArtVariant.lookRaw`). docs/design-language-art.md.
+    /// `"MW"`). The language part decides speech, clips and AI; the region
+    /// decides pictures (`TileArtVariant.lookRaw`). docs/design-language-art.md.
+    ///
+    /// A tag with no region takes its language's likely one (CLDR likely
+    /// subtags, `Locale.Language.maximalIdentifier`): a Chichewa board is
+    /// nearly always a Malawian one, so `ny` means `MW`. Region `001` — the
+    /// World, in UN M.49 — asks for universal pictures: `ny-001`. Empty is
+    /// universal (the English default board).
     static func look(_ raw: String) -> String {
-        let parts = raw.split(whereSeparator: { $0 == "-" || $0 == "_" }).dropFirst()
-        let region = parts.first { part in
+        guard !raw.isEmpty else { return "" }
+        let region = self.region(of: raw)
+            ?? self.region(of: Locale.Language(identifier: raw).maximalIdentifier)
+        guard let region, region != worldRegion else { return "" }
+        return region
+    }
+
+    /// UN M.49 "World": the region that means universal pictures.
+    static let worldRegion = "001"
+
+    /// The region subtag a tag writes, uppercased; a script (`Hant`) is not
+    /// one. Nil when it writes none.
+    private static func region(of raw: String) -> String? {
+        raw.split(whereSeparator: { $0 == "-" || $0 == "_" }).dropFirst().first { part in
             (part.count == 2 && part.allSatisfy(\.isLetter)) || (part.count == 3 && part.allSatisfy(\.isNumber))
+        }.map { String($0).uppercased() }
+    }
+
+    /// A tag's name for people: the list's, else the system's
+    /// (`ny-MW` → "Chichewa (Malawi)"), else the tag.
+    static func displayName(_ raw: String) -> String {
+        options.first { $0.raw == raw }?.name
+            ?? Locale.current.localizedString(forIdentifier: raw)
+            ?? raw
+    }
+
+    /// The look a cell draws from: its own, else its page's, else its board's.
+    /// Nil at a level means inherit; `""` is universal, chosen.
+    static func effectiveLook(cell: String?, page: String?, board: String) -> String {
+        cell ?? page ?? board
+    }
+
+    /// The look a mounted board brings to its pages on another board: its own
+    /// region, or nil — inherit the host — when it names no language at all
+    /// (a Me page, a board nobody set a language on). An `en` topic brings
+    /// `""` and an `en-US` one `US` — universal pictures wherever there are no
+    /// US ones — so a Malawi host never shows its pictures on either.
+    static func mountedLook(_ raw: String) -> String? {
+        raw.isEmpty ? nil : look(raw)
+    }
+
+    /// A page's cells with the page's look written into every cell that
+    /// inherits, so each cell carries what it draws from. Nil changes nothing:
+    /// the cells keep inheriting the board's.
+    static func stamping(_ tiles: [TileEntry], pageLook: String?) -> [TileEntry] {
+        guard let pageLook else { return tiles }
+        return tiles.map { entry in
+            guard entry.artLook == nil, !entry.isSpacer else { return entry }
+            var stamped = entry
+            stamped.artLook = pageLook
+            return stamped
         }
-        return region.map { String($0).uppercased() } ?? ""
+    }
+
+    /// A language tag as a sheet writes it (`ny-MW`, `en`, `es-419`), tidied:
+    /// language lowercased, region uppercased. Nil when it is not a tag.
+    static func tag(_ raw: String) -> String? {
+        let parts = raw.trimmingCharacters(in: .whitespaces)
+            .split(whereSeparator: { $0 == "-" || $0 == "_" }).map(String.init)
+        guard let first = parts.first, (2...3).contains(first.count), first.allSatisfy(\.isLetter),
+              parts.dropFirst().allSatisfy({ (2...8).contains($0.count) && $0.allSatisfy { $0.isLetter || $0.isNumber } })
+        else { return nil }
+        return ([first.lowercased()] + parts.dropFirst().map { part in
+            part.count == 2 || part.allSatisfy(\.isNumber) ? part.uppercased() : part
+        }).joined(separator: "-")
+    }
+
+    /// A look as a sheet or a caregiver writes it (`MW`, `jp-hkd`), tidied to
+    /// uppercase. Nil unless it starts with a region (two letters or three
+    /// digits) and every part after is 1–8 letters or digits.
+    static func normalizedLook(_ raw: String) -> String? {
+        let parts = raw.trimmingCharacters(in: .whitespaces).uppercased()
+            .split(separator: "-", omittingEmptySubsequences: false).map(String.init)
+        guard let head = parts.first,
+              (head.count == 2 && head.allSatisfy(\.isLetter)) || (head.count == 3 && head.allSatisfy(\.isNumber)),
+              parts.dropFirst().allSatisfy({ (1...8).contains($0.count) && $0.allSatisfy { $0.isLetter || $0.isNumber } })
+        else { return nil }
+        // The World is universal.
+        return head == worldRegion ? "" : parts.joined(separator: "-")
+    }
+
+    /// The looks a picture lookup tries, most specific first, universal not
+    /// included: `"JP-HKD"` → `["JP-HKD", "JP"]`. A look smaller than a country
+    /// falls back to the country, then to universal pictures.
+    static func lookChain(_ look: String) -> [String] {
+        var parts = look.split(separator: "-").map(String.init)
+        var chain: [String] = []
+        while !parts.isEmpty {
+            chain.append(parts.joined(separator: "-"))
+            parts.removeLast()
+        }
+        return chain
+    }
+
+    /// A look's name for people: the region's (`MW` → "Malawi"), else the raw
+    /// string. `""` is "Universal".
+    static func lookName(_ look: String, locale: Locale = .current) -> String {
+        if look.isEmpty { return String(localized: "Universal") }
+        let head = look.split(separator: "-").first.map(String.init) ?? look
+        guard let region = locale.localizedString(forRegionCode: head) else { return look }
+        return head == look ? region : "\(region) (\(look))"
     }
 
     /// The language a board's clips are filed under (`TileAudioVariant.languageRaw`):

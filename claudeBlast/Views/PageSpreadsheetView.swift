@@ -92,6 +92,9 @@ struct PageSpreadsheetView: View {
     /// Where the bar sits: over each screen or under it.
     var barPlacement: NavBarPlacement = .top
     var previewLevel: Int = 0
+    /// The look this page's cells draw from unless one sets its own: the
+    /// page's, else the board's (`BoardLanguage.effectiveLook`).
+    var pageLook: String = ""
     var onProperties: (String) -> Void = { _ in }
     /// Opens the word picker; its words go into empty cells from this index.
     var onAddWords: (Int) -> Void = { _ in }
@@ -1122,6 +1125,7 @@ struct PageSpreadsheetView: View {
                          revealLevel: scene.revealLevelCount > 0 && !wholePage ? entry.revealLevel : 0,
                          isAbovePreview: previewLevel > 0 && entry.isAboveLevel(previewLevel),
                          label: entry.label)
+                .environment(\.artLook, entry.artLook ?? pageLook)
                 .overlay(alignment: .bottomTrailing) {
                     TileReviewBadge(tile: tile,
                                     onKeep: { onKeepReview(tile) },

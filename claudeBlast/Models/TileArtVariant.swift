@@ -92,6 +92,31 @@ extension TileArtVariant {
         })).first
     }
 
+    /// Every look this device holds a picture for, universal left out, in
+    /// order. What a look can be chosen from.
+    static func looks(context: ModelContext) -> [String] {
+        var descriptor = FetchDescriptor<TileArtVariant>(predicate: #Predicate { $0.lookRaw != "" })
+        descriptor.propertiesToFetch = [\.lookRaw]
+        let rows = (try? context.fetch(descriptor)) ?? []
+        return Set(rows.map(\.lookRaw)).sorted()
+    }
+
+    /// Picture key → the looks it has a picture in among `sets`, universal
+    /// left out. A look held only in a set the board does not draw would show
+    /// its universal picture instead, so it is not offered.
+    static func looksByKey(in sets: [ImageSetID], context: ModelContext) -> [String: Set<String>] {
+        let raws = sets.map(\.rawValue)
+        var descriptor = FetchDescriptor<TileArtVariant>(predicate: #Predicate {
+            $0.lookRaw != "" && raws.contains($0.imageSetRaw)
+        })
+        descriptor.propertiesToFetch = [\.tileKey, \.lookRaw]
+        var result: [String: Set<String>] = [:]
+        for row in (try? context.fetch(descriptor)) ?? [] {
+            result[row.tileKey, default: []].insert(row.lookRaw)
+        }
+        return result
+    }
+
     /// The key an import or dedup uses for one picture slot.
     static func slot(_ tileKey: String, _ imageSetRaw: String, _ look: String) -> String {
         "\(tileKey)|\(imageSetRaw)|\(look)"
