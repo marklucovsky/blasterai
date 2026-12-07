@@ -81,6 +81,22 @@ final class SpeechSynthesizer: NSObject {
     func stop() {
         synthesizer.stopSpeaking(at: .immediate)
         isSpeaking = false
+        resumeWaiters()
+    }
+
+    /// Return when the current utterance ends or is stopped. Used by a strip
+    /// that mixes clips and TTS, so the next segment waits its turn.
+    func waitUntilDone() async {
+        guard isSpeaking else { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    fileprivate func resumeWaiters() {
+        let pending = waiters
+        waiters = []
+        pending.forEach { $0.resume() }
     }
 }
 
@@ -89,6 +105,16 @@ extension SpeechSynthesizer: AVSpeechSynthesizerDelegate {
         _ synthesizer: AVSpeechSynthesizer,
         didFinish utterance: AVSpeechUtterance
     ) {
-        Task { @MainActor in self.isSpeaking = false }
+        Task { @MainActor in
+            self.isSpeaking = false
+            self.resumeWaiters()
+        }
+    }
+
+    nonisolated func speechSynthesizer(
+        _ synthesizer: AVSpeechSynthesizer,
+        didCancel utterance: AVSpeechUtterance
+    ) {
+        Task { @MainActor in self.resumeWaiters() }
     }
 }

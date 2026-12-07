@@ -60,6 +60,11 @@ enum SceneExporter {
         let storedArt = context.map {
             ExportArtResolver.storedArt(for: allKeys, tileLookup: tileLookup, context: $0)
         } ?? [:]
+        // Clips in the board's language. A word with one travels in `tiles`,
+        // system word or not: the clip is what the recipient lacks.
+        let storedAudio = context.map {
+            storedClips(for: allKeys, language: scene.languageRaw, context: $0)
+        } ?? [:]
 
         let exportPages: [ExportablePage] = sharedPages.map { page in
             let pageTiles: [ExportablePageTile] = page.tiles.compactMap { entry in
@@ -77,8 +82,9 @@ enum SceneExporter {
                     let isCustom = !defaultTileKeys.contains(tile.key)
                     let hasCustomImage = tile.hasUserImage
 
-                    if isCustom || hasCustomImage {
-                        exportTiles.append(exportableTile(for: tile, art: storedArt[tile.key]))
+                    if isCustom || hasCustomImage || storedAudio[tile.key] != nil {
+                        exportTiles.append(exportableTile(for: tile, art: storedArt[tile.key],
+                                                          audio: storedAudio[tile.key]))
                     }
                 }
 
@@ -92,8 +98,9 @@ enum SceneExporter {
             // picture or another word the recipient may not have.
             if !page.cover.isEmpty, let tile = tileLookup[page.cover],
                seenTileKeys.insert(tile.key).inserted,
-               !defaultTileKeys.contains(tile.key) || tile.hasUserImage {
-                exportTiles.append(exportableTile(for: tile, art: storedArt[tile.key]))
+               !defaultTileKeys.contains(tile.key) || tile.hasUserImage || storedAudio[tile.key] != nil {
+                exportTiles.append(exportableTile(for: tile, art: storedArt[tile.key],
+                                                  audio: storedAudio[tile.key]))
             }
             return ExportablePage(key: page.key, tiles: pageTiles,
                                   displayName: page.hasCustomName ? page.displayName : nil,
@@ -117,6 +124,7 @@ enum SceneExporter {
             authorName: scene.authorName.isEmpty ? nil : scene.authorName,
             designedFor: scene.designedFor.isEmpty ? nil : scene.designedFor,
             language: scene.languageRaw.isEmpty ? nil : scene.languageRaw,
+            voice: scene.voiceKey.isEmpty ? nil : scene.voiceKey,
             revealLevels: scene.revealLevelCount > 0 ? scene.revealLevelCount : nil,
             revealLevel: scene.revealLevelCount > 0
                 ? min(max(level ?? scene.effectiveRevealLevel ?? 1, 1), scene.revealLevelCount) : nil,
@@ -165,7 +173,8 @@ enum SceneExporter {
 
     /// Build one tile's export entry: identity, its per-set art, and any photo
     /// override.
-    static func exportableTile(for tile: TileModel, art: StoredTileArt?) -> ExportableTile {
+    static func exportableTile(for tile: TileModel, art: StoredTileArt?,
+                               audio: [ExportableTileAudio]? = nil) -> ExportableTile {
         let variants = (art?.variants ?? []).compactMap { entry -> ExportableTileArt? in
             guard let encoded = encodeArt(entry.data) else { return nil }
             return ExportableTileArt(imageSet: entry.set.rawValue, imageData: encoded)
@@ -179,8 +188,30 @@ enum SceneExporter {
             // Only when it points somewhere else. An alias equal to the key is
             // the default and carrying it would be noise in every file.
             bundleImage: tile.bundleImage == tile.key ? nil : tile.bundleImage,
-            partOfSpeech: tile.partOfSpeechRaw.isEmpty ? nil : tile.partOfSpeechRaw
+            partOfSpeech: tile.partOfSpeechRaw.isEmpty ? nil : tile.partOfSpeechRaw,
+            audio: audio
         )
+    }
+
+    /// Every clip in `language` for `keys`, by key, voices in a fixed order so
+    /// an unchanged board exports byte-identically. A clip over the cap is
+    /// left out rather than bloating the file.
+    static func storedClips(for keys: [String], language: String,
+                            context: ModelContext) -> [String: [ExportableTileAudio]] {
+        let wanted = Set(keys)
+        guard !wanted.isEmpty else { return [:] }
+        let rows = (try? context.fetch(FetchDescriptor<TileAudioVariant>(
+            predicate: #Predicate { $0.languageRaw == language }))) ?? []
+        var result: [String: [ExportableTileAudio]] = [:]
+        for row in rows where wanted.contains(row.tileKey)
+            && !row.audioData.isEmpty && row.audioData.count <= TileAudioVariant.maxClipSize {
+            result[row.tileKey, default: []].append(ExportableTileAudio(
+                language: row.languageRaw, voiceKey: row.voiceKey,
+                audioData: row.audioData.base64EncodedString(),
+                provenance: row.provenance.isEmpty ? nil : row.provenance,
+                license: row.license.isEmpty ? nil : row.license))
+        }
+        return result.mapValues { $0.sorted { $0.voiceKey < $1.voiceKey } }
     }
 
     // MARK: - Image encoding

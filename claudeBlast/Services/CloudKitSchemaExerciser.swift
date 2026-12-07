@@ -80,6 +80,7 @@ enum CloudKitSchemaExerciser {
         "LoggedNavigation",
         "ChildProfile",
         "ReceivedPack",
+        "TileAudioVariant",
     ]
 
     /// The types nothing but this probe creates, in practice.
@@ -99,6 +100,7 @@ enum CloudKitSchemaExerciser {
         "TileArtVariant",
         "RecordedScript",
         "ReceivedPack",
+        "TileAudioVariant",
     ]
 
     struct Result {
@@ -174,6 +176,7 @@ enum CloudKitSchemaExerciser {
             scene.importedContentHash = marker
             scene.designedFor = marker
             scene.languageRaw = marker
+            scene.voiceKey = marker
             scene.templateID = marker
             scene.isTemplate = true
             scene.isCarriedTemplate = true
@@ -230,6 +233,19 @@ enum CloudKitSchemaExerciser {
             pack.packVersion = "1.0.1"
         }
 
+        step("TileAudioVariant") {
+            // Every field non-empty, so each one reaches the schema.
+            TileAudioVariant.upsert(tileKey: "\(marker)_word", languageRaw: "ny",
+                                    voiceKey: "ny:\(marker)", audioData: Data(marker.utf8),
+                                    source: marker, provenance: marker, license: marker,
+                                    context: context)
+            try context.save()
+            TileAudioVariant.upsert(tileKey: "\(marker)_word", languageRaw: "ny",
+                                    voiceKey: "ny:\(marker)", audioData: Data("\(marker)2".utf8),
+                                    source: marker, provenance: marker, license: marker,
+                                    context: context)
+        }
+
         try? context.save()
         return result
     }
@@ -255,6 +271,7 @@ enum CloudKitSchemaExerciser {
         purge(LoggedNavigation.self) { $0.linkKey == marker }
         purge(ChildProfile.self) { $0.displayName == marker }
         purge(ReceivedPack.self) { $0.slug == marker }
+        purge(TileAudioVariant.self) { $0.tileKey.hasPrefix(marker) }
         try? context.save()
     }
 }

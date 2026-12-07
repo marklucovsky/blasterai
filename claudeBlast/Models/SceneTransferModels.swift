@@ -109,6 +109,18 @@ struct ExportableTileArt: Codable {
     let imageData: String
 }
 
+/// One recorded clip of a word, base64 `.m4a`, already trimmed and
+/// normalised. `TileAudioVariant` on the wire.
+struct ExportableTileAudio: Codable, Equatable {
+    /// The language the clip speaks (`TileAudioVariant.languageRaw`).
+    let language: String
+    let voiceKey: String
+    let audioData: String
+    /// `TileAudioVariant.provenance` and `.license`. Absent when empty.
+    var provenance: String? = nil
+    var license: String? = nil
+}
+
 struct ExportableTile: Codable {
     let key: String
     let wordClass: String
@@ -144,9 +156,13 @@ struct ExportableTile: Codable {
     /// class's default, so a pronoun arrives orange and "stop" arrives green.
     /// Written only when set; an older file's absence means "derive it".
     var partOfSpeech: String?
+    /// Recorded clips of the word (docs/design-recorded-audio.md). Absent when
+    /// there are none; older builds ignore it. A system word travels in
+    /// `tiles` just to carry these.
+    var audio: [ExportableTileAudio]? = nil
 
     enum CodingKeys: String, CodingKey {
-        case key, wordClass, displayName, imageData, art, bundleImage, partOfSpeech
+        case key, wordClass, displayName, imageData, art, bundleImage, partOfSpeech, audio
     }
 }
 
@@ -247,6 +263,9 @@ struct ExportableScene: Codable {
     /// The board's language, a BCP 47 tag (`BlasterScene.languageRaw`). Absent
     /// for English; older builds ignore it.
     var language: String? = nil
+    /// The recorded voice the board plays (`BlasterScene.voiceKey`). Absent
+    /// when unset; older builds ignore it.
+    var voice: String? = nil
     /// Graded reveal. The file carries every level's words; `revealLevel` is
     /// the level it opens at — the sharer's current level unless they chose
     /// another when sharing. Both absent when the scene has no levels.
@@ -281,7 +300,7 @@ struct ExportableScene: Codable {
         case comment = "_comment"
         case version, name, description, homePageKey
         case id, slug, sceneVersion, authorName
-        case designedFor, language
+        case designedFor, language, voice
         case revealLevels, revealLevel
         case isTemplate, templateID, modified, templates, includes, topics
         case tiles, pages

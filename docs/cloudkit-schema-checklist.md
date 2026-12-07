@@ -113,6 +113,16 @@ by name are the ones nothing writes in ordinary use:
       session 22): the board or pack a picture came from, so an update can
       replace its own pictures. Written by the schema exerciser. **Deploy to
       Production before the next build is uploaded.**
+- [ ] `CD_TileAudioVariant` — a whole **record type** added after promotion
+      (2026-12-05, session 22, stage 6): recorded or synthetic word clips
+      (`tileKey`, `languageRaw`, `voiceKey`, `audioData` asset, `sourceID`,
+      `provenance`, `license`, `modified`). Written by the schema exerciser
+      and by importing a board with clips. **Deploy to Production before the
+      next build is uploaded.**
+- [ ] `CD_BlasterScene.CD_voiceKey` — added after promotion (2026-12-05,
+      session 22, stage 6): the recorded voice a board plays. Written by the
+      schema exerciser. **Deploy to Production before the next build is
+      uploaded.**
 - [ ] `CD_BlasterScene.CD_pagesData` — the pages blob (so no page or tile field
       should appear here; sparse boards and conceal live inside it)
 

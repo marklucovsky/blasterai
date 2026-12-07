@@ -88,6 +88,9 @@ enum BlasterSchemaV1: VersionedSchema {
             LoggedNavigation.self,
             ChildProfile.self,
             ReceivedPack.self,
+            // Added 2026-12-05, after promotion: recorded word clips. A new
+            // record type, so deploy to Production before the build ships.
+            TileAudioVariant.self,
         ]
     }
 

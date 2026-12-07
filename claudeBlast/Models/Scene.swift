@@ -82,6 +82,12 @@ final class BlasterScene {
     /// True for an English board, including one that never set a language.
     var isEnglish: Bool { BoardLanguage.isEnglish(languageRaw) }
 
+    /// The recorded voice this board plays (`TileAudioVariant.voiceKey`), such
+    /// as `ny:tts-1`. Empty takes the newest clip in the board's language.
+    /// Set by the board file; no picker yet. Added after promotion: deploy to
+    /// Production first. See docs/design-recorded-audio.md.
+    var voiceKey: String = ""
+
     // MARK: - Templates
 
     /// Other scenes can be built on this one (`TemplateChain`): its pages and
@@ -172,6 +178,7 @@ final class BlasterScene {
         hasher.update(data: pagesData)
         if !designedFor.isEmpty { hasher.update(data: Data(designedFor.utf8)) }
         if !languageRaw.isEmpty { hasher.update(data: Data("language:\(languageRaw)".utf8)) }
+        if !voiceKey.isEmpty { hasher.update(data: Data("voice:\(voiceKey)".utf8)) }
         // Same rule as designedFor: absent unless declared, so older scenes keep
         // their hash. The current level is state and never joins.
         if revealLevelCount > 0 {
@@ -735,6 +742,7 @@ final class BlasterScene {
         (copy.templateID, copy.ownRow) = copyBinding(of: source)
         copy.designedFor = source.designedFor
         copy.languageRaw = source.languageRaw
+        copy.voiceKey = source.voiceKey
         copy.revealLevelCount = source.revealLevelCount
         copy.revealLevel = source.revealLevel
         copy.systemSceneKey = ""            // ← user-owned from here on
@@ -883,6 +891,7 @@ final class BlasterScene {
         (copy.templateID, copy.ownRow) = copyBinding(of: source)
         copy.designedFor = source.designedFor
         copy.languageRaw = source.languageRaw
+        copy.voiceKey = source.voiceKey
         copy.revealLevelCount = source.revealLevelCount
         copy.revealLevel = source.revealLevel
         // A duplicate is a new, locally-owned scene: give it a fresh identity

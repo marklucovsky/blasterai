@@ -411,6 +411,7 @@ extension AdminView {
             try modelContext.delete(model: SentenceCache.self)
             try modelContext.delete(model: BlasterScene.self)
             try modelContext.delete(model: TileArtVariant.self)
+            try modelContext.delete(model: TileAudioVariant.self)
             try modelContext.delete(model: TileModel.self)
             try modelContext.delete(model: LoggedUtterance.self)
             try modelContext.delete(model: LoggedNavigation.self)

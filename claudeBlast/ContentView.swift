@@ -100,6 +100,9 @@ struct ContentView: View {
             .onChange(of: boardLanguage, initial: true) { _, language in
                 sentenceEngine.boardLanguage = language
             }
+            .onChange(of: activeScenes.first?.voiceKey ?? "", initial: true) { _, voice in
+                sentenceEngine.boardVoice = voice
+            }
             // A key with no permission behind it: ask once, on a caregiver's
             // device, and never over a script or a demo being captured.
             .modifier(AIConsentPrompt(

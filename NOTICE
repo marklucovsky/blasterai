@@ -53,3 +53,16 @@ Wordbank Data
   Wordbank's data was collected with the MacArthur-Bates Communicative
   Development Inventories, which are copyrighted by the CDI Advisory Board
   and are not reproduced here.
+
+Synthetic Chichewa Word Clips (Meta MMS-TTS)
+  The clips under tools/localization/*/audio/ny-mms-1/, and the copies of them
+  carried inside the Chichewa demo boards, were generated with Meta's MMS-TTS
+  model facebook/mms-tts-nya, which is licensed CC BY-NC 4.0
+  (https://creativecommons.org/licenses/by-nc/4.0/). They are NOT covered by
+  this project's Apache-2.0 license: treat them as CC BY-NC 4.0, for
+  non-commercial use only, with credit to Meta's MMS. Each clip records this in
+  its own `provenance` and `license` fields, so it can be found and replaced.
+
+  Pratap, V., et al. (2023). Scaling Speech Technology to 1,000+ Languages.
+  arXiv:2305.13516.
+
