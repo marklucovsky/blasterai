@@ -75,6 +75,7 @@ struct SchemaVersionTests {
             "LoggedNavigation",
             "ChildProfile",
             "ReceivedPack",
+            "TileAudioVariant",
         ])
     }
 

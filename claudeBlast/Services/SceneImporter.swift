@@ -189,6 +189,30 @@ enum SceneImporter {
                               artChanges: artChanges)
     }
 
+    /// Write a word's incoming clips under the import rule (see step 4).
+    static func applyAudio(_ clips: [ExportableTileAudio], to tileKey: String, source: String,
+                           mayReplace: Bool, context: ModelContext) {
+        for clip in clips {
+            guard let data = Data(base64Encoded: clip.audioData), !data.isEmpty,
+                  data.count <= TileAudioVariant.maxClipSize else { continue }
+            let language = clip.language.trimmingCharacters(in: .whitespacesAndNewlines)
+            let held = TileAudioVariant.held(tileKey: tileKey, languageRaw: language,
+                                             voiceKey: clip.voiceKey, context: context)
+            if let held {
+                if held.audioData == data {
+                    // The same clip, stored before it had a source: this board adopts it.
+                    if held.sourceID.isEmpty, !source.isEmpty, mayReplace { held.sourceID = source }
+                    continue
+                }
+                guard mayReplace, !source.isEmpty, held.sourceID == source else { continue }
+            }
+            TileAudioVariant.upsert(tileKey: tileKey, languageRaw: language, voiceKey: clip.voiceKey,
+                                    audioData: data, source: source,
+                                    provenance: clip.provenance ?? "", license: clip.license ?? "",
+                                    context: context)
+        }
+    }
+
     /// The key a tile's picture is stored under. A page cover arrives as
     /// `page_farm` aliasing `packcover_farm`; storing under `page_farm` put the
     /// sender's art where the recipient never looks, so a shared board reported
@@ -463,6 +487,15 @@ enum SceneImporter {
             applyArt(incoming)
         }
 
+        // 4. Recorded clips, for every word the file describes — a system word
+        //    travels in `tiles` just to carry them. The art rule without the
+        //    consent toggle: fill a gap, update this board's own clip, never
+        //    replace one made here or brought by another board.
+        for incoming in exportable.tiles ?? [] {
+            applyAudio(incoming.audio ?? [], to: incoming.key, source: incomingID,
+                       mayReplace: artMayReplace, context: context)
+        }
+
         // Build pages as inline PageSpec values. Tiles missing from the import
         // are reported in `skippedKeys` and dropped from their page.
         var skippedKeys: [String] = []
@@ -506,6 +539,8 @@ enum SceneImporter {
         // Any tag is kept, listed or not: the board says what language it is.
         let incomingLanguage = exportable.language?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let incomingVoice = exportable.voice?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 
         // Levels, clamped to what this build supports. A new copy opens at the
         // file's level, and so does "Replace Mine with the Update" — the receiver
@@ -547,6 +582,7 @@ enum SceneImporter {
             s.ownRow = importedRow
             s.designedFor = incomingDesignedFor
             s.languageRaw = incomingLanguage
+            s.voiceKey = incomingVoice
             applyLevels(s, takeFileLevel: takeFileLevel)
             applyTemplateFields(s)
         }
@@ -583,6 +619,7 @@ enum SceneImporter {
                 fork.ownRow = importedRow
                 fork.designedFor = incomingDesignedFor
                 fork.languageRaw = incomingLanguage
+                fork.voiceKey = incomingVoice
                 applyLevels(fork)
                 // A fork is a new scene: built on the same template, but not
                 // one itself (its id is not the one others are built on).
@@ -617,6 +654,7 @@ enum SceneImporter {
             newScene.ownRow = importedRow
             newScene.designedFor = incomingDesignedFor
             newScene.languageRaw = incomingLanguage
+            newScene.voiceKey = incomingVoice
             applyLevels(newScene)
             applyTemplateFields(newScene)
             newScene.importedContentHash = newScene.contentHash

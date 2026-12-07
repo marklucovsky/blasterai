@@ -38,7 +38,10 @@ def words(board: dict, pages: list[str] | None) -> list[dict]:
                 continue
             seen.add(key)
             label = t.get("label") or names.get(key) or key.split("-", 1)[-1].replace("_", " ")
-            out.append({"key": key, "label": label, "page": page["key"]})
+            out.append({"key": key, "label": label, "page": page["key"],
+                        # Labelled on this board, rather than falling back to
+                        # the word's (English) name. tts_clips voices only these.
+                        "labelled": bool(t.get("label"))})
     return out
 
 

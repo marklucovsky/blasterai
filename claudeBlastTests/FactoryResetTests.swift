@@ -38,7 +38,7 @@ struct FactoryResetTests {
         let cleared: Set<String> = [
             "MetricEvent", "SentenceCache", "BlasterScene", "TileArtVariant",
             "TileModel", "LoggedUtterance", "LoggedNavigation", "RecordedScript", "ReceivedPack",
-            "ChildProfile", "DeviceProfile", "APIUsageEvent", "CompactionRun",
+            "TileAudioVariant", "ChildProfile", "DeviceProfile", "APIUsageEvent", "CompactionRun",
         ]
         let inSchema = (BlasterSchemaV1.syncedModels + BlasterSchemaV1.localModels)
             .map { String(describing: $0) }

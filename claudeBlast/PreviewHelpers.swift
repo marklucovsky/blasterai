@@ -13,7 +13,7 @@ import SwiftData
 @MainActor
 let previewContainer: ModelContainer = {
     let schema = Schema([
-        TileModel.self, TileArtVariant.self,
+        TileModel.self, TileArtVariant.self, TileAudioVariant.self,
         BlasterScene.self, SentenceCache.self, MetricEvent.self,
         RecordedScript.self, LoggedUtterance.self, LoggedNavigation.self,
     ])  // previews use one in-memory store; the app's synced/local split doesn't apply

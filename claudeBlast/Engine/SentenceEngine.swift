@@ -98,6 +98,9 @@ final class SentenceEngine {
     var boardLanguage: String = ""
     /// True on an English board, the only kind AI sentences run on.
     var boardIsEnglish: Bool { BoardLanguage.isEnglish(boardLanguage) }
+    /// The active board's recorded voice (`BlasterScene.voiceKey`), set with
+    /// `boardLanguage`. Picks among a word's clips; empty takes the newest.
+    var boardVoice: String = ""
     var compareProviders: Bool = false
 
     /// Max tiles per group. Prefers the active `ChildProfile.maxSelectedTiles`
@@ -347,6 +350,9 @@ final class SentenceEngine {
     private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "claudeBlast", category: "SentenceEngine")
     private var cacheManager: SentenceCacheManager?
     private let speechSynthesizer = SpeechSynthesizer()
+    private let clipPlayer = ClipPlayer()
+    /// The clip, or the clip-and-TTS strip, now playing. A new tap cancels it.
+    private var playbackTask: Task<Void, Never>?
     /// Active-child resolver wired in `configure(modelContext:resolver:)`.
     /// `nil` until configured — `maxTilesPerGroup` and `speak()` handle that
     /// with UserDefaults fallbacks.
@@ -616,7 +622,7 @@ final class SentenceEngine {
             isWaiting = false
             isIdleNudge = false
             isDoneNudge = false
-            speechSynthesizer.stop()
+            stopPlayback()
         } else {
             scheduleGeneration()
         }
@@ -745,7 +751,7 @@ final class SentenceEngine {
         guard !tiles.isEmpty else { return }
         cacheManager?.setSuppressed(tiles: tiles, stage: currentStage,
                                     childID: profileResolver?.activeChildID)
-        speechSynthesizer.stop()
+        stopPlayback()
         let keys = Set(tiles.map(\.key))
         groupHistory.removeAll { Set($0.tiles.map(\.key)) == keys }
         activeGroup.sentence = nil
@@ -770,7 +776,7 @@ final class SentenceEngine {
         isDoneNudge = false
         // Preserve repetitionCount and lastTileKey so escalation works across clear cycles
         // (e.g., TileScript rows). They reset naturally when a different combo is selected.
-        speechSynthesizer.stop()
+        stopPlayback()
     }
 
     /// Full reset: clear active group AND history AND escalation state.
@@ -912,7 +918,7 @@ final class SentenceEngine {
         comparisonSentence = nil
         isThinking = false
         isWaiting = false
-        speechSynthesizer.stop()
+        stopPlayback()
     }
 
     /// Explicit commit: flush the active group to history (even without a generated sentence)
@@ -1323,9 +1329,20 @@ final class SentenceEngine {
         if saySumsOnce() { return }
         // Through `line` as well, for typed words: "2 + 2" typed is three
         // strip words and one sum.
-        let line = SpeechNormalizer.line(spokenStrip
-            .map { SpeechNormalizer.tile($0.value, wordClass: $0.wordClass, inLine: spokenStrip.count > 1) }
-            .joined(separator: " "))
+        let words = spokenStrip.map {
+            (key: $0.key, text: SpeechNormalizer.tile($0.value, wordClass: $0.wordClass,
+                                                      inLine: spokenStrip.count > 1))
+        }
+        // Words with a recorded clip play it, back to back with TTS runs for
+        // the rest. A strip with no clips takes the one-utterance path below.
+        if words.count > 1 {
+            let segments = SpokenSegment.segments(words) { clip(for: $0) }
+            if segments.contains(where: { if case .clip = $0 { true } else { false } }) {
+                play(segments)
+                return
+            }
+        }
+        let line = SpeechNormalizer.line(words.map(\.text).joined(separator: " "))
         guard !line.isEmpty else { return }
         speak(line, key: spokenStrip.count == 1 ? spokenStrip.first?.key : nil)
     }
@@ -1338,6 +1355,55 @@ final class SentenceEngine {
 
     private func speak(_ text: String, key: String? = nil) {
         guard audioEnabled else { return }
+        stopPlayback()
+        // A word's recorded clip, when the board has one, instead of TTS. It
+        // is also what makes a word speak at all on a board whose language
+        // has no installed voice.
+        if let key, let data = clip(for: key) {
+            playbackTask = Task { [clipPlayer] in await clipPlayer.play(data) }
+            return
+        }
+        sayWithTTS(text, key: key)
+    }
+
+    /// The clip for a word on the active board, by its language and voice.
+    private func clip(for key: String) -> Data? {
+        guard let modelContext, !key.isEmpty else { return nil }
+        return TileAudioVariant.clip(for: key, language: boardLanguage, voice: boardVoice,
+                                     context: modelContext)
+    }
+
+    /// Play a strip's segments in order, ~120 ms apart. Cancelled by the next
+    /// tap, like everything else that speaks.
+    private func play(_ segments: [SpokenSegment]) {
+        guard audioEnabled else { return }
+        stopPlayback()
+        playbackTask = Task { [weak self] in
+            for (index, segment) in segments.enumerated() {
+                guard let self, !Task.isCancelled else { return }
+                switch segment {
+                case .clip(let data):
+                    await self.clipPlayer.play(data)
+                case .text(let text):
+                    self.sayWithTTS(SpeechNormalizer.line(text), key: nil)
+                    await self.speechSynthesizer.waitUntilDone()
+                }
+                if index < segments.count - 1, !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(120))
+                }
+            }
+        }
+    }
+
+    /// Stop whatever is speaking: a clip, a strip in progress, or TTS.
+    private func stopPlayback() {
+        playbackTask?.cancel()
+        playbackTask = nil
+        clipPlayer.stop()
+        speechSynthesizer.stop()
+    }
+
+    private func sayWithTTS(_ text: String, key: String?) {
         // Resolution order for voice: engine override (still set by some
         // AdminView code paths) → active ChildProfile.voiceIdentifier →
         // nil (system default). Rate + volume come straight from the

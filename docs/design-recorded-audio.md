@@ -1,9 +1,11 @@
 # Design: recorded audio per tile
 
-**Status:** stage 5 of the Malawi prep (session 22). This is the design. The first thing we
-build is the external recording pipeline (`tools/audio/`, §6), because it needs no schema
-change. The in-app pieces come in a build PR after the 2026-12-11 kickoff, because they add a
-CloudKit record type that has to be deployed to Production before any build writes it.
+**Status:** stage 5 of the Malawi prep (session 22). The pipeline (§6) shipped in #218.
+**Stage 6 built the playback slice** (§11, "As built"): the record type, the resolver,
+clip playback and the strip queue, and `.blasterboard` transfer, with synthetic Chichewa
+clips from Meta's MMS-TTS on the ny boards (`docs/research/tts-chichewa.md`). In-app
+recording is still to come. `TileAudioVariant` and `BlasterScene.voiceKey` must be
+deployed to Production before the build that writes them.
 Background: `docs/localization-impact.md` §5.1, §11 and §11.1, and
 `docs/design-localization-kit.md`.
 
@@ -30,8 +32,9 @@ own recordings follow a naming scheme (§4), but any key works.
 
 ## Assumptions
 
-- **No Chichewa TTS in time for the kickoff.** Stage 6 (on-device TTS research) may change
-  that. It would add a step to the resolver, not change this design.
+- **No Chichewa voice on the device.** Stage 6 found Chichewa TTS only as a service or a
+  model run offline, so a synthetic voice arrives as pre-made clips under its own voice key
+  (`ny:mms-1`), not as a resolver step. Nothing in the app knows a clip was synthesised.
 - **A team records most words in bulk**, on whatever records sound (a phone, a laptop, a
   recorder), reading from a list. In-app recording is the exception.
 - **Clips are short.** A word or phrase runs 1–4 s. AAC-LC mono at 32 kbps is about 4 KB a
@@ -43,7 +46,8 @@ own recordings follow a naming scheme (§4), but any key works.
 
 ## Non-goals
 
-- TTS of any kind (stage 6), audio for generated sentences, and voice cloning.
+- Live TTS in the app beyond the system voices, audio for generated sentences, and voice
+  cloning. (Synthetic clips made offline are just clips; see §11.)
 - **Per-placement clips.** There is one clip per word per voice. A label that differs by
   page is rare, and that page can use a different word.
 - **A waveform editor in the first build.** Trimming is automatic. Manual fine-tuning comes
@@ -288,3 +292,38 @@ The review page shows every flag. Nothing flagged ships without a person accepti
   room, not a market.
 - **Who signs off on a clip.** Does every clip need a native speaker's review before it
   ships, beyond the reader themselves?
+
+## 11. As built (stage 6, 2026-12-05)
+
+What shipped, and where it differs from §1–7:
+
+- **`Models/TileAudioVariant.swift`**: `tileKey`, `languageRaw`, `voiceKey`, `audioData`
+  (external storage), `sourceID`, `provenance`, `license`, `modified`. The trim, gain,
+  duration and `recordedBy` fields of §1 are **not** built: clips arrive already processed,
+  and `provenance` replaces `recordedBy`. Trim and gain can be added later as additive fields.
+- **Provenance and licence travel with every clip.** `provenance` is free text (who or what
+  made it, and when). `license` is an SPDX id, empty for the app's own Apache-2.0. Clips
+  under other terms, like the CC-BY-NC MMS clips, can always be found and replaced.
+- **Resolver**: `TileAudioVariant.clip(for:language:voice:context:)`, the §2 chain without
+  a cache (one indexed fetch per tap, so there is nothing to invalidate after an import).
+- **Playback**: `Engine/AudioPlayer.swift` (`ClipPlayer`, `SpokenSegment`).
+  `SentenceEngine.speak` plays a word's clip instead of TTS. `speakStrip` builds segments,
+  merging neighbouring TTS words, with clips about 120 ms apart. A strip with no clips keeps
+  the one-utterance path. Every stop path (`stopPlayback`) cuts clip, strip and TTS.
+- **Board voice**: `BlasterScene.voiceKey`, set from the board file's `voice`; there is no
+  picker yet. `ContentView` hands it to the engine with the board language.
+- **Transfer**: `ExportableTile.audio: [ExportableTileAudio]` (`language`, `voiceKey`,
+  `audioData`, `provenance`, `license`). Export writes the clips in the board's language,
+  and a system word travels in `tiles` just to carry them. Import follows the art rule with
+  no consent toggle: fill a gap, update this board's own clip, never replace a clip made here
+  or brought by another board. Packs, OBF and the kit importer don't carry audio yet.
+- **Tools**: `tools/audio/tts_clips.py` (board → MMS clips + `manifest.json` +
+  `listen.html`, cached and deterministic) and `tools/audio/attach_clips.py` (clips → board
+  `audio` entries + `voice`). Only words with a label on the board are voiced; an English
+  fallback name read by a Chichewa voice would be wrong. Clips live in
+  `tools/localization/<kit>/audio/<voice dir>/`, where the voice dir is the key with `:`
+  replaced by `-`.
+- **Regenerating a board with `apply_labels.py` drops its audio**: run `attach_clips.py`
+  again afterwards.
+- Tests: `claudeBlastTests/TileAudioImportTests.swift`.
+
