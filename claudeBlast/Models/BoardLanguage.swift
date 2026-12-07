@@ -26,12 +26,32 @@ enum BoardLanguage {
         Option(raw: "", name: "English"),
         Option(raw: "es", name: "Spanish (Español)"),
         Option(raw: "ny", name: "Chichewa (Chinyanja)"),
+        Option(raw: "ny-MW", name: "Chichewa, Malawi pictures"),
+        Option(raw: "en-MW", name: "English, Malawi pictures"),
         Option(raw: "ja", name: "Japanese (日本語)"),
     ]
 
     /// The language part of a tag: `"es-MX"` → `"es"`. Empty stays empty.
     static func base(_ raw: String) -> String {
         raw.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map { String($0).lowercased() } ?? ""
+    }
+
+    /// The picture look a tag asks for: its region, uppercased (`"ny-MW"` →
+    /// `"MW"`). Empty when the tag has none, which means universal pictures.
+    /// The language part decides speech, clips and AI; the region decides
+    /// pictures (`TileArtVariant.lookRaw`). docs/design-language-art.md.
+    static func look(_ raw: String) -> String {
+        let parts = raw.split(whereSeparator: { $0 == "-" || $0 == "_" }).dropFirst()
+        let region = parts.first { part in
+            (part.count == 2 && part.allSatisfy(\.isLetter)) || (part.count == 3 && part.allSatisfy(\.isNumber))
+        }
+        return region.map { String($0).uppercased() } ?? ""
+    }
+
+    /// The language a board's clips are filed under (`TileAudioVariant.languageRaw`):
+    /// the language part only, `""` for English. `"ny-MW"` plays `ny` clips.
+    static func clipLanguage(_ raw: String) -> String {
+        isEnglish(raw) ? "" : base(raw)
     }
 
     static func isEnglish(_ raw: String) -> Bool {

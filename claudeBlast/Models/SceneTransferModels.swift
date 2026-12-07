@@ -107,6 +107,10 @@ struct ExportableTileArt: Codable {
     /// `TileArtVariant.imageSet`.
     let imageSet: String
     let imageData: String
+    /// `TileArtVariant.lookRaw`: the look (region, `MW`) this picture is
+    /// drawn for. Absent (nil) is universal, which is every file written
+    /// before pictures had a look.
+    var look: String? = nil
 }
 
 /// One recorded clip of a word, base64 `.m4a`, already trimmed and

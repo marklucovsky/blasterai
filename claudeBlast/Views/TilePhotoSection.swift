@@ -399,7 +399,11 @@ enum TilePhotoCommit {
             let processed = try TilePhotoProcessor.processArt(image, for: imageSet)
             // `artKey`, not `key`: reads resolve the alias, so a write that did
             // not would store an aliased tile's art where nothing looks.
+            // In the board's look layer, which is what this board draws: on a
+            // Malawi board a universal write would sit hidden under the MW
+            // picture. On a board with no look that layer is the universal one.
             TileArtVariant.upsert(tileKey: tile.artKey, imageSet: imageSet,
+                                  look: resolver.look,
                                   imageData: processed, context: context)
             try context.save()
             resolver.invalidateVariants(for: tile.artKey)

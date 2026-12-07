@@ -1,6 +1,6 @@
 # PLACEHOLDER Chichewa labels for brandis-board, Brandi's spreadsheet board (her cells only, nothing added).
 # Written by Claude for the stage 4 demo; NOT reviewed by a Chichewa speaker.
-# Same rules as ny-demo/labels.csv; pictures are shared from ny-demo/art: art rows swap the picture on this board only,
+# Same rules as ny-demo/labels.csv; pictures are shared from ny-demo/art: art rows give the word its Chichewa picture (any ny board),
 # drawn in the Malawi probe's style (outsiders' guesses); `as` puts a Malawian word in
 # the English word's cells (Brandi's caviar placeholder offers nsima).
 key,label,says,english,art,as
@@ -60,7 +60,7 @@ person,,,person,../ny-demo/art/person.heic,
 actions,,,actions,../ny-demo/art/actions.heic,
 bad,zoipa,,bad,../ny-demo/art/bad.heic,
 bathroom,chimbudzi,,bathroom,../ny-demo/art/bathroom.heic,
-finished,ndatha,,finished,../ny-demo/art/finished.heic,
+finished,ndatha,,finished,../ny-demo/art/finished.heic,all_done
 good,bwino,,good,../ny-demo/art/good.heic,
 grandmas_house,kwa agogo,,grandmas house,../ny-demo/art/grandmas_house.heic,
 hear,mvera,,hear,../ny-demo/art/hear.heic,
@@ -81,4 +81,4 @@ wash,samba,,wash,../ny-demo/art/wash.heic,
 what,chiyani,,what,,
 where,kuti,,where,,
 who,ndani,,who,,
-caviar,nsima,,caviar,../ny-demo/art/nsima.heic,nsima
+caviar,nsima,,caviar,../ny-demo/art/nsima.heic,ny:nsima

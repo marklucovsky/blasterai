@@ -35,8 +35,9 @@ enum ExportArtPolicy: Equatable {
 
 /// The stored art a single tile would contribute to a Blaster→Blaster export.
 struct StoredTileArt {
-    /// Canonical per-style art, one entry per set the author has art for.
-    var variants: [(set: ImageSetID, data: Data)] = []
+    /// Canonical per-style art, one entry per (set, look) the author has art
+    /// for. `look` is `""` for the universal picture.
+    var variants: [(set: ImageSetID, look: String, data: Data)] = []
     /// The removable camera-photo override, which is set-independent.
     var photo: Data?
 
@@ -55,8 +56,15 @@ enum ExportArtResolver {
     /// happens to resolve: provenance is stable, while art coverage varies per
     /// set and would make an export's contents depend on the sender's current
     /// style.
+    ///
+    /// `look` is the board's (`BoardLanguage.look`). A custom word carries its
+    /// universal pictures and that look's; a system word carries only that
+    /// look's — the recipient has the universal ones bundled, and the local
+    /// look is exactly what it lacks. Another look's pictures never travel on
+    /// this board.
     static func storedArt(for keys: [String],
                           tileLookup: [String: TileModel],
+                          look: String = "",
                           context: ModelContext) -> [String: StoredTileArt] {
         let wanted = Set(keys)
         guard !wanted.isEmpty else { return [:] }
@@ -78,16 +86,19 @@ enum ExportArtResolver {
         // trips for a page that can hold 100+ tiles.
         let variants = (try? context.fetch(FetchDescriptor<TileArtVariant>())) ?? []
         for variant in variants where wanted.contains(variant.tileKey) {
-            guard let tile = tileLookup[variant.tileKey], !tile.isSystem else { continue }
+            guard let tile = tileLookup[variant.tileKey] else { continue }
+            let ownLook = !look.isEmpty && variant.lookRaw == look
+            guard ownLook || (!tile.isSystem && variant.lookRaw.isEmpty) else { continue }
             guard !variant.imageData.isEmpty else { continue }
             result[variant.tileKey, default: StoredTileArt()]
-                .variants.append((set: variant.imageSet, data: variant.imageData))
+                .variants.append((set: variant.imageSet, look: variant.lookRaw,
+                                  data: variant.imageData))
         }
 
         // Deterministic order so the same scene exports byte-identically twice —
         // otherwise `importedContentHash` comparisons see phantom edits.
         for key in result.keys {
-            result[key]?.variants.sort { $0.set.rawValue < $1.set.rawValue }
+            result[key]?.variants.sort { ($0.set.rawValue, $0.look) < ($1.set.rawValue, $1.look) }
         }
 
         return result.filter { !$0.value.isEmpty }

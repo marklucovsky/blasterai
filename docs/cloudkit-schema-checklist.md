@@ -123,6 +123,13 @@ by name are the ones nothing writes in ordinary use:
       session 22, stage 6): the recorded voice a board plays. Written by the
       schema exerciser. **Deploy to Production before the next build is
       uploaded.**
+- [ ] `CD_TileArtVariant.CD_lookRaw` — added after promotion (2026-12-07,
+      session 22, stage 7): the look a picture is drawn for, the region of a
+      board's locale (`MW` from `ny-MW`; `""` is universal). Written by the
+      schema exerciser and by importing a board with Malawi pictures. (An
+      earlier build of the branch wrote `CD_languageRaw` to Development only;
+      it is unused — never deploy it.) **Deploy to Production before the next build is
+      uploaded.**
 - [ ] `CD_BlasterScene.CD_pagesData` — the pages blob (so no page or tile field
       should appear here; sparse boards and conceal live inside it)
 

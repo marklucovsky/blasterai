@@ -4304,6 +4304,14 @@
     "folder_respond": {
       "source": "prompts.json",
       "subject": "prompts.json"
+    },
+    "mango": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "tea": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
     }
   },
   "special": {

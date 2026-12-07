@@ -207,7 +207,7 @@ enum PackImporter {
         // A pack updates the pictures it brought itself, and fills gaps;
         // anything else held here is kept (see `TileArtVariant.importAction`).
         let existingVariants = (try? context.fetch(FetchDescriptor<TileArtVariant>())) ?? []
-        var heldVariants = Dictionary(existingVariants.map { ("\($0.tileKey)|\($0.imageSetRaw)", $0) },
+        var heldVariants = Dictionary(existingVariants.map { ($0.slot, $0) },
                                       uniquingKeysWith: { first, _ in first })
         let source = "pack:\(pack.id)"
 
@@ -255,7 +255,8 @@ enum PackImporter {
                 // Keyed by the picture, so a word that aliases another's art
                 // fills the slot the reader will look in.
                 let artKey = tile.artKey
-                let slot = "\(artKey)|\(entry.imageSet)"
+                let look = entry.look ?? ""
+                let slot = TileArtVariant.slot(artKey, entry.imageSet, look)
                 let held = heldVariants[slot]
                 switch TileArtVariant.importAction(held: held, incoming: decoded, source: source) {
                 case .fill, .update:
@@ -268,6 +269,7 @@ enum PackImporter {
                 }
                 heldVariants[slot] = TileArtVariant.upsert(tileKey: artKey,
                                                            imageSet: ImageSetID(entry.imageSet),
+                                                           look: look,
                                                            imageData: decoded,
                                                            source: source,
                                                            context: context)

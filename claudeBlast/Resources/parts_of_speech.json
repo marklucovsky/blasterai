@@ -324,6 +324,7 @@
     "book",
     "boots",
     "bottle",
+    "bowl_",
     "bowling_alley",
     "box",
     "boy",
@@ -539,6 +540,7 @@
     "mail_carrier",
     "mall",
     "man",
+    "mango",
     "march_",
     "markers",
     "may_",
@@ -721,6 +723,7 @@
     "tag",
     "tape",
     "taxi",
+    "tea",
     "teacher",
     "teddy_bear",
     "tennis",
@@ -780,8 +783,7 @@
     "yogurt",
     "zebra",
     "zipper",
-    "zoo",
-    "bowl_"
+    "zoo"
   ],
   "preposition": [
     "above",

@@ -835,11 +835,12 @@
           "keys": [
             "straw",
             "bottle",
-            "ice"
+            "ice",
+            "tea"
           ]
         },
         {
-          "space": 17
+          "space": 16
         },
         {
           "keys": [
@@ -3426,11 +3427,12 @@
             "lemon",
             "applesauce",
             "raisins",
-            "melon"
+            "melon",
+            "mango"
           ]
         },
         {
-          "space": 3
+          "space": 2
         },
         {
           "keys": [

@@ -89,7 +89,7 @@ together with `CD_BlasterScene.CD_languageRaw` (#215). Both are in
 1. **Delete removes a board's footprint.** Words the board created and
    pictures whose `sourceID` is the board, when no other board uses them and
    nobody here edited them.
-2. **Pictures per language.** Today a localized board forks words (`ny-cow`)
-   to carry its own pictures, which splits one concept into several words.
-   Instead, a picture would carry a language and lookup would fall back:
-   `en-GB` → `en` → universal → bundled. The word stays `cow`.
+2. ~~**Pictures per language.**~~ Done in stage 7 as pictures per *look*: a
+   picture carries a look, the region of the board's locale (`ny-MW` → `MW`),
+   and the word stays `cow` (`docs/design-language-art.md`). Page and cell
+   looks (and topics mounting with their own) are stage 8.

@@ -77,7 +77,8 @@ https://claude.ai/artifact/Ra7i8fJ9Hc31BsrvUPSnYd
 | 3. Malawi probe sample (Mark's key) | `docs/imageset-malawi-log.md` | done |
 | 4. Word naming (#167) + localization decision + localization kit | `docs/localization-impact.md` | next |
 | 5. Recorded audio per tile: design | `docs/design-recorded-audio.md` | designed + pipeline (this PR); build with stage 6 |
-| 6. TTS beyond the system voices: Chichewa TTS for bulk clips | `docs/research/tts-chichewa.md` | built 2026-12-05: MMS clips + playback (PR) |
+| 6. TTS beyond the system voices: Chichewa TTS for bulk clips | `docs/research/tts-chichewa.md` | built 2026-12-05: MMS clips + playback (#219) |
+| 7. Pictures per look (`ny-MW` → `MW`): retire the `ny-<word>` forks; word pass 3 (mango, tea) | `docs/design-language-art.md` | built 2026-12-07 (PR) |
 
 The original list, kept for its detail:
 

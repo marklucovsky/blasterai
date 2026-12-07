@@ -34,6 +34,14 @@ final class TileArtVariant {
     /// clears it, so a picture the caregiver touched is never replaced
     /// without asking. Added after promotion: deploy to Production first.
     var sourceID: String = ""
+    /// The look this picture is drawn for: a region such as `MW`, taken from
+    /// a board's locale (`ny-MW`, `en-MW`; `BoardLanguage.look`). `""` is
+    /// universal (every board). A Malawi board's `dress` shows the `MW`
+    /// picture first and falls back to the universal chain, so a local look
+    /// never needs a new word. A look, not a language: an English board in
+    /// Malawi wants the same pictures as a Chichewa one. Added after
+    /// promotion: deploy to Production first. docs/design-language-art.md.
+    var lookRaw: String = ""
 
     /// The stored id as-is — NOT resolved against the catalog.
     ///
@@ -52,20 +60,18 @@ final class TileArtVariant {
 }
 
 extension TileArtVariant {
-    /// Replace (or create) the variant for `tileKey` + `imageSet`. Idempotent —
-    /// one variant per (key, set). Caller saves + invalidates the resolver.
+    /// Replace (or create) the variant for `tileKey` + `imageSet` + `look`.
+    /// Idempotent — one variant per (key, set, look). Caller saves +
+    /// invalidates the resolver.
     ///
     /// `source` stamps `sourceID`. Leave it empty for anything made on this
     /// device: that marks the picture as the caregiver's own.
     @discardableResult
-    static func upsert(tileKey: String, imageSet: ImageSetID,
+    static func upsert(tileKey: String, imageSet: ImageSetID, look: String = "",
                        imageData: Data, source: String = "",
                        context: ModelContext) -> TileArtVariant {
-        let raw = imageSet.rawValue
-        let descriptor = FetchDescriptor<TileArtVariant>(
-            predicate: #Predicate { $0.tileKey == tileKey && $0.imageSetRaw == raw }
-        )
-        if let existing = try? context.fetch(descriptor).first {
+        if let existing = held(tileKey: tileKey, imageSetRaw: imageSet.rawValue,
+                               look: look, context: context) {
             existing.imageData = imageData
             existing.modified = .now
             existing.sourceID = source
@@ -73,9 +79,25 @@ extension TileArtVariant {
         }
         let variant = TileArtVariant(tileKey: tileKey, imageSet: imageSet, imageData: imageData)
         variant.sourceID = source
+        variant.lookRaw = look
         context.insert(variant)
         return variant
     }
+
+    /// The stored picture for exactly (key, set, look), if any.
+    static func held(tileKey: String, imageSetRaw: String, look: String,
+                     context: ModelContext) -> TileArtVariant? {
+        try? context.fetch(FetchDescriptor<TileArtVariant>(predicate: #Predicate {
+            $0.tileKey == tileKey && $0.imageSetRaw == imageSetRaw && $0.lookRaw == look
+        })).first
+    }
+
+    /// The key an import or dedup uses for one picture slot.
+    static func slot(_ tileKey: String, _ imageSetRaw: String, _ look: String) -> String {
+        "\(tileKey)|\(imageSetRaw)|\(look)"
+    }
+
+    var slot: String { Self.slot(tileKey, imageSetRaw, lookRaw) }
 
     /// What an import does with one incoming picture, given what this device
     /// holds for the same (picture, set).

@@ -1369,7 +1369,7 @@ final class SentenceEngine {
     /// The clip for a word on the active board, by its language and voice.
     private func clip(for key: String) -> Data? {
         guard let modelContext, !key.isEmpty else { return nil }
-        return TileAudioVariant.clip(for: key, language: boardLanguage, voice: boardVoice,
+        return TileAudioVariant.clip(for: key, language: BoardLanguage.clipLanguage(boardLanguage), voice: boardVoice,
                                      context: modelContext)
     }
 
