@@ -4687,5 +4687,13 @@
     "key": "folder_respond",
     "wordClass": "navigation",
     "label": "Respond"
+  },
+  {
+    "key": "mango",
+    "wordClass": "food"
+  },
+  {
+    "key": "tea",
+    "wordClass": "drinks"
   }
 ]

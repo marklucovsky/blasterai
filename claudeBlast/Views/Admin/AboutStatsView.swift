@@ -241,7 +241,7 @@ struct AboutStatsView: View {
         dupes(tiles.map(\.key))
         + dupes(scenes.filter { !$0.systemSceneKey.isEmpty }.map(\.systemSceneKey))
         + max(0, profiles.filter(\.isSystem).count - 1)
-        + dupes(artVariants.map { "\($0.tileKey)|\($0.imageSetRaw)" })
+        + dupes(artVariants.map(\.slot))
         + dupes(caches.map { "\($0.cacheKey)|\($0.childID)" })
     }
 

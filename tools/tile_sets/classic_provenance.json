@@ -4294,6 +4294,14 @@
     "folder_respond": {
       "source": "prompts.json",
       "subject": "prompts.json"
+    },
+    "mango": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
+    },
+    "tea": {
+      "source": "prompts.json",
+      "subject": "prompts.json"
     }
   },
   "special": {
@@ -4330,7 +4338,7 @@
     "yellow": "shipped Classic colour disc, kept as-is: gpt-image-2 draws the colour words as patterned balls, and the flat discs are uniform across the set",
     "bus": "review: the shipped bus is better",
     "galaxy": "review: the shipped galaxy is better",
-    "speak": "review: the shipped speak is the app icon — part of the brand",
+    "speak": "review: the shipped speak is the app icon \u2014 part of the brand",
     "left": "review: left and right_ arrows must be identical shapes; the shipped pair is",
     "right_": "review: left and right_ arrows must be identical shapes; the shipped pair is",
     "first": "review: must match next/last, which compose_queue.py builds from the shipped first; the redraw changed figure size and spacing",

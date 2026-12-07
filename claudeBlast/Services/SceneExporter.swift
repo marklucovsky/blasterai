@@ -58,12 +58,13 @@ enum SceneExporter {
             page.tiles.filter { !$0.isSpacer }.map(\.key) + (page.cover.isEmpty ? [] : [page.cover])
         }
         let storedArt = context.map {
-            ExportArtResolver.storedArt(for: allKeys, tileLookup: tileLookup, context: $0)
+            ExportArtResolver.storedArt(for: allKeys, tileLookup: tileLookup,
+                                        look: BoardLanguage.look(scene.languageRaw), context: $0)
         } ?? [:]
         // Clips in the board's language. A word with one travels in `tiles`,
         // system word or not: the clip is what the recipient lacks.
         let storedAudio = context.map {
-            storedClips(for: allKeys, language: scene.languageRaw, context: $0)
+            storedClips(for: allKeys, language: BoardLanguage.clipLanguage(scene.languageRaw), context: $0)
         } ?? [:]
 
         let exportPages: [ExportablePage] = sharedPages.map { page in
@@ -82,7 +83,10 @@ enum SceneExporter {
                     let isCustom = !defaultTileKeys.contains(tile.key)
                     let hasCustomImage = tile.hasUserImage
 
-                    if isCustom || hasCustomImage || storedAudio[tile.key] != nil {
+                    // A system word travels for what the recipient lacks:
+                    // its clips, or its picture in the board's look.
+                    if isCustom || hasCustomImage || storedAudio[tile.key] != nil
+                        || storedArt[tile.key] != nil {
                         exportTiles.append(exportableTile(for: tile, art: storedArt[tile.key],
                                                           audio: storedAudio[tile.key]))
                     }
@@ -98,7 +102,8 @@ enum SceneExporter {
             // picture or another word the recipient may not have.
             if !page.cover.isEmpty, let tile = tileLookup[page.cover],
                seenTileKeys.insert(tile.key).inserted,
-               !defaultTileKeys.contains(tile.key) || tile.hasUserImage || storedAudio[tile.key] != nil {
+               !defaultTileKeys.contains(tile.key) || tile.hasUserImage || storedAudio[tile.key] != nil
+                || storedArt[tile.key] != nil {
                 exportTiles.append(exportableTile(for: tile, art: storedArt[tile.key],
                                                   audio: storedAudio[tile.key]))
             }
@@ -177,7 +182,8 @@ enum SceneExporter {
                                audio: [ExportableTileAudio]? = nil) -> ExportableTile {
         let variants = (art?.variants ?? []).compactMap { entry -> ExportableTileArt? in
             guard let encoded = encodeArt(entry.data) else { return nil }
-            return ExportableTileArt(imageSet: entry.set.rawValue, imageData: encoded)
+            return ExportableTileArt(imageSet: entry.set.rawValue, imageData: encoded,
+                                     look: entry.look.isEmpty ? nil : entry.look)
         }
         return ExportableTile(
             key: tile.key,

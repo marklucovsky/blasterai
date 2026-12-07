@@ -99,6 +99,7 @@ struct ContentView: View {
             .environment(\.setupLocale, setupLocale)
             .onChange(of: boardLanguage, initial: true) { _, language in
                 sentenceEngine.boardLanguage = language
+                imageResolver.setLook(BoardLanguage.look(language))
             }
             .onChange(of: activeScenes.first?.voiceKey ?? "", initial: true) { _, voice in
                 sentenceEngine.boardVoice = voice

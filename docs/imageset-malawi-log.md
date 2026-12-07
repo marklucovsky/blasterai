@@ -134,16 +134,16 @@ The demo boards carried only Playful 3D pictures, so a caregiver on Classic saw 
 - **Redrawn:** `uncle` (a third person cut off at the chest), `mtedza` (read as bread), `watch` (a blank computer monitor). No failures, no text, no skin inversions.
 - **Not cut.** Classic's bundled art has its white cut away; these keep their white ground, so the app draws them on Classic's white card. Cutting would also eat nsima, phala and white maize.
 
-**On the boards.** `apply_labels.py --more-art classic=DIR` carries a second drawing per art row. Each `ny-` word now has two art entries, `playful_3d` and `classic`. One Classic entry serves all three tones, because the app looks for a word's art in the active set and then in Classic (`ImageSetID.universalBackfill`). Rebuilt with:
+**On the boards.** `apply_labels.py --more-art classic=DIR` carries a second drawing per art row. Each word now has two art entries, `playful_3d` and `classic`. (Until stage 7 these were `ny-` words; since 2026-12-07 the word keeps its key and the pictures carry `look: MW` and the boards are `ny-MW`, `docs/design-language-art.md`.) One Classic entry serves all three tones, because the app looks for a word's art in the active set and then in Classic (`ImageSetID.universalBackfill`). Rebuilt with:
 
 ```
 python3 tools/apply_labels.py --board BlasterAI60.blasterboard \
-  --labels tools/localization/ny-demo/labels.csv --language ny \
+  --labels tools/localization/ny-demo/labels.csv --language ny-MW \
   --name "BlasterAI 60 — Chichewa (placeholder labels)" \
   --description "BlasterAI 60 with placeholder Chichewa labels, not reviewed by a Chichewa speaker." \
   --more-art classic=art-classic -o tools/localization/ny-demo/BlasterAI60-ny.blasterboard
 python3 tools/apply_labels.py --board tools/localization/brandis-board/brandis-board-source.blasterboard \
-  --labels tools/localization/brandis-board/labels.csv --language ny --name "brandis-board" \
+  --labels tools/localization/brandis-board/labels.csv --language ny-MW --name "brandis-board" \
   --description "prototype board for spreadsheet based development" --not-template \
   --more-art classic=../ny-demo/art-classic -o tools/localization/brandis-board/brandis-board.blasterboard
 ```

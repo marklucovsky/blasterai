@@ -1,0 +1,7 @@
+{
+  "_doc": "Session 22 word pass 3 (Mark 2026-12-06): ordinary words a localized board needed that the base vocabulary lacked. A missing everyday word joins the base vocabulary under its English concept key; it is never minted as a <language>-<word> fork. Malawi needed mango and tea (docs/design-language-art.md).",
+  "pages": [
+    {"page": "food_fruit", "pos": "noun", "wordClass": "food", "words": ["mango"]},
+    {"page": "drinks", "pos": "noun", "wordClass": "drinks", "words": ["tea"]}
+  ]
+}

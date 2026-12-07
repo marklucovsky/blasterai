@@ -3,7 +3,7 @@
   "language": "ny",
   "model": "facebook/mms-tts-nya",
   "license": "CC-BY-NC-4.0",
-  "provenance": "Meta MMS-TTS (facebook/mms-tts-nya), Pratap et al. 2023, CC-BY-NC-4.0; generated 2026-12-05",
+  "provenance": "Meta MMS-TTS (facebook/mms-tts-nya), Pratap et al. 2023, CC-BY-NC-4.0; generated 2026-12-07",
   "board": "localization-kit/brandis-board",
   "words": [
     {
@@ -19,19 +19,19 @@
       "ms": 472
     },
     {
-      "key": "ny-good",
+      "key": "good",
       "label": "bwino",
       "page": "home",
       "ms": 620
     },
     {
-      "key": "ny-bad",
+      "key": "bad",
       "label": "zoipa",
       "page": "home",
       "ms": 600
     },
     {
-      "key": "ny-finished",
+      "key": "all_done",
       "label": "ndatha",
       "page": "home",
       "ms": 680
@@ -43,187 +43,187 @@
       "ms": 496
     },
     {
-      "key": "ny-hello",
+      "key": "hello",
       "label": "moni",
       "page": "home",
       "ms": 484
     },
     {
-      "key": "ny-bye",
+      "key": "bye",
       "label": "tsalani bwino",
       "page": "home",
       "ms": 1060
     },
     {
-      "key": "ny-bathroom",
+      "key": "bathroom",
       "label": "chimbudzi",
       "page": "home",
       "ms": 640
     },
     {
-      "key": "ny-help",
+      "key": "help",
       "label": "thandizo",
       "page": "home",
       "ms": 680
     },
     {
-      "key": "ny-look",
+      "key": "look",
       "label": "yang'ana",
       "page": "home",
       "ms": 740
     },
     {
-      "key": "ny-stop",
+      "key": "stop",
       "label": "imani",
       "page": "home",
       "ms": 560
     },
     {
-      "key": "ny-see",
+      "key": "see",
       "label": "ona",
       "page": "home",
       "ms": 396
     },
     {
-      "key": "ny-hear",
+      "key": "hear",
       "label": "mvera",
       "page": "home",
       "ms": 440
     },
     {
-      "key": "ny-need",
+      "key": "need",
       "label": "ndikufuna",
       "page": "home",
       "ms": 840
     },
     {
-      "key": "ny-you",
+      "key": "you",
       "label": "iwe",
       "page": "home",
       "ms": 356
     },
     {
-      "key": "ny-play",
+      "key": "play",
       "label": "sewera",
       "page": "home",
       "ms": 600
     },
     {
-      "key": "ny-sleep",
+      "key": "sleep",
       "label": "kugona",
       "page": "home",
       "ms": 560
     },
     {
-      "key": "ny-love",
+      "key": "love",
       "label": "chikondi",
       "page": "home",
       "ms": 700
     },
     {
-      "key": "ny-sing",
+      "key": "sing",
       "label": "imba",
       "page": "home",
       "ms": 460
     },
     {
-      "key": "ny-wash",
+      "key": "wash",
       "label": "samba",
       "page": "home",
       "ms": 660
     },
     {
-      "key": "ny-drink",
+      "key": "drink",
       "label": "kumwa",
       "page": "home",
       "ms": 540
     },
     {
-      "key": "ny-go",
+      "key": "go",
       "label": "pita",
       "page": "home",
       "ms": 580
     },
     {
-      "key": "ny-come",
+      "key": "come",
       "label": "bwera",
       "page": "home",
       "ms": 560
     },
     {
-      "key": "ny-say",
+      "key": "say",
       "label": "nena",
       "page": "home",
       "ms": 520
     },
     {
-      "key": "ny-pray",
+      "key": "pray",
       "label": "pemphera",
       "page": "home",
       "ms": 620
     },
     {
-      "key": "ny-baby",
+      "key": "baby",
       "label": "mwana",
       "page": "people",
       "ms": 580
     },
     {
-      "key": "ny-teacher",
+      "key": "teacher",
       "label": "mphunzitsi",
       "page": "people",
       "ms": 660
     },
     {
-      "key": "ny-mom",
+      "key": "mom",
       "label": "amayi",
       "page": "people",
       "ms": 736
     },
     {
-      "key": "ny-dad",
+      "key": "dad",
       "label": "abambo",
       "page": "people",
       "ms": 680
     },
     {
-      "key": "ny-grandma",
+      "key": "grandma",
       "label": "agogo",
       "page": "people",
       "ms": 560
     },
     {
-      "key": "ny-family",
+      "key": "family",
       "label": "banja",
       "page": "people",
       "ms": 520
     },
     {
-      "key": "ny-boy",
+      "key": "boy",
       "label": "mnyamata",
       "page": "people",
       "ms": 720
     },
     {
-      "key": "ny-girl",
+      "key": "girl",
       "label": "mtsikana",
       "page": "people",
       "ms": 700
     },
     {
-      "key": "ny-friend",
+      "key": "friend",
       "label": "bwenzi",
       "page": "people",
       "ms": 660
     },
     {
-      "key": "ny-man",
+      "key": "man",
       "label": "mwamuna",
       "page": "people",
       "ms": 740
     },
     {
-      "key": "ny-woman",
+      "key": "woman",
       "label": "mkazi",
       "page": "people",
       "ms": 560
@@ -235,25 +235,25 @@
       "ms": 640
     },
     {
-      "key": "ny-grandmas_house",
+      "key": "grandmas_house",
       "label": "kwa agogo",
       "page": "locations",
       "ms": 700
     },
     {
-      "key": "ny-run",
+      "key": "run",
       "label": "thamanga",
       "page": "actions",
       "ms": 660
     },
     {
-      "key": "ny-jump",
+      "key": "jump",
       "label": "dumpha",
       "page": "actions",
       "ms": 600
     },
     {
-      "key": "ny-walk",
+      "key": "walk",
       "label": "yenda",
       "page": "actions",
       "ms": 660
@@ -279,38 +279,38 @@
   ],
   "unlabelled": [
     "different",
-    "ny-here",
-    "ny-hurt",
-    "ny-me",
-    "ny-we",
-    "ny-get",
-    "ny-them",
-    "ny-make",
-    "ny-he",
-    "ny-this",
-    "ny-want",
-    "ny-brother",
-    "ny-sister",
-    "ny-student",
-    "ny-nurse",
-    "ny-she",
-    "ny-him",
-    "ny-her",
-    "ny-his",
-    "ny-grandpa",
-    "ny-us",
-    "ny-our",
-    "ny-their",
-    "ny-mine",
-    "ny-they",
-    "ny-kid",
-    "ny-person",
+    "here",
+    "hurt",
+    "me",
+    "we",
+    "get",
+    "them",
+    "make",
+    "he",
+    "this",
+    "want",
+    "brother",
+    "sister",
+    "student",
+    "nurse",
+    "she",
+    "him",
+    "her",
+    "his",
+    "grandpa",
+    "us",
+    "our",
+    "their",
+    "mine",
+    "they",
+    "kid",
+    "person",
     "dog",
     "cat",
     "tow_truck",
     "toast",
     "cheese",
-    "ny-playground",
+    "playground",
     "red",
     "white",
     "blue",

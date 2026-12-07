@@ -111,7 +111,9 @@ def main() -> None:
     a = ap.parse_args()
 
     board = json.loads(a.board.read_text())
-    language = board.get("language") or ""
+    # Clips are filed under the language part only: a `ny-MW` board plays
+    # `ny` clips (`BoardLanguage.clipLanguage`); the region is the picture look.
+    language = (board.get("language") or "").replace("_", "-").split("-")[0].lower()
     if language not in MODELS:
         sys.exit(f"no model for language {language!r}; have {sorted(MODELS)}")
     model_id, license_id, credit = MODELS[language]

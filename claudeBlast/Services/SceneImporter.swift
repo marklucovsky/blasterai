@@ -157,8 +157,7 @@ enum SceneImporter {
     static func analyze(_ exportable: ExportableScene, deviceTiles: [TileModel],
                         variants: [TileArtVariant] = []) -> ImportAnalysis {
         let lookup = Dictionary(deviceTiles.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
-        let held = Dictionary(variants.map { ("\($0.tileKey)|\($0.imageSetRaw)", $0) },
-                              uniquingKeysWith: { first, _ in first })
+        let held = Dictionary(variants.map { ($0.slot, $0) }, uniquingKeysWith: { first, _ in first })
         let source = exportable.id ?? ""
         var artChanges: [ExportableTile] = []
         var newWords: [ExportableTile] = []
@@ -180,7 +179,8 @@ enum SceneImporter {
             let artKey = artKey(for: tile, device: lookup[tile.key])
             let differs = (tile.art ?? []).contains { entry in
                 guard let data = Data(base64Encoded: entry.imageData), !data.isEmpty else { return false }
-                return TileArtVariant.importAction(held: held["\(artKey)|\(entry.imageSet)"],
+                let slot = TileArtVariant.slot(artKey, entry.imageSet, entry.look ?? "")
+                return TileArtVariant.importAction(held: held[slot],
                                                    incoming: data, source: source) == .differs
             }
             if differs { artChanges.append(tile) }
@@ -383,7 +383,7 @@ enum SceneImporter {
         // a gap is filled, this board's own earlier picture is updated, and
         // anything else is replaced only with the importer's consent.
         let existingVariants = (try? context.fetch(FetchDescriptor<TileArtVariant>())) ?? []
-        var heldVariants = Dictionary(existingVariants.map { ("\($0.tileKey)|\($0.imageSetRaw)", $0) },
+        var heldVariants = Dictionary(existingVariants.map { ($0.slot, $0) },
                                       uniquingKeysWith: { first, _ in first })
 
         /// Apply a tile's per-set art.
@@ -413,7 +413,10 @@ enum SceneImporter {
                     continue
                 }
                 let artKey = Self.artKey(for: incoming, device: tileLookup[incoming.key])
-                let slot = "\(artKey)|\(entry.imageSet)"
+                // A picture for a look lands in that layer, so a Malawian
+                // `dress` never replaces the universal one.
+                let look = entry.look ?? ""
+                let slot = TileArtVariant.slot(artKey, entry.imageSet, look)
                 let held = heldVariants[slot]
                 switch TileArtVariant.importAction(held: held, incoming: decoded, source: incomingID) {
                 case .fill:
@@ -432,6 +435,7 @@ enum SceneImporter {
                 }
                 heldVariants[slot] = TileArtVariant.upsert(tileKey: artKey,
                                                            imageSet: ImageSetID(entry.imageSet),
+                                                           look: look,
                                                            imageData: decoded,
                                                            source: incomingID,
                                                            context: context)

@@ -100,20 +100,24 @@ key,label,says,english,art,as
 page:food,Chakudya,,Food,,
 eat,kudya,,eat,art/eat.heic,
 he,,,he,art/he.heic,
-pizza,nsima,,pizza,art/nsima.heic,nsima
+pizza,nsima,,pizza,art/nsima.heic,ny:nsima
 ```
 
 - `key`: a concept id, or `page:<key>` for a page title.
 - `label`: the Name shown and, while Says follows it, spoken.
 - `says`: reserved for stage 5. Must be empty today; the tool refuses it.
-- `art` (optional): a picture file, relative to the CSV, that this board uses for the word.
-  The tool copies the word into the board under `<language>-<key>` and points that word's
-  placements at the copy, so the picture changes on this board only. If the label is blank,
-  only the picture changes and the word keeps its English name.
-- `as` (optional, requires `art`): a local word that takes the English word's cells. The
-  pizza row above makes the word `ny-nsima`, named "nsima", in every cell that held pizza.
-- Carried words keep their part of speech (`partOfSpeech` in the board file), so a redrawn
-  pronoun stays pronoun-coloured.
+- `art` (optional): a picture file, relative to the CSV: the word's **local picture**. The
+  word keeps its key; the board carries the picture tagged with its look, the region of
+  `--language` (`ny-MW` → `MW`), and the app shows it on every board with that look
+  (`ny-MW`, `en-MW`) and on no other (`docs/design-language-art.md`). Art rows need a
+  region. If the label is blank, only the picture changes and the
+  word keeps its English name.
+- `as` (optional): the word that takes this word's cells. A plain key names a base word
+  (`strawberry` → `mango`); a word the vocabulary lacks is added to it (word pass), not
+  minted for one language. `<language>:<word>` makes a word only that language has: the
+  pizza row above makes `ny-nsima`, named "nsima", in every cell that held pizza. A page
+  that already holds the word keeps the moved cell and gets a gap for the other.
+- A word only one language has keeps its part of speech (`partOfSpeech` in the board file).
 - Any other column (`english`, `note`) is for reviewers and is ignored.
 - `#` lines are comments; the demo files use them for the placeholder warning.
 
@@ -126,7 +130,7 @@ sees the English, the picture's key and the proposed label side by side.
 python3 tools/apply_labels.py \
   --board BlasterAI60.blasterboard \
   --labels chichewa-malawi/labels.csv \
-  --language ny --name "BlasterAI 60 — Chichewa" \
+  --language ny-MW --name "BlasterAI 60 — Chichewa" \
   -o BlasterAI60-ny.blasterboard
 ```
 
@@ -174,9 +178,11 @@ board's pages heavily, a flavor is the wrong model and a forked board is right.
 - **Labels:** the team writes `labels.csv` against BlasterAI 60, starting with the home page
   and the core folders. The demo's placeholder rows show the shape.
 - **Pictures:** the demo carries about 175 tiles drawn in the Malawi probe's style
-  (`docs/imageset-malawi-log.md`, round 3) through the `art` column, and 11 local foods and
-  places through `as`. It's a hack for the demo: the pictures live in one board file
-  (4.5 MB), not in an image set, so the team can see their board before a set exists.
+  (`docs/imageset-malawi-log.md`, round 3) through the `art` column, as each word's Malawi (`MW`)
+  picture, and 11 local foods and places through `as`: three words only Chichewa has (nsima,
+  ndiwo, thobwa) and eight base words (fish, beans, lake, donut, nuts, oatmeal, mango, tea).
+  The pictures live in the board file (4.5 MB); a localization pack's sparse image set is
+  where they go next.
 - **Two Chichewa demo boards.** `ny-demo/BlasterAI60-ny` is the whole system board with a
   small set localized (every tile fully populated, the people pages most of all).
   `brandis-board/` is Brandi's spreadsheet board and nothing else: her cells as she wrote

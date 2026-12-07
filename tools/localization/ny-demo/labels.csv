@@ -4,11 +4,12 @@
 # team's labels before anyone uses this board with a child.
 # There is no Chichewa system voice, so this board is silent on tap until
 # recorded audio (stage 5). Words not listed stay in English.
-# Rows with an art file swap that word's picture on this board only, drawn in the
-# Malawi probe's style (docs/imageset-malawi-log.md, rounds 2 and 3): outsiders'
-# guesses, drawn for the team to correct, not a reviewed set. An art row with no
-# label changes only the picture. A row with `as` puts a Malawian word in the
-# English word's cells (pizza's cells offer nsima on this board only).
+# Rows with an art file give that word its Chichewa picture (shown on any ny board;
+# the word keeps its key), drawn in the Malawi probe's style
+# (docs/imageset-malawi-log.md, rounds 2 and 3): outsiders' guesses, drawn for the
+# team to correct, not a reviewed set. An art row with no label changes only the
+# picture. A row with `as` puts another word in the English word's cells: a base
+# word (strawberry -> mango) or a word only Chichewa has (pizza -> ny:nsima).
 key,label,says,english,art,as
 page:food,Chakudya,,Food,,
 page:people,Anthu,,People,,
@@ -185,14 +186,14 @@ yucky,,,yucky,art/yucky.heic,
 folder_breakfast,,,folder breakfast,art/folder_breakfast.heic,
 stepmom,,,stepmom,art/stepmom.heic,
 stepdad,,,stepdad,art/stepdad.heic,
-pizza,nsima,,pizza,art/nsima.heic,nsima
-hot_dog,nsomba,,hot dog,art/nsomba.heic,nsomba
-nuggets,ndiwo,,nuggets,art/ndiwo.heic,ndiwo
-macaroni,nyemba,,macaroni,art/nyemba.heic,nyemba
-pancakes,mandasi,,pancakes,art/mandasi.heic,mandasi
-cereal,phala,,cereal,art/phala.heic,phala
-goldfish_cracker,mtedza,,goldfish cracker,art/mtedza.heic,mtedza
+pizza,nsima,,pizza,art/nsima.heic,ny:nsima
+hot_dog,nsomba,,hot dog,art/nsomba.heic,fish
+nuggets,ndiwo,,nuggets,art/ndiwo.heic,ny:ndiwo
+macaroni,nyemba,,macaroni,art/nyemba.heic,beans
+pancakes,mandasi,,pancakes,art/mandasi.heic,donut
+cereal,phala,,cereal,art/phala.heic,oatmeal
+goldfish_cracker,mtedza,,goldfish cracker,art/mtedza.heic,nuts
 strawberry,mango,,strawberry,art/mango.heic,mango
-iced_tea,tiyi,,iced tea,art/tiyi.heic,tiyi
-lemonade,thobwa,,lemonade,art/thobwa.heic,thobwa
-beach,nyanja,,beach,art/nyanja.heic,nyanja
+iced_tea,tiyi,,iced tea,art/tiyi.heic,tea
+lemonade,thobwa,,lemonade,art/thobwa.heic,ny:thobwa
+beach,nyanja,,beach,art/nyanja.heic,lake

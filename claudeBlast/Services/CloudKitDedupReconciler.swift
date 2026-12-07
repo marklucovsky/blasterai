@@ -163,11 +163,13 @@ enum CloudKitDedupReconciler {
         return result.deleted.count
     }
 
-    /// Collapse duplicate art variants by (tileKey, imageSet). Keep the freshest.
+    /// Collapse duplicate art variants by (tileKey, imageSet, language). Keep the
+    /// freshest. The language is part of the identity: a Chichewa `dress` and the
+    /// universal one are two pictures, not a duplicate.
     private static func dedupeArtVariants(_ context: ModelContext) -> Int {
         guard let variants = try? context.fetch(FetchDescriptor<TileArtVariant>()) else { return 0 }
         return collapse(variants, context: context,
-                        keyOf: { "\($0.tileKey)\u{1}\($0.imageSetRaw)" }) { a, b in
+                        keyOf: { "\($0.tileKey)\u{1}\($0.imageSetRaw)\u{1}\($0.lookRaw)" }) { a, b in
             if a.modified != b.modified { return a.modified > b.modified }
             return String(describing: a.persistentModelID) < String(describing: b.persistentModelID)
         }.deleted.count

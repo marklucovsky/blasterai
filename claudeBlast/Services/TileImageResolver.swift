@@ -35,6 +35,25 @@ final class TileImageResolver {
     /// See `ImageSetID.defaultSet` for why this starts on Classic.
     var activeSet: ImageSetID = ImageSetID.defaultSet
 
+    /// The active board's picture look (`BoardLanguage.look` of its locale:
+    /// `ny-MW` → `MW`); `""` is universal. A stored picture drawn for this
+    /// look comes before everything but a photo and a glyph — before bundled
+    /// art, and in the backfill set too, so one Classic drawing serves every
+    /// Classic tone. Only universal pictures (`lookRaw == ""`) are seen
+    /// otherwise, so a US board never shows a Malawian dress. Set by
+    /// ContentView. docs/design-language-art.md.
+    private(set) var look: String = ""
+
+    /// Switch the look; drops the variant caches, which hold answers for the
+    /// old one.
+    func setLook(_ new: String) {
+        guard new != look else { return }
+        look = new
+        variantCache.removeAllObjects()
+        variantMisses.removeAll()
+        revision &+= 1
+    }
+
     /// Bumped whenever a per-key photo override is added or removed so SwiftUI
     /// views that read it (TileImageView) re-render. NSCache reads/writes are
     /// not observable on their own, so this is the explicit invalidation signal.
@@ -227,6 +246,7 @@ final class TileImageResolver {
         if let glyph = GlyphTile.image(for: art, in: activeSet) { return .ready(glyph) }
         var sets = [activeSet]
         if activeSet != ImageSetID.universalBackfill { sets.append(ImageSetID.universalBackfill) }
+        if let local = lookImage(for: art, in: sets) { return .ready(local) }
         for set in sets {
             let name = Self.resourceName(art, set)
             if let cached = cache.object(forKey: NSString(string: name)) { return .ready(cached) }
@@ -381,6 +401,7 @@ final class TileImageResolver {
     func image(for key: String, in imageSet: ImageSetID) -> UIImage? {
         let art = artKey(for: key)
         if let glyph = GlyphTile.image(for: art, in: imageSet) { return glyph }
+        if let local = lookImage(for: art, in: Self.ladder(imageSet)) { return local }
         return rawImage(for: art, in: imageSet)
     }
 
@@ -407,6 +428,9 @@ final class TileImageResolver {
         // point falling through to a placeholder for a glyph we can always draw.
         if let glyph = GlyphTile.image(for: art, in: imageSet) { return glyph }
 
+        // The board look's own picture, in this set or the backfill.
+        if let local = lookImage(for: art, in: Self.ladder(imageSet)) { return local }
+
         if let img = rawImage(for: art, in: imageSet) { return img }
         if imageSet != ImageSetID.universalBackfill,
            let img = rawImage(for: art, in: ImageSetID.universalBackfill) { return img }
@@ -428,6 +452,7 @@ final class TileImageResolver {
         // A glyph always has art, in every set, without a file existing — so it
         // must never be reported as a word needing generation.
         if GlyphTile.isGlyphKey(art) { return true }
+        if !look.isEmpty, variantExists(for: art, in: imageSet, look: look) { return true }
         if bundledArtExists(for: art, in: imageSet) { return true }
         return variantExists(for: art, in: imageSet)
     }
@@ -469,7 +494,10 @@ final class TileImageResolver {
         guard let context else { return false }
         if variantMisses.contains("any:\(key)") { return false }
         if variantCache.object(forKey: NSString(string: "variant:any:\(key)")) != nil { return true }
-        var descriptor = FetchDescriptor<TileArtVariant>(predicate: #Predicate { $0.tileKey == key })
+        let want = look
+        var descriptor = FetchDescriptor<TileArtVariant>(predicate: #Predicate {
+            $0.tileKey == key && ($0.lookRaw == "" || $0.lookRaw == want)
+        })
         descriptor.fetchLimit = 1
         return ((try? context.fetchCount(descriptor)) ?? 0) > 0
     }
@@ -493,11 +521,12 @@ final class TileImageResolver {
 
     /// Row presence only. `fetchLimit = 1` and no property access means the
     /// external-storage blob is never faulted in.
-    private func variantExists(for key: String, in imageSet: ImageSetID) -> Bool {
+    private func variantExists(for key: String, in imageSet: ImageSetID,
+                               look want: String = "") -> Bool {
         guard let context else { return false }
         let raw = imageSet.rawValue
         var descriptor = FetchDescriptor<TileArtVariant>(
-            predicate: #Predicate { $0.tileKey == key && $0.imageSetRaw == raw }
+            predicate: #Predicate { $0.tileKey == key && $0.imageSetRaw == raw && $0.lookRaw == want }
         )
         descriptor.fetchLimit = 1
         return ((try? context.fetchCount(descriptor)) ?? 0) > 0
@@ -538,16 +567,20 @@ final class TileImageResolver {
 
     /// Decoded custom art for `key` in `imageSet`, or nil. Positive + negative
     /// caches keep bundled tiles from ever fetching.
-    private func variantImage(for key: String, in imageSet: ImageSetID) -> UIImage? {
+    ///
+    /// `look` picks the layer: `""` is the universal picture, a look its
+    /// own. Never mixed — the layers are separate rows.
+    private func variantImage(for key: String, in imageSet: ImageSetID,
+                              look want: String = "") -> UIImage? {
         guard let context else { return nil }
-        let pair = "\(imageSet.rawValue):\(key)"
+        let pair = "\(want)/\(imageSet.rawValue):\(key)"
         if variantMisses.contains(pair) { return nil }
         let cacheKey = NSString(string: "variant:\(pair)")
         if let cached = variantCache.object(forKey: cacheKey) { return cached }
 
         let raw = imageSet.rawValue
         var descriptor = FetchDescriptor<TileArtVariant>(
-            predicate: #Predicate { $0.tileKey == key && $0.imageSetRaw == raw }
+            predicate: #Predicate { $0.tileKey == key && $0.imageSetRaw == raw && $0.lookRaw == want }
         )
         descriptor.fetchLimit = 1
         if let variant = try? context.fetch(descriptor).first,
@@ -568,17 +601,40 @@ final class TileImageResolver {
         let cacheKey = NSString(string: "variant:any:\(key)")
         if let cached = variantCache.object(forKey: cacheKey) { return cached }
 
-        var descriptor = FetchDescriptor<TileArtVariant>(predicate: #Predicate { $0.tileKey == key })
-        descriptor.fetchLimit = 5
+        // Universal pictures and the board look's own — never another
+        // look's. The look's own come first, then the backfill set.
+        let want = look
+        let descriptor = FetchDescriptor<TileArtVariant>(predicate: #Predicate {
+            $0.tileKey == key && ($0.lookRaw == "" || $0.lookRaw == want)
+        })
         guard let variants = try? context.fetch(descriptor), !variants.isEmpty else {
             variantMisses.insert(missKey); return nil
         }
-        let chosen = variants.first { $0.imageSetRaw == ImageSetID.universalBackfill.rawValue } ?? variants[0]
+        let backfill = ImageSetID.universalBackfill.rawValue
+        let chosen = variants.min { rank($0) < rank($1) } ?? variants[0]
+        func rank(_ v: TileArtVariant) -> Int {
+            (v.lookRaw == want ? 0 : 2) + (v.imageSetRaw == backfill ? 0 : 1)
+        }
         guard let img = Self.decodedImage(from: chosen.imageData) else {
             variantMisses.insert(missKey); return nil
         }
         variantCache.setObject(img, forKey: cacheKey)
         return img
+    }
+
+    /// The board look's own picture for `key`, trying `sets` in order. Nil on
+    /// a board with no look, which sees universal pictures only.
+    private func lookImage(for key: String, in sets: [ImageSetID]) -> UIImage? {
+        guard !look.isEmpty else { return nil }
+        for set in sets {
+            if let img = variantImage(for: key, in: set, look: look) { return img }
+        }
+        return nil
+    }
+
+    /// A set, then the universal backfill if it is a different set.
+    private static func ladder(_ set: ImageSetID) -> [ImageSetID] {
+        set == ImageSetID.universalBackfill ? [set] : [set, ImageSetID.universalBackfill]
     }
 
     /// Invalidate cached variants for `key` after art is (re)generated, and bump
@@ -588,9 +644,11 @@ final class TileImageResolver {
         // installed set's id must invalidate too, or regenerated art keeps
         // showing the old image until relaunch.
         for set in ImageSetCatalog.all.map(\.id) {
-            let pair = "\(set.rawValue):\(key)"
-            variantCache.removeObject(forKey: NSString(string: "variant:\(pair)"))
-            variantMisses.remove(pair)
+            for layer in Set(["", look]) {
+                let pair = "\(layer)/\(set.rawValue):\(key)"
+                variantCache.removeObject(forKey: NSString(string: "variant:\(pair)"))
+                variantMisses.remove(pair)
+            }
         }
         variantCache.removeObject(forKey: NSString(string: "variant:any:\(key)"))
         variantMisses.remove("any:\(key)")
