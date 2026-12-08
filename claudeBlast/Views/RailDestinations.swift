@@ -91,6 +91,26 @@ struct RailSceneEditor: View {
     }
 }
 
+/// A board opened from Settings › Boards and Vocabulary: the editor on its
+/// own, full screen, with Done back to the list. Pushed into Settings' detail
+/// column it kept the Settings list pinned beside it on iPad and lost half
+/// the width the grid editor needs.
+struct SettingsBoardEditor: View {
+    let scene: BlasterScene
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            SceneEditorView(scene: scene)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Done") { dismiss() }
+                    }
+                }
+        }
+    }
+}
+
 /// A system scene is never edited in place (`BlasterScene.isSystemOwned`):
 /// the caregiver who asked to edit it is offered their own copy, made with the
 /// usual copy name ("BlasterAI 60 (1)") and switched to, so the editor that

@@ -187,6 +187,18 @@ struct TileArtLookTests {
         #expect(held.first?.sourceID == "test.example/ny-clothes")
     }
 
+    /// A board from before pictures came by look carries `ny-people` beside
+    /// the device's `people`; the import sheet counts those to warn.
+    @Test func aStaleFilesLanguageForksAreCounted() {
+        let existing: Set<String> = ["people", "mom"]
+        #expect(SceneImporter.languageForks(["ny-people", "ny-mom", "ndiwo"], language: "ny-MW",
+                                            existing: existing) == 2)
+        #expect(SceneImporter.languageForks(["ny-ndiwo"], language: "ny", existing: existing) == 0,
+                "a ny- word with nothing under it is a real new word")
+        #expect(SceneImporter.languageForks(["en-people"], language: "en-MW", existing: existing) == 0)
+        #expect(SceneImporter.languageForks(["ny-people"], language: "", existing: existing) == 0)
+    }
+
     @Test func aFileWithoutLooksImportsAsUniversal() throws {
         let old = """
         {"imageSet": "classic", "imageData": "\(png(9).base64EncodedString())"}

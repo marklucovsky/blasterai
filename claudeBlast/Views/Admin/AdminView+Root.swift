@@ -63,13 +63,14 @@ extension AdminView {
                 // the new locale.
                 .id(uiFollowsBoardLanguage)
                 .navigationDestination(for: AdminPage.self) { page($0) }
-                // Where a board opens after it is made or chosen for editing.
-                .navigationDestination(item: $navigateToNewScene) { scene in
-                    SceneEditorView(scene: scene)
-                }
             }
         }
         .navigationSplitViewStyle(.balanced)
+        // Where a board opens when it is chosen, made, copied or imported:
+        // full screen, so the editor has the whole width.
+        .fullScreenCover(item: $navigateToNewScene) { scene in
+            SettingsBoardEditor(scene: scene)
+        }
     }
 
     /// Choosing a row starts its page fresh.
