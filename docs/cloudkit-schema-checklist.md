@@ -106,30 +106,30 @@ by name are the ones nothing writes in ordinary use:
       activity log. Written by any folder tap, and by the schema exerciser.
       Deployed to Production 2026-10-15, before build 6 shipped (one record
       type, 23 indexes, the three roles gaining entries for it).
-- [ ] `CD_BlasterScene.CD_languageRaw` — added after promotion (2026-12-04,
-      session 22, #215): the board's language. **Deploy to Production before
-      the next build is uploaded.**
-- [ ] `CD_TileArtVariant.CD_sourceID` — added after promotion (2026-12-05,
+- [x] `CD_BlasterScene.CD_languageRaw` — added after promotion (2026-12-04,
+      session 22, #215): the board's language. Deployed to Production 2026-12-07,
+      before build 16.
+- [x] `CD_TileArtVariant.CD_sourceID` — added after promotion (2026-12-05,
       session 22): the board or pack a picture came from, so an update can
-      replace its own pictures. Written by the schema exerciser. **Deploy to
-      Production before the next build is uploaded.**
-- [ ] `CD_TileAudioVariant` — a whole **record type** added after promotion
+      replace its own pictures. Written by the schema exerciser. Deployed to
+      Production 2026-12-07, before build 16.
+- [x] `CD_TileAudioVariant` — a whole **record type** added after promotion
       (2026-12-05, session 22, stage 6): recorded or synthetic word clips
       (`tileKey`, `languageRaw`, `voiceKey`, `audioData` asset, `sourceID`,
       `provenance`, `license`, `modified`). Written by the schema exerciser
-      and by importing a board with clips. **Deploy to Production before the
-      next build is uploaded.**
-- [ ] `CD_BlasterScene.CD_voiceKey` — added after promotion (2026-12-05,
+      and by importing a board with clips. Deployed to Production 2026-12-07,
+      before build 16.
+- [x] `CD_BlasterScene.CD_voiceKey` — added after promotion (2026-12-05,
       session 22, stage 6): the recorded voice a board plays. Written by the
-      schema exerciser. **Deploy to Production before the next build is
-      uploaded.**
-- [ ] `CD_TileArtVariant.CD_lookRaw` — added after promotion (2026-12-07,
+      schema exerciser. Deployed to Production 2026-12-07,
+      before build 16.
+- [x] `CD_TileArtVariant.CD_lookRaw` — added after promotion (2026-12-07,
       session 22, stage 7): the look a picture is drawn for, the region of a
       board's locale (`MW` from `ny-MW`; `""` is universal). Written by the
       schema exerciser and by importing a board with Malawi pictures. (An
       earlier build of the branch wrote `CD_languageRaw` to Development only;
-      it is unused — never deploy it.) **Deploy to Production before the next build is
-      uploaded.**
+      it is unused — never deploy it.) Deployed to Production 2026-12-07,
+      before build 16.
 - [ ] `CD_BlasterScene.CD_pagesData` — the pages blob (so no page or tile field
       should appear here; sparse boards and conceal live inside it)
 
