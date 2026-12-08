@@ -2035,6 +2035,7 @@
     },
     "Adds art for %lld word%@ you have without an image" : {
       "comment" : "Japanese (ja) is machine translation, not reviewed by a Japanese speaker.",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
