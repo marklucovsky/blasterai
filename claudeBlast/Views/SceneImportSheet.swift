@@ -35,6 +35,10 @@ struct SceneImportSheet: View {
     // Analysis vs this device's vocabulary.
     @State private var newWords: [ExportableTile] = []
     @State private var fillWords: [ExportableTile] = []
+    /// New words that are another copy of a word already here under the
+    /// board's language prefix (`ny-people` beside `people`): how boards were
+    /// built before pictures came by look. A file full of them is out of date.
+    @State private var forkCount = 0
     @State private var collisions: [ExportableTile] = []
     /// Device's current image for each collision key (the "Yours" thumbnail).
     @State private var deviceImage: [String: UIImage] = [:]
@@ -88,6 +92,12 @@ struct SceneImportSheet: View {
                     if !scene.description.isEmpty {
                         LabeledContent("Description", value: scene.description)
                     }
+                    // So a file for the wrong place, or an out-of-date copy,
+                    // shows before it is imported.
+                    if let language = scene.language, !language.isEmpty {
+                        LabeledContent("Language", value: BoardLanguage.displayName(language))
+                        LabeledContent("Pictures", value: BoardLanguage.lookName(BoardLanguage.look(language)))
+                    }
                     LabeledContent("Pages", value: "\(scene.pages.count)")
                     let tileCount = scene.pages.reduce(0) { $0 + $1.tiles.count }
                     LabeledContent("Tiles", value: "\(tileCount)")
@@ -99,6 +109,11 @@ struct SceneImportSheet: View {
                     } header: {
                         Label("Adds \(newWords.count) new word\(newWords.count == 1 ? "" : "s") to your vocabulary",
                               systemImage: "sparkles")
+                    } footer: {
+                        if forkCount > 0 {
+                            Text("\(forkCount) of these copy a word you already have under another name. Boards made before pictures came by place were built that way: ask for a newer copy of this file.")
+                                .foregroundStyle(.orange)
+                        }
                     }
                 }
 
@@ -106,8 +121,17 @@ struct SceneImportSheet: View {
                     Section {
                         thumbStrip(fillWords)
                     } header: {
-                        Label("Adds art for \(fillWords.count) word\(fillWords.count == 1 ? "" : "s") you have without an image",
-                              systemImage: "photo.badge.plus")
+                        // These words are already here, most with pictures of
+                        // their own: the file brings more (another tile style,
+                        // or another place's look), never replacing one.
+                        let looks = Set(fillWords.flatMap { ($0.art ?? []).compactMap(\.look) }.filter { !$0.isEmpty })
+                        if looks.count == 1, let look = looks.first {
+                            Label("Brings \(BoardLanguage.lookName(look)) pictures for \(fillWords.count) word\(fillWords.count == 1 ? "" : "s") you have",
+                                  systemImage: "photo.badge.plus")
+                        } else {
+                            Label("Brings pictures for \(fillWords.count) word\(fillWords.count == 1 ? "" : "s") you have",
+                                  systemImage: "photo.badge.plus")
+                        }
                     }
                 }
 
@@ -389,6 +413,8 @@ struct SceneImportSheet: View {
             artChanges = analysis.artChanges
 
             let byKey = Dictionary(deviceTiles.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+            forkCount = SceneImporter.languageForks(newWords.map(\.key), language: scene.language ?? "",
+                                                    existing: Set(byKey.keys))
             for tile in collisions {
                 if let data = byKey[tile.key]?.userImageData, let img = UIImage(data: data) {
                     deviceImage[tile.key] = img

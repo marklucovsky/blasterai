@@ -195,9 +195,12 @@ extension AdminView {
                 }
                 .buttonStyle(.plain)
             } else {
-                NavigationLink(destination: SceneEditorView(scene: scene)) {
+                // Full screen, not pushed beside the Settings list
+                // (`SettingsBoardEditor`).
+                Button { navigateToNewScene = scene } label: {
                     BoardRow(scene: scene, builtOn: templateNote(scene))
                 }
+                .buttonStyle(.plain)
             }
         }
         .swipeActions(edge: .leading) {

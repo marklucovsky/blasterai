@@ -189,6 +189,17 @@ enum SceneImporter {
                               artChanges: artChanges)
     }
 
+    /// How many of `newKeys` are another copy of a word already here under
+    /// the board's language prefix (`ny-people` when `people` exists). Boards
+    /// were built that way before pictures came by look; the import sheet
+    /// warns that such a file is out of date. English boards have no prefix.
+    static func languageForks(_ newKeys: [String], language: String, existing: Set<String>) -> Int {
+        let base = BoardLanguage.base(language)
+        guard !base.isEmpty, base != "en" else { return 0 }
+        let prefix = base + "-"
+        return newKeys.filter { $0.hasPrefix(prefix) && existing.contains(String($0.dropFirst(prefix.count))) }.count
+    }
+
     /// Write a word's incoming clips under the import rule (see step 4).
     static func applyAudio(_ clips: [ExportableTileAudio], to tileKey: String, source: String,
                            mayReplace: Bool, context: ModelContext) {
