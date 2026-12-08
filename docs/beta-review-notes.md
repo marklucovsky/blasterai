@@ -137,36 +137,33 @@ New in This Version" will need.
 > Features**. Most of this needs no key, and that is the
 > configuration most families will run.
 >
-> ### What's new in build 15
+> ### What's new in build 16
 >
-> **Feelings and Social, one family to a row.** Each row of Feelings
-> and Social is one family, and the folder at the end of the row holds
-> more of it.
+> **Boards in other languages.** Board Setup has a Language. A
+> board's words, rail and message box follow it, and its words speak
+> in a voice for that language. Sample boards in Spanish, Japanese
+> and Chichewa are on request.
 >
-> - **Feelings:** Happy, Angry, Sad, Worried and Body feelings. New:
->   anxious, restless, awkward, starving.
-> - **Social:** Hello & bye, Reactions, Manners, Sounds and Respond.
->   New: hi, hey, good morning, good afternoon, good evening, take
->   care, good luck, happy birthday, no problem.
-> - **Questions:** how old, are you, do you, can you, what happened,
->   what's that, what's wrong, why not.
-> - **Keyboard tiles for the board.** ABC 123, 123 and a calculator
->   tile: put sys:keyboard_abc, sys:numbers or sys:calculator in a cell
->   to open that keyboard from the board.
-> - **Pictures draw about twice as fast.** A newer image model draws
->   a word you add in about 15 seconds instead of 26. The picture
->   fills its tile like the built-in ones, and Refine shows its
->   progress on its own row.
+> - **Name a word.** Tile Settings has a Name section: rename a word
+>   everywhere or on this page only, and set what it Says apart from
+>   what it shows.
+> - **Recorded words.** A board can carry a clip for each word, played
+>   instead of the device voice. The Chichewa samples use them.
+> - **Pictures by place.** A board in Chichewa (Malawi) shows Malawi
+>   pictures where it has them. A page or a single cell can choose
+>   its own pictures, and Use Existing Art filters by look.
+> - **Board updates bring their new pictures,** and the import sheet
+>   says what a board brings and which language it is in.
+> - **The board editor opens full screen** from Settings.
 >
-> ### What to test in build 15
+> ### What to test in build 16
 >
-> - **Say how you feel** from Feelings, then open a folder at the end
->   of a row. Is the word you wanted in the row you looked in?
-> - **Greet someone** from Social and the Hello & bye folder.
-> - **Put a keyboard on the board:** type sys:numbers into a cell in
->   the board editor and use it.
-> - **With a key: add a word and draw its picture,** then refine it.
->   Does it look like the tiles around it?
+> - **Import a sample board** in another language. Does it speak and
+>   read the way you expected?
+> - **Rename a word** on one page only, then go back to the board.
+> - **On a board, pin one cell to Universal pictures** in Tile
+>   Settings, and see it differ from its neighbours.
+> - **Open a board from Settings** and edit it full screen.
 >
 <!-- pdf-only -->
 > ---
@@ -257,6 +254,37 @@ New in This Version" will need.
 > 15. **Go back to Activity.** It should now show the sentences, and what they
 >     cost.
 > ### Earlier builds
+>
+> ### What's new in build 15
+>
+> **Feelings and Social, one family to a row.** Each row of Feelings
+> and Social is one family, and the folder at the end of the row holds
+> more of it.
+>
+> - **Feelings:** Happy, Angry, Sad, Worried and Body feelings. New:
+>   anxious, restless, awkward, starving.
+> - **Social:** Hello & bye, Reactions, Manners, Sounds and Respond.
+>   New: hi, hey, good morning, good afternoon, good evening, take
+>   care, good luck, happy birthday, no problem.
+> - **Questions:** how old, are you, do you, can you, what happened,
+>   what's that, what's wrong, why not.
+> - **Keyboard tiles for the board.** ABC 123, 123 and a calculator
+>   tile: put sys:keyboard_abc, sys:numbers or sys:calculator in a cell
+>   to open that keyboard from the board.
+> - **Pictures draw about twice as fast.** A newer image model draws
+>   a word you add in about 15 seconds instead of 26. The picture
+>   fills its tile like the built-in ones, and Refine shows its
+>   progress on its own row.
+>
+> ### What to test in build 15
+>
+> - **Say how you feel** from Feelings, then open a folder at the end
+>   of a row. Is the word you wanted in the row you looked in?
+> - **Greet someone** from Social and the Hello & bye folder.
+> - **Put a keyboard on the board:** type sys:numbers into a cell in
+>   the board editor and use it.
+> - **With a key: add a word and draw its picture,** then refine it.
+>   Does it look like the tiles around it?
 >
 > ### What's new in build 13
 >

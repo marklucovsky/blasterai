@@ -10638,16 +10638,9 @@
       }
     },
     "Set via environment" : {
-      "comment" : "Settings › Advanced › Developer. Japanese (ja) is machine translation, not reviewed by a Japanese speaker.",
+      "comment" : "Settings › Advanced › Developer. DEBUG-only copy: never translated, so it stays out of Release bundles (preflight checks).",
       "extractionState" : "stale",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "環境変数で設定"
-          }
-        }
-      }
+      "shouldTranslate" : false
     },
     "Settings" : {
       "comment" : "Setup chrome (Settings root, Tools menu), shown when Settings Follow the Board's Language is on. Chichewa (ny) is a placeholder, not reviewed by a Chichewa speaker. Japanese (ja) is machine translation, not reviewed by a Japanese speaker.",
@@ -11971,16 +11964,9 @@
       }
     },
     "The key is deleted from this device. If you relaunch from Xcode with an API Key environment variable set, that launch restores it." : {
-      "comment" : "Settings › Advanced › Developer. Japanese (ja) is machine translation, not reviewed by a Japanese speaker.",
+      "comment" : "Settings › Advanced › Developer. DEBUG-only copy: never translated, so it stays out of Release bundles (preflight checks).",
       "extractionState" : "stale",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "キーはこのデバイスから削除されます。APIキーの環境変数を設定してXcodeから起動し直すと、その起動でキーが戻ります。"
-          }
-        }
-      }
+      "shouldTranslate" : false
     },
     "The OpenAI API key never syncs — it stays in this device's Keychain." : {
       "comment" : "Japanese (ja) is machine translation, not reviewed by a Japanese speaker.",
