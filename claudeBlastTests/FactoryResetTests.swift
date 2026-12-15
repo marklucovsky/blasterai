@@ -35,15 +35,12 @@ struct FactoryResetTests {
     /// This asserts the *intent* rather than the call list: if a model joins
     /// `BlasterSchemaV1` and nobody updates the reset, this is the failure.
     @Test func theResetListCoversEverySyncedModel() {
-        let cleared: Set<String> = [
-            "MetricEvent", "SentenceCache", "BlasterScene", "TileArtVariant",
-            "TileModel", "LoggedUtterance", "LoggedNavigation", "RecordedScript", "ReceivedPack",
-            "TileAudioVariant", "ChildProfile", "DeviceProfile", "APIUsageEvent", "CompactionRun",
-        ]
+        // The list both paths actually run (`wipeAllData`, factory reset).
+        let cleared = Set(BootstrapLoader.everyModel.map { String(describing: $0) })
         let inSchema = (BlasterSchemaV1.syncedModels + BlasterSchemaV1.localModels)
             .map { String(describing: $0) }
         let missed = inSchema.filter { !cleared.contains($0) }
-        #expect(missed.isEmpty, "not cleared by performFactoryReset: \(missed)")
+        #expect(missed.isEmpty, "not cleared by a reset: \(missed)")
     }
 
     // MARK: - The flag must not outlive the store

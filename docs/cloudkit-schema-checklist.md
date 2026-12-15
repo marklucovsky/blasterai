@@ -123,6 +123,11 @@ by name are the ones nothing writes in ordinary use:
       session 22, stage 6): the recorded voice a board plays. Written by the
       schema exerciser. Deployed to Production 2026-12-07,
       before build 16.
+- [ ] `CD_TileModel.CD_sourceID` — added after promotion (2026-12-14,
+      session 23, L2): the board (`sceneID`) or pack (`pack:<id>`) a word came
+      from, so deleting a board takes the words only it brought (`Footprint`).
+      Written by the schema exerciser and by importing a board with new words.
+      **Deploy to Production before build 17 ships.**
 - [x] `CD_TileArtVariant.CD_lookRaw` — added after promotion (2026-12-07,
       session 22, stage 7): the look a picture is drawn for, the region of a
       board's locale (`MW` from `ny-MW`; `""` is universal). Written by the

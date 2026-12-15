@@ -857,6 +857,7 @@ struct TilePropertiesSheet: View {
             get: { tile.storedPartOfSpeech },
             set: { newValue in
                 tile.storedPartOfSpeech = newValue
+                tile.markLocal()
                 PartOfSpeechIndex.setStored(newValue, for: tile.key)
                 try? modelContext.save()
             }

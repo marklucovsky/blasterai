@@ -61,7 +61,7 @@ extension AdminView {
                     if let p = profileToDelete { deleteProfile(p) }
                 }
             } message: {
-                Text("Its settings and Me page go with it. This can't be undone.")
+                Text("Its settings, Me page and history go with it, on all your devices. This can't be undone.")
             }
     }
 
@@ -74,7 +74,7 @@ extension AdminView {
         }
         path = Array(path.prefix { $0.profileID != id })
         if selection?.profileID == id { selection = .profile }
-        modelContext.delete(p)
+        ProfileRemoval.remove(p, context: modelContext)
         try? modelContext.save()
         profileResolver.refresh()
         profileToDelete = nil

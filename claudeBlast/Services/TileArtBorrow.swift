@@ -22,11 +22,13 @@ enum TileArtBorrow {
         guard source.key != tile.key else { return }
         tile.bundleImage = source.artKey
         tile.userImageData = source.hasUserImage ? source.userImageData : Data()
+        tile.markLocal()
     }
 
     /// Back to the word's own art.
     static func restoreOwn(_ tile: TileModel) {
         tile.bundleImage = tile.key
+        tile.markLocal()
     }
 
     /// The word's picture is another word's.

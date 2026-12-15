@@ -134,6 +134,7 @@ enum CloudKitSchemaExerciser {
             context.insert(tile)
             try context.save()
             tile.retiredReason = marker     // a field only ever set on update
+            tile.sourceID = marker          // set by imports, so the field reaches the schema
             tile.partOfSpeechRaw = PartOfSpeech.noun.rawValue
             tile.needsReview = true
         }

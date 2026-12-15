@@ -226,6 +226,7 @@ enum PackImporter {
                 existingWordCount += 1
             } else {
                 tile = TileModel(key: word.key, value: word.displayName, wordClass: word.wordClass)
+                tile.sourceID = source       // this pack brought it (Footprint)
                 context.insert(tile)
                 lookup[word.key] = tile
                 newWordCount += 1

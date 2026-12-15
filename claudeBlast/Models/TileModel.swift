@@ -71,6 +71,20 @@ final class TileModel: Identifiable {
     /// shape as `ChildProfile.isSystem`).
     var isSystem: Bool = false
 
+    /// Who brought this word: the `sceneID` of the board that imported it,
+    /// `pack:<id>` for a received pack, or empty for a word made or edited on
+    /// this device (and every word stored before the field existed). Same
+    /// encoding as `TileArtVariant.sourceID`. It is what lets deleting a board
+    /// take the words only that board brought (`Footprint`) — and an edit here
+    /// clears it (`markLocal()`), so a word the caregiver touched is never
+    /// removed. Bundled words are `isSystem` and never stamped.
+    /// Added after promotion: deploy to Production first.
+    /// docs/design-on-device-artifacts.md.
+    var sourceID: String = ""
+
+    /// An edit on this device makes the word local: no board or pack removes it.
+    func markLocal() { if !sourceID.isEmpty { sourceID = "" } }
+
     /// Reversible retirement (hide) — the default removal path for a word a
     /// caregiver no longer wants surfaced (e.g. a term a school disallows). A
     /// retired tile is hidden from pickers/grids and must not be added to new

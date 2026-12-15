@@ -470,6 +470,7 @@ enum SceneImporter {
                 tile.bundleImage = alias
             }
             applyPartOfSpeech(incoming, to: tile)
+            tile.sourceID = incomingID   // this board brought it (Footprint)
             context.insert(tile)
             tileLookup[tile.key] = tile
             newTileCount += 1
@@ -730,15 +731,34 @@ enum SceneImporter {
     @MainActor
     static func undo(_ result: ImportResult, context: ModelContext) throws {
         guard result.isUndoable else { return }
+        let owner = result.scene.sceneID
+        guard !owner.isEmpty else {
+            try undoUnstamped(result, context: context)
+            return
+        }
+        // Everything this board brought that no other board uses: its new
+        // words, its pictures and its clips, by owner stamp — never a shared
+        // alias's art that another word still draws from (`Footprint`).
+        let plan = Footprint.plan(owner: owner, removing: [result.scene], context: context)
+        try context.transaction {
+            context.delete(result.scene)
+            Footprint.apply(plan, context: context)
+        }
+    }
+
+    /// Undo for a file with no board id, whose words and pictures carry no
+    /// stamp: the words this import created, and the art filed under them.
+    /// Art variants are keyed by tile key rather than by a relationship, so
+    /// they do not cascade — they have to go explicitly, or they outlive the
+    /// word and silently re-attach to a later word that reuses the key.
+    @MainActor
+    private static func undoUnstamped(_ result: ImportResult, context: ModelContext) throws {
         let keys = Set(result.newTileKeys)
         let tiles = ((try? context.fetch(FetchDescriptor<TileModel>())) ?? [])
             .filter { keys.contains($0.key) }
-        // Art variants are keyed by tile key rather than by a relationship, so
-        // they do not cascade — they have to go explicitly, or they outlive the
-        // word and silently re-attach to a later word that reuses the key.
         let artKeys = Set(tiles.map(\.artKey))
         let variants = ((try? context.fetch(FetchDescriptor<TileArtVariant>())) ?? [])
-            .filter { artKeys.contains($0.tileKey) }
+            .filter { artKeys.contains($0.tileKey) && $0.sourceID.isEmpty }
         try context.transaction {
             context.delete(result.scene)
             for variant in variants { context.delete(variant) }
