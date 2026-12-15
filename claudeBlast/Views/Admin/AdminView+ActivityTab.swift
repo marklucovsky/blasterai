@@ -405,27 +405,10 @@ extension AdminView {
             // vocabulary had forgotten, on the very screen this button sits
             // under. `TileArtVariant` likewise outlived its tiles.
             //
-            // Keep this in step with `BlasterSchemaV1`; a model added there and
-            // missed here survives a reset silently.
-            try modelContext.delete(model: MetricEvent.self)
-            try modelContext.delete(model: SentenceCache.self)
-            try modelContext.delete(model: BlasterScene.self)
-            try modelContext.delete(model: TileArtVariant.self)
-            try modelContext.delete(model: TileAudioVariant.self)
-            try modelContext.delete(model: TileModel.self)
-            try modelContext.delete(model: LoggedUtterance.self)
-            try modelContext.delete(model: LoggedNavigation.self)
-            try modelContext.delete(model: RecordedScript.self)
-            try modelContext.delete(model: ReceivedPack.self)
-            try modelContext.delete(model: ChildProfile.self)
-            try modelContext.delete(model: DeviceProfile.self)
-            // Device-local diagnostics. Both describe data this reset is about to
-            // destroy — API spend against utterances that will no longer exist,
-            // compaction runs measuring a metric log being emptied — so keeping
-            // them leaves the Activity tab reporting on a device that no longer
-            // has anything to report on.
-            try modelContext.delete(model: APIUsageEvent.self)
-            try modelContext.delete(model: CompactionRun.self)
+            // The list is `BootstrapLoader.everyModel`, shared with `wipeAllData`.
+            // `everyModel` also lists the device-local diagnostics (API spend,
+            // compaction runs): they describe data this reset destroys.
+            try BootstrapLoader.deleteEveryModel(context: modelContext)
             try modelContext.save()
         } catch {
             print("Factory reset failed: \(error)")

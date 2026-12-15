@@ -60,14 +60,7 @@ enum SceneExporter {
         // The looks each word is drawn in here: its cell's, else its page's,
         // else the board's.
         let boardLook = BoardLanguage.look(scene.languageRaw)
-        var looksByKey: [String: Set<String>] = [:]
-        for page in sharedPages {
-            let pageLook = page.artLook ?? boardLook
-            for entry in page.tiles where !entry.isSpacer {
-                looksByKey[entry.key, default: []].insert(entry.artLook ?? pageLook)
-            }
-            if !page.cover.isEmpty { looksByKey[page.cover, default: []].insert(pageLook) }
-        }
+        let looksByKey = BoardUsage(scenes: [scene]).looksByKey
         let storedArt = context.map {
             ExportArtResolver.storedArt(for: allKeys, tileLookup: tileLookup,
                                         look: boardLook, looksByKey: looksByKey, context: $0)

@@ -364,6 +364,7 @@ struct TilePhotoSection: View {
 
     private func removePhoto() {
         tile.userImageData = Data()   // empty == no override; reverts to canonical art
+        tile.markLocal()              // an edit here: no board or pack removes it now
         try? modelContext.save()
         resolver.invalidatePhoto(for: tile.key)
     }
@@ -382,6 +383,7 @@ enum TilePhotoCommit {
         do {
             let processed = try TilePhotoProcessor.process(square)
             tile.userImageData = processed
+            tile.markLocal()          // an edit here: no board or pack removes it now
             try context.save()
             resolver.invalidatePhoto(for: tile.key)
             return nil

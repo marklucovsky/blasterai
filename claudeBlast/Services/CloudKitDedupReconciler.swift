@@ -44,6 +44,8 @@ enum CloudKitDedupReconciler {
         deleted += dedupeMeScenes(context)
         deleted += dedupeSandbox(context)
         deleted += dedupeArtVariants(context)
+        deleted += dedupeAudioVariants(context)
+        deleted += dedupeReceivedPacks(context)
         deleted += dedupeSentenceCache(context)
 
         changed = enforceSingleActiveScene(context) || changed
@@ -172,6 +174,29 @@ enum CloudKitDedupReconciler {
                         keyOf: { "\($0.tileKey)\u{1}\($0.imageSetRaw)\u{1}\($0.lookRaw)" }) { a, b in
             if a.modified != b.modified { return a.modified > b.modified }
             return String(describing: a.persistentModelID) < String(describing: b.persistentModelID)
+        }.deleted.count
+    }
+
+    /// Collapse duplicate clips by (tileKey, language, voice) — the slot
+    /// `TileAudioVariant.upsert` keeps one of. Two devices that imported the
+    /// same board each wrote one. Keep the freshest.
+    private static func dedupeAudioVariants(_ context: ModelContext) -> Int {
+        guard let clips = try? context.fetch(FetchDescriptor<TileAudioVariant>()) else { return 0 }
+        return collapse(clips, context: context,
+                        keyOf: { "\($0.tileKey)\u{1}\($0.languageRaw)\u{1}\($0.voiceKey)" }) { a, b in
+            if a.modified != b.modified { return a.modified > b.modified }
+            return String(describing: a.persistentModelID) < String(describing: b.persistentModelID)
+        }.deleted.count
+    }
+
+    /// Collapse duplicate received-pack records by `packID` (`ReceivedPack.upsert`
+    /// keeps one per pack). Keep the newest version received.
+    private static func dedupeReceivedPacks(_ context: ModelContext) -> Int {
+        guard let packs = try? context.fetch(FetchDescriptor<ReceivedPack>()) else { return 0 }
+        return collapse(packs, context: context,
+                        keyOf: { $0.packID.isEmpty ? nil : $0.packID }) { a, b in
+            if a.received != b.received { return a.received > b.received }
+            return a.id < b.id
         }.deleted.count
     }
 

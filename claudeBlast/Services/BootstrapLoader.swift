@@ -179,16 +179,34 @@ enum BootstrapLoader {
     /// per-word delete action — not part of reset.
     static func wipeAllData(context: ModelContext) {
         do {
-            try context.delete(model: MetricEvent.self)
-            try context.delete(model: SentenceCache.self)
-            try context.delete(model: BlasterScene.self)
-            try context.delete(model: TileModel.self)
-            try context.delete(model: ChildProfile.self)
-            try context.delete(model: DeviceProfile.self)
+            try deleteEveryModel(context: context)
             try context.save()
         } catch {
             print("BootstrapLoader.wipeAllData failed: \(error)")
         }
+    }
+
+    /// Every model in the store, for the two paths that empty it
+    /// (`wipeAllData`, Settings' factory reset). One list so they cannot
+    /// drift: `wipeAllData` used to stop at six models and leave pictures,
+    /// clips, logs and received packs behind. Keep it in step with
+    /// `BlasterSchemaV1`; `FactoryResetTests` checks that it is.
+    static let everyModel: [any PersistentModel.Type] = [
+        MetricEvent.self, SentenceCache.self, BlasterScene.self,
+        TileArtVariant.self, TileAudioVariant.self, TileModel.self,
+        LoggedUtterance.self, LoggedNavigation.self, RecordedScript.self,
+        ReceivedPack.self, ChildProfile.self, DeviceProfile.self,
+        // Device-local diagnostics, describing data the wipe destroys.
+        APIUsageEvent.self, CompactionRun.self,
+    ]
+
+    /// Batch-delete every model: local only, never mirrored (see `wipeAllData`).
+    static func deleteEveryModel(context: ModelContext) throws {
+        for model in everyModel { try deleteAll(model, context: context) }
+    }
+
+    private static func deleteAll<M: PersistentModel>(_ model: M.Type, context: ModelContext) throws {
+        try context.delete(model: model)
     }
 
     static func loadDefaultVocabulary(context: ModelContext) -> LoadResult {

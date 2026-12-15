@@ -178,13 +178,65 @@ What this does to the PR map:
 - **Arrival:** a pack arrives as a file, the same way a board does. Working extension `.blasterkit`, because `.blasterpack` already names vocabulary packs (`PackTransfer`); a kind field inside `.blasterpack` is the alternative.
 - **Image sets:** a board lists its quick selections, HC is always added, More reaches every set, and nothing locks the choice.
 - **No en-MW kit:** an English Malawi school board is an en board that depends on `kit:ny-MW` for its look.
+- **Board delete removes by default** (L2): Delete takes what only the board brought; a second button keeps it.
+- **Profile delete takes its history** (L2): the Me page, cached sentences, and the activity log rows for that profile.
+- **Received packs and samples are classified at the end of Track L** before any of them gets an uninstall. L2 only stamps their words.
 
 ## Open questions
-
-- Board delete: offer "keep what it brought", or remove by default?
 
 For the kickoff learnings and tooling discussion (L4). These are tooling questions, not decided in L1:
 
 - Who supplies and reviews labels, and in what form (the labels spreadsheet)?
 - Recorded voices: how many speakers, and should a child pick one?
 - Which strings must be in Chichewa for caregivers?
+
+## L2: as built
+
+L2 made rules 1–3, 5 and 6 real for boards and import undo. Rule 4 (kit uninstall) waits for L3. Received-pack uninstall waits for the pack and sample classification.
+
+### Owners
+
+| Row | Field | Values |
+|---|---|---|
+| Word | `TileModel.sourceID` (new) | a board's `sceneID`, `pack:<id>`, or `""` |
+| Picture | `TileArtVariant.sourceID` | same |
+| Clip | `TileAudioVariant.sourceID` | same |
+
+- The encodings are the ones pictures and clips already used, so nothing migrates. `board:` and `kit:` are a way of talking; L3 stores `kit:<id>`.
+- Words stored before L2 are `""`, so no delete ever takes them.
+- Bundled words are `isSystem` and never stamped.
+- Board import stamps the words it creates with the board's id. A received pack stamps its words `pack:<id>`.
+- **An edit makes a word local** (`TileModel.markLocal()`): setting or removing its photo, borrowing or restoring a picture, or changing its word type. Same rule as art `upsert`.
+- `CD_TileModel.CD_sourceID` is a CloudKit field. It is written by the schema exerciser and **must be deployed to Production before build 17 ships** (`docs/cloudkit-schema-checklist.md`).
+
+### `Footprint`
+
+`Footprint.plan(owner:removing:keepVoice:)` lists the rows an owner brought that the remaining boards do not use; `Footprint.apply` deletes them one object at a time, so the deletes sync. `BoardUsage` is the one walk over a board's pages, row and covers, at every reveal level; `SceneExporter` uses it too.
+
+- **A picture** goes unless a remaining board shows that word (through its picture alias) in that look.
+- **A clip** goes unless a remaining board places that word in that language, or its voice is the kept voice. Judged by language, not voice, because playback falls back to any voice in the language. A1 passes the Fallback Voice as `keepVoice`.
+- **A word** goes unless it is bundled, on a remaining board, the picture alias of a word that stays, or has a picture made on this device.
+- Cached sentences that use a removed word go with it.
+- A row with another owner, or `""`, is never touched.
+- One difference from the plan: a word whose photo came **in the board file** goes with the board. A photo set here makes the word local first, so it stays.
+
+### Callers
+
+- **Board delete** (`AdminView+ScenesTab`): every delete is now confirmed; before L2 there was no confirmation. The alert reads:
+  - Delete “Farm”?
+  - Also removes 177 pictures, 180 sounds and 3 words that only this board used. This deletes it on all your devices.
+  - Buttons: **Delete**, **Delete Board, Keep Its Pictures and Sounds** (only when there is something to keep), **Cancel**.
+
+  The board and the carried templates only it used are judged together. A template with dependents keeps its own alert.
+- **Import undo** (`SceneImporter.undo`) deletes the scene and applies its footprint. This removes clips too, and no longer deletes art filed under another word's alias. A file with no board id falls back to the old path: the new words and their unstamped art.
+
+### Housekeeping
+
+- **Dedup** (`CloudKitDedupReconciler`) collapses clips by word, language and voice (newest kept), and received packs by `packID` (newest kept). Imported boards that share a `sceneID` are not collapsed: Keep Both mints a new id, so a duplicate only arises from two devices importing the same board at once, and choosing a loser could drop someone's edits.
+- **Profile delete** (`ProfileRemoval`) takes the Me page, the profile's cached sentences, and its utterance and navigation history, per object. The dialog now says so: “Its settings, Me page and history go with it, on all your devices.”
+- **Resets:** `wipeAllData` and Settings' factory reset share `BootstrapLoader.everyModel`, all 14 models. `FactoryResetTests` checks that list against the schema.
+
+### Tests
+
+`FootprintTests` (13): board delete, use elsewhere, looks, local and foreign rows, local art, edits, aliases, the kept voice, row and covers, cache, import undo with clips, profile delete, and clip/pack dedup.
+

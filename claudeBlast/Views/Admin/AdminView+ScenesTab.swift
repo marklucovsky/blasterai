@@ -108,6 +108,24 @@ extension AdminView {
         } message: { template in
             Text(templateDeleteMessage(template))
         }
+        // Every delete is confirmed, and says what goes with the board: the
+        // pictures, sounds and words only it brought (`Footprint`). Delete
+        // leads; keeping them is the second choice. An alert for the same
+        // reason as above.
+        .alert(
+            sceneToDelete.map { "Delete \u{201C}\(BlasterScene.copyRoot(of: $0.name))\u{201D}?" } ?? "",
+            isPresented: Binding(get: { sceneToDelete != nil },
+                                 set: { if !$0 { sceneToDelete = nil } }),
+            presenting: sceneToDelete
+        ) { scene in
+            Button("Delete", role: .destructive) { removeScene(scene) }
+            if !sceneDeleteFootprint.isEmpty {
+                Button("Delete Board, Keep Its Pictures and Sounds") { removeScene(scene, keepContent: true) }
+            }
+            Button("Cancel", role: .cancel) { sceneToDelete = nil }
+        } message: { _ in
+            Text(sceneDeleteMessage)
+        }
         .sheet(item: $pendingImportURL) { item in
             ImportRouteSheet(url: item.url) { pendingImportURL = nil }
         }
@@ -377,7 +395,24 @@ extension AdminView {
             templateToDelete = scene
             return
         }
-        removeScene(scene)
+        sceneDeleteFootprint = Footprint.plan(removing: scenesGoing(with: scene), context: modelContext)
+        sceneToDelete = scene
+    }
+
+    /// The board and the carried templates nothing else would use once it is
+    /// gone — they leave together, so their footprints are judged together.
+    func scenesGoing(with scene: BlasterScene) -> [BlasterScene] {
+        let remaining = scenes.filter { $0.persistentModelID != scene.persistentModelID }
+        return [scene] + TemplateRemoval.unusedCarried(in: remaining)
+    }
+
+    var sceneDeleteMessage: String {
+        let everywhere = String(localized: "This deletes it on all your devices.",
+                                comment: "Board delete confirmation: the delete syncs through iCloud.")
+        guard !sceneDeleteFootprint.isEmpty else { return everywhere }
+        let also = String(localized: "Also removes \(sceneDeleteFootprint.summary) that only this board used.",
+                          comment: "Board delete confirmation. The argument is a list like '177 pictures, 180 sounds and 3 words'.")
+        return also + " " + everywhere
     }
 
     /// The list's line about what a scene is built on.
@@ -402,22 +437,25 @@ extension AdminView {
             : "\(list) are built on it and will keep their pages and navigation bars."
     }
 
-    /// Delete a scene outright.
-    func removeScene(_ scene: BlasterScene) {
+    /// Delete a scene outright, with the carried templates only it used and —
+    /// unless the caregiver chose to keep them — the pictures, sounds and
+    /// words that only these brought (`Footprint`). Per-object deletes, so it
+    /// goes on every device.
+    func removeScene(_ scene: BlasterScene, keepContent: Bool = false) {
         templateToDelete = nil
+        sceneToDelete = nil
         let wasActive = scene.isActive
+        let going = scenesGoing(with: scene)
+        let footprint = keepContent ? FootprintPlan(owner: "")
+            : Footprint.plan(removing: going, context: modelContext)
         MeScene.removeTopicEverywhere(sceneID: scene.sceneID, context: modelContext)
-        modelContext.delete(scene)
+        for gone in going { modelContext.delete(gone) }
         if wasActive {
             if let defaultScene = scenes.first(where: { $0.isDefault }) {
                 defaultScene.isActive = true
             }
         }
-        // A carried template goes with the last scene that used it.
-        let remaining = scenes.filter { $0.persistentModelID != scene.persistentModelID }
-        for unused in TemplateRemoval.unusedCarried(in: remaining) {
-            modelContext.delete(unused)
-        }
+        Footprint.apply(footprint, context: modelContext)
         try? modelContext.save()
     }
 

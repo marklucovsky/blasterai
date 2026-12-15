@@ -192,6 +192,9 @@ struct AdminView: View {
     /// A template being deleted while other scenes are built on it: the
     /// warning names them before anything goes (`TemplateRemoval`).
     @State var templateToDelete: BlasterScene?
+    /// A board waiting on the delete confirmation, and what would go with it.
+    @State var sceneToDelete: BlasterScene?
+    @State var sceneDeleteFootprint = FootprintPlan(owner: "")
 
     /// DEBUG only; always false in a shipping build.
     var envKeyOverride: Bool {
