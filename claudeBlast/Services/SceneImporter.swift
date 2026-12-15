@@ -200,15 +200,21 @@ enum SceneImporter {
         return newKeys.filter { $0.hasPrefix(prefix) && existing.contains(String($0.dropFirst(prefix.count))) }.count
     }
 
-    /// Write a word's incoming clips under the import rule (see step 4).
+    /// The voice a board's voiceless clips are filed under: `board:<id>`.
+    static func derivedVoice(boardID: String) -> String { "board:" + boardID }
+
+    /// Write a word's incoming clips under the import rule (see step 4). A
+    /// clip with no voice, from a board with an id, is filed under the
+    /// board's derived voice; only a file with no id brings universal clips.
     static func applyAudio(_ clips: [ExportableTileAudio], to tileKey: String, source: String,
                            mayReplace: Bool, context: ModelContext) {
         for clip in clips {
             guard let data = Data(base64Encoded: clip.audioData), !data.isEmpty,
                   data.count <= TileAudioVariant.maxClipSize else { continue }
             let language = clip.language.trimmingCharacters(in: .whitespacesAndNewlines)
+            let voiceKey = clip.voiceKey.isEmpty && !source.isEmpty ? derivedVoice(boardID: source) : clip.voiceKey
             let held = TileAudioVariant.held(tileKey: tileKey, languageRaw: language,
-                                             voiceKey: clip.voiceKey, context: context)
+                                             voiceKey: voiceKey, context: context)
             if let held {
                 if held.audioData == data {
                     // The same clip, stored before it had a source: this board adopts it.
@@ -217,7 +223,7 @@ enum SceneImporter {
                 }
                 guard mayReplace, !source.isEmpty, held.sourceID == source else { continue }
             }
-            TileAudioVariant.upsert(tileKey: tileKey, languageRaw: language, voiceKey: clip.voiceKey,
+            TileAudioVariant.upsert(tileKey: tileKey, languageRaw: language, voiceKey: voiceKey,
                                     audioData: data, source: source,
                                     provenance: clip.provenance ?? "", license: clip.license ?? "",
                                     context: context)
@@ -556,8 +562,14 @@ enum SceneImporter {
         // Any tag is kept, listed or not: the board says what language it is.
         let incomingLanguage = exportable.language?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let incomingVoice = exportable.voice?
+        // A board whose clips name no voice gets one from its id, so they stay
+        // its own: stored with no voice they would be universal and play on
+        // every board in the language (docs/design-recorded-audio.md §12).
+        let namedVoice = exportable.voice?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let hasVoicelessClips = (exportable.tiles ?? []).contains { ($0.audio ?? []).contains { $0.voiceKey.isEmpty } }
+        let incomingVoice = namedVoice.isEmpty && hasVoicelessClips && !incomingID.isEmpty
+            ? Self.derivedVoice(boardID: incomingID) : namedVoice
 
         // Levels, clamped to what this build supports. A new copy opens at the
         // file's level, and so does "Replace Mine with the Update" — the receiver

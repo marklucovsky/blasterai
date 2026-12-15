@@ -259,6 +259,13 @@ final class ChildProfile {
     var displayName: String = ""
     /// AVSpeechSynthesisVoice identifier. Empty = system default.
     var voiceIdentifier: String = ""
+    /// The recorded voice (`TileAudioVariant.voiceKey`) this child hears on
+    /// any word whose board names no voice of its own: the "Recorded Voice"
+    /// setting. Empty is none — speech, as before. Synced with the profile so
+    /// the child's iPad and a parent's phone sound the same. A board's own
+    /// voice still wins on that board's pages. Added after promotion: deploy
+    /// to Production first. docs/design-recorded-audio.md §12.
+    var recordedVoiceKey: String = ""
     /// How many tiles may be selected at once. **Constrained by `brownsStage`**
     /// — read `effectiveTileCap` rather than this, which is the raw stored
     /// number and is only meaningful at Stage IV+. Stages I and II-III pin the

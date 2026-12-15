@@ -102,6 +102,18 @@ enum BoardLanguage {
         }
     }
 
+    /// Stamp who a mounted board's cells speak as (`SpeechSource`), the way
+    /// `stamping` stamps their look. Nil leaves them to the active board.
+    static func stampingSpeech(_ tiles: [TileEntry], source: SpeechSource?) -> [TileEntry] {
+        guard let source else { return tiles }
+        return tiles.map { entry in
+            guard !entry.isSpacer else { return entry }
+            var stamped = entry
+            stamped.speechSource = source
+            return stamped
+        }
+    }
+
     /// A language tag as a sheet writes it (`ny-MW`, `en`, `es-419`), tidied:
     /// language lowercased, region uppercased. Nil when it is not a tag.
     static func tag(_ raw: String) -> String? {

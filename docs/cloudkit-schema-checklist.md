@@ -128,6 +128,11 @@ by name are the ones nothing writes in ordinary use:
       from, so deleting a board takes the words only it brought (`Footprint`).
       Written by the schema exerciser and by importing a board with new words.
       **Deploy to Production before build 17 ships.**
+- [ ] `CD_ChildProfile.CD_recordedVoiceKey` — added after promotion (2026-12-15,
+      session 23, A1): the child's Recorded Voice, the recorded voice played
+      where a word's board names none. Synced so every device the child uses
+      sounds the same. Written by the schema exerciser.
+      **Deploy to Production before build 17 ships.**
 - [x] `CD_TileArtVariant.CD_lookRaw` — added after promotion (2026-12-07,
       session 22, stage 7): the look a picture is drawn for, the region of a
       board's locale (`MW` from `ny-MW`; `""` is universal). Written by the

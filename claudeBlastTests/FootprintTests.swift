@@ -24,11 +24,12 @@ struct FootprintTests {
     private func bytes(_ marker: UInt8) -> Data { Data([0x00, 0x00, 0x00, 0x18, marker] + Array(repeating: marker, count: 32)) }
 
     @discardableResult
-    private func board(_ id: String, language: String = "ny-MW", pages: [PageSpec],
+    private func board(_ id: String, language: String = "ny-MW", voice: String = "ny:a", pages: [PageSpec],
                        row: PageSpec? = nil, in context: ModelContext) -> BlasterScene {
         let scene = BlasterScene(name: id)
         scene.sceneID = id
         scene.languageRaw = language
+        scene.voiceKey = voice
         scene.pages = pages
         if let row { scene.ownRow = row }
         context.insert(scene)
@@ -149,13 +150,42 @@ struct FootprintTests {
         #expect(plan.art.isEmpty, "the zoo shows it, through kid")
     }
 
+    /// A1: a clip in a voice no remaining board names would never play, so it
+    /// goes even though the language matches. Build 16 kept it, because
+    /// playback fell back to any voice in the language.
+    @Test func aClipInAVoiceNoBoardNamesGoes() {
+        let context = TestStore.freshContainer().mainContext
+        let scene = board(farm, pages: [PageSpec(key: "home", tiles: [TileEntry(key: "goat")])], in: context)
+        board(zoo, voice: "ny:z", pages: [PageSpec(key: "home", tiles: [TileEntry(key: "goat")])], in: context)
+        clip("goat", voice: "ny:a", owner: farm, in: context)
+        #expect(Footprint.plan(removing: [scene], keepVoices: [], context: context).clips.count == 1)
+    }
+
+    @Test func aProfilesRecordedVoiceIsKept() {
+        let context = TestStore.freshContainer().mainContext
+        let scene = board(farm, pages: [PageSpec(key: "home", tiles: [TileEntry(key: "goat")])], in: context)
+        let kid = ChildProfile(displayName: "A")
+        kid.recordedVoiceKey = "ny:a"
+        context.insert(kid)
+        clip("goat", voice: "ny:a", owner: farm, in: context)
+        #expect(Footprint.plan(removing: [scene], context: context).clips.isEmpty)
+    }
+
+    @Test func aUniversalClipStaysWhileTheWordIsPlaced() {
+        let context = TestStore.freshContainer().mainContext
+        let scene = board(farm, pages: [PageSpec(key: "home", tiles: [TileEntry(key: "goat")])], in: context)
+        board(zoo, voice: "", pages: [PageSpec(key: "home", tiles: [TileEntry(key: "goat")])], in: context)
+        clip("goat", voice: "", owner: farm, in: context)
+        #expect(Footprint.plan(removing: [scene], context: context).clips.isEmpty)
+    }
+
     @Test func theFallbackVoiceIsKept() {
         let context = TestStore.freshContainer().mainContext
         let scene = board(farm, pages: [PageSpec(key: "home", tiles: [TileEntry(key: "goat")])], in: context)
         clip("goat", voice: "ny:a", owner: farm, in: context)
         clip("goat", voice: "ny:b", owner: farm, in: context)
 
-        let plan = Footprint.plan(removing: [scene], keepVoice: "ny:b", context: context)
+        let plan = Footprint.plan(removing: [scene], keepVoices: ["ny:b"], context: context)
         #expect(plan.clips.map(\.voiceKey) == ["ny:a"])
     }
 

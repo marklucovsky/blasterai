@@ -219,6 +219,7 @@ enum CloudKitSchemaExerciser {
             try context.save()
             profile.notes = marker
             profile.voiceIdentifier = marker
+            profile.recordedVoiceKey = marker   // so the field reaches the schema
             profile.defaultSceneKey = marker
             profile.ttsRate = 0.5
             profile.ttsVolume = 0.9
