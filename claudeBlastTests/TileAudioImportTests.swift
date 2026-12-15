@@ -128,6 +128,28 @@ struct TileAudioImportTests {
         #expect(decoded.speechSource == nil)
     }
 
+    // MARK: - Copying words between boards
+
+    /// A word picked from a Chichewa board's page onto another Chichewa board
+    /// keeps the cell's label and look: the word itself only knows "dress".
+    @Test func aWordCopiedBetweenSameLanguageBoardsKeepsItsLabel() {
+        let ny = BlasterScene(name: "NY"); ny.languageRaw = "ny"
+        let mine = BlasterScene(name: "Mine"); mine.languageRaw = "ny-MW"
+        let en = BlasterScene(name: "EN")
+        #expect(TilePickerView.sharesLanguage(ny, mine))
+        #expect(!TilePickerView.sharesLanguage(ny, en))
+        let cell = TileEntry(key: "dress", label: "diresi", artLook: "MW")
+        let placed = TilePickerView.placement(key: "dress", from: cell)
+        #expect(placed.label == "diresi" && placed.artLook == "MW" && placed.isAudible)
+        #expect(TilePickerView.placement(key: "dress", from: nil).label == nil)
+    }
+
+    @Test func voicesAreListedWithoutLoadingClips() {
+        let context = context()
+        TileAudioVariant.upsert(tileKey: "eat", languageRaw: "ny", voiceKey: "ny:a", audioData: clip(1), context: context)
+        #expect(TileAudioVariant.voices(context: context).map(\.voiceKey) == ["ny:a"])
+    }
+
     /// Women of Malawi (ny-MW) mounted on an en-MW host: its words are said in
     /// Chichewa, the host's in English, and the run breaks between them.
     @Test func aLineBreaksWhereTheLanguageChanges() {

@@ -122,7 +122,9 @@ extension TileAudioVariant {
     static func voices(context: ModelContext) -> [Voice] {
         let rows = (try? context.fetch(FetchDescriptor<TileAudioVariant>())) ?? []
         var counts: [String: (language: String, count: Int)] = [:]
-        for row in rows where !row.voiceKey.isEmpty && !row.audioData.isEmpty {
+        // Not `audioData`: it is external storage, and reading it to count
+        // would load every recording on the device.
+        for row in rows where !row.voiceKey.isEmpty {
             let id = row.voiceKey + "\u{1}" + row.languageRaw
             counts[id] = (row.languageRaw, (counts[id]?.count ?? 0) + 1)
         }

@@ -33,6 +33,8 @@ struct SceneEditorView: View {
     @State private var pendingBuiltOn: String?
     @State private var isRefining = false
     @State private var isGeneratingArt = false
+    /// Voices with recordings here, for the Recorded Voice picker.
+    @State private var recordedVoices: [TileAudioVariant.Voice] = []
     @State private var showPreview = false
     @State private var showStructureSheet = false
     @State private var showKeySheet = false
@@ -175,6 +177,28 @@ struct SceneEditorView: View {
     /// Graded reveal: how many levels the board has, where it opens, and where
     /// it is now. Placements get their level in the page editor, from the same
     /// control that conceals them.
+    /// The board's own recorded voice (`BlasterScene.voiceKey`): its clips play
+    /// first on this board's pages, and on its pages mounted elsewhere. A board
+    /// made here starts with none — speech, or the child's Recorded Voice.
+    /// Offers the voices with recordings in the board's language; one the
+    /// board already names stays on the list even with none here.
+    @ViewBuilder
+    private var recordedVoiceRow: some View {
+        let language = BoardLanguage.clipLanguage(scene.languageRaw)
+        let voices = recordedVoices.filter { $0.language == language }
+        Picker("Recorded Voice", selection: $scene.voiceKey) {
+            Text(RecordedVoicePicker.name(of: "")).tag("")
+            ForEach(voices) { voice in
+                Text("\(voice.voiceKey) (\(voice.count))").tag(voice.voiceKey)
+            }
+            if !scene.voiceKey.isEmpty, !voices.contains(where: { $0.voiceKey == scene.voiceKey }) {
+                Text(scene.voiceKey).tag(scene.voiceKey)
+            }
+        }
+        .disabled(scene.isDefault || scene.isSystemOwned)
+        .task { recordedVoices = TileAudioVariant.voices(context: modelContext) }
+    }
+
     @ViewBuilder
     private var levelsRows: some View {
             Picker("Levels", selection: Binding(
@@ -781,6 +805,7 @@ struct SceneEditorView: View {
                             Text(BoardLanguage.displayName(scene.languageRaw)).tag(scene.languageRaw)
                         }
                     }
+                    recordedVoiceRow
                     levelsRows
                     templateRows
                     navigationBarRows
@@ -1138,6 +1163,9 @@ private struct PageGeneratorSheet: View {
     /// accept path + the provenance badge.
     @State private var cachedCopy: PageSpec? = nil
     @State private var cachedCopyFrom: String = ""
+    /// The copied page's board says words in this board's language, so its
+    /// cells' labels and looks come along (`TilePickerView.sharesLanguage`).
+    @State private var cachedCopyKeepsLabels = false
     @State private var isChoosingCopy = false
 
     private static let copySeparator = "\u{1F}"
@@ -1692,6 +1720,19 @@ private struct PageGeneratorSheet: View {
         // 1-tile page — while the preview, which renders from `result`, looked right.
         let lookup = currentTileLookup()
         built.tiles = previewTiles(result, lookup: lookup)
+        // A page copied from a board in this language keeps what its cells
+        // say and show: the word alone only knows its English name.
+        if case .copyPage(let page) = source, cachedCopyKeepsLabels {
+            var cells: [String: TileEntry] = [:]
+            for entry in page.tiles where !entry.isSpacer && cells[entry.key] == nil { cells[entry.key] = entry }
+            built.tiles = built.tiles.map { entry in
+                guard let cell = cells[entry.key] else { return entry }
+                var kept = entry
+                kept.label = cell.label
+                kept.artLook = cell.artLook
+                return kept
+            }
+        }
         guard !built.tiles.isEmpty else { dismiss(); return }
         commitBuilt(built, lookup: lookup)
     }
@@ -1767,6 +1808,7 @@ private struct PageGeneratorSheet: View {
         }
         cachedCopy = page
         cachedCopyFrom = src.name.isEmpty ? "another board" : src.name
+        cachedCopyKeepsLabels = TilePickerView.sharesLanguage(src, scene)
         pageName = page.key
         let gen = tiles.map {
             GeneratedTile(key: $0.key, isAudible: true, link: "",

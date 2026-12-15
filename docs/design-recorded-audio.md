@@ -373,6 +373,10 @@ A board file whose clips name no voice gets `board:<id>` (`SceneImporter.derived
 - or the clip is universal and the word is placed in that language;
 - or the voice is some profile's Recorded Voice.
 
+### Follow-ups found by hand (same PR)
+- **A board made here can pick its voice.** Board Setup → Recorded Voice (`BlasterScene.voiceKey`) lists the voices with recordings in the board's language. Before this, a board got a voice only from its file, so a new Chichewa board stayed silent unless the child's Recorded Voice was set.
+- **Copied words keep their label and look.** A word's Chichewa lives in the cell (`TileEntry.label`), not on the word. Add Tiles → "From a page…" and copying a page now carry the cell's label and look when the source board speaks the same language (`TilePickerView.sharesLanguage`, compared by language, not region). Copying between languages carries neither. L3's kit label table is the real fix; this keeps copying from undoing it in the meantime. Other key-only builders (Add Pages and Core Words, AI pages) are unchanged.
+
 ### Open
 - **Tile style** (`image_set`) is still a per-device setting. It is a display preference, not board content (the board's look already travels), so A1 leaves it as an open question.
 - **Kit label tables (L3)** must follow the same source-board rule.
