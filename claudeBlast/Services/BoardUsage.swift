@@ -17,6 +17,14 @@ struct BoardUsage {
     /// Per tile key, the clip languages it is spoken in
     /// (`BoardLanguage.clipLanguage` of each board that places it).
     var languagesByKey: [String: Set<String>] = [:]
+    /// Per tile key, the (clip language, board voice) pairs it is spoken in:
+    /// the clips that would actually play for it (`TileAudioVariant.clip`).
+    var voicesByKey: [String: Set<SpokenVoice>] = [:]
+
+    struct SpokenVoice: Hashable {
+        let language: String
+        let voice: String
+    }
 
     init() {}
 
@@ -27,21 +35,23 @@ struct BoardUsage {
     mutating func add(_ scene: BlasterScene) {
         let boardLook = BoardLanguage.look(scene.languageRaw)
         let language = BoardLanguage.clipLanguage(scene.languageRaw)
+        let voice = scene.voiceKey
         for page in Self.allPages(of: scene) {
             let pageLook = page.artLook ?? boardLook
             for entry in page.tiles where !entry.isSpacer {
                 note(entry.key, look: BoardLanguage.effectiveLook(cell: entry.artLook, page: page.artLook,
                                                                    board: boardLook),
-                     language: language)
+                     language: language, voice: voice)
             }
-            if !page.cover.isEmpty { note(page.cover, look: pageLook, language: language) }
+            if !page.cover.isEmpty { note(page.cover, look: pageLook, language: language, voice: voice) }
         }
     }
 
-    private mutating func note(_ key: String, look: String, language: String) {
+    private mutating func note(_ key: String, look: String, language: String, voice: String) {
         keys.insert(key)
         looksByKey[key, default: []].insert(look)
         languagesByKey[key, default: []].insert(language)
+        voicesByKey[key, default: []].insert(SpokenVoice(language: language, voice: voice))
     }
 
     /// The board's shared pages plus its own row 1, which travels and is used

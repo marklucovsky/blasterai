@@ -409,8 +409,71 @@ struct ProfileVoicePage: View {
                     .frame(maxWidth: 240)
                 }
             }
+            Section {
+                NavigationLink {
+                    RecordedVoicePicker(profile: profile)
+                } label: {
+                    LabeledContent("Recorded Voice", value: RecordedVoicePicker.name(of: profile.recordedVoiceKey))
+                }
+            } footer: {
+                Text("Plays this voice's recordings on any board that doesn't name its own voice.")
+            }
         }
         .navigationTitle("Voice")
+    }
+}
+
+/// Choose the profile's Recorded Voice (`ChildProfile.recordedVoiceKey`)
+/// from the voices that have recordings here. None is speech. Synced with
+/// the profile, so every device the child uses sounds the same.
+/// docs/design-recorded-audio.md §12.
+struct RecordedVoicePicker: View {
+    let profile: ChildProfile
+
+    @Environment(\.modelContext) private var modelContext
+    @State private var voices: [TileAudioVariant.Voice] = []
+
+    static func name(of key: String) -> String {
+        key.isEmpty ? String(localized: "None (Speech)", comment: "Recorded Voice setting: no recorded voice, use speech.") : key
+    }
+
+    var body: some View {
+        List {
+            row(key: "", title: Self.name(of: ""), detail: nil)
+            ForEach(voices) { voice in
+                row(key: voice.voiceKey, title: voice.voiceKey,
+                    detail: String(localized: "\(BoardLanguage.displayName(voice.language.isEmpty ? "en" : voice.language)) · \(voice.count) sounds",
+                                   comment: "Recorded Voice row: the voice's language and how many recordings it has."))
+            }
+            // Chosen on another device, with no recordings here yet: still the
+            // child's choice, so it stays until someone changes it.
+            if !profile.recordedVoiceKey.isEmpty, !voices.contains(where: { $0.voiceKey == profile.recordedVoiceKey }) {
+                row(key: profile.recordedVoiceKey, title: profile.recordedVoiceKey,
+                    detail: String(localized: "No sounds on this device",
+                                   comment: "Recorded Voice row: the chosen voice has no recordings here."))
+            }
+        }
+        .navigationTitle("Recorded Voice")
+        .task { voices = TileAudioVariant.voices(context: modelContext) }
+    }
+
+    private func row(key: String, title: String, detail: String?) -> some View {
+        Button {
+            profile.recordedVoiceKey = key
+            profile.modifiedAt = .now
+            try? modelContext.save()
+        } label: {
+            HStack {
+                VStack(alignment: .leading) {
+                    Text(title).foregroundStyle(.primary)
+                    if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+                }
+                Spacer()
+                if profile.recordedVoiceKey == key {
+                    Image(systemName: "checkmark").foregroundStyle(.tint)
+                }
+            }
+        }
     }
 }
 

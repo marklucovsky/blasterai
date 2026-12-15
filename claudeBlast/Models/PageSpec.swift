@@ -352,6 +352,11 @@ struct TileEntry: Codable, Hashable, Identifiable {
     /// on a Malawi board.
     var artLook: String?
 
+    /// Who this cell speaks as, stamped at display time on a mounted board's
+    /// cells (`BoardLanguage.stampingSpeech`). Never stored or shared: it is
+    /// not in `CodingKeys`, so it cannot reach a file or the synced store.
+    var speechSource: SpeechSource? = nil
+
     /// `inline` meaning every word.
     static let inlineAll = 0
 

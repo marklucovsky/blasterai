@@ -99,8 +99,29 @@ final class SentenceEngine {
     /// True on an English board, the only kind AI sentences run on.
     var boardIsEnglish: Bool { BoardLanguage.isEnglish(boardLanguage) }
     /// The active board's recorded voice (`BlasterScene.voiceKey`), set with
-    /// `boardLanguage`. Picks among a word's clips; empty takes the newest.
+    /// `boardLanguage`. Its clips play first on this board's own pages.
     var boardVoice: String = ""
+    /// The child's Recorded Voice (`ChildProfile.recordedVoiceKey`): played
+    /// where a word's board names no voice of its own, or has no clip in it.
+    var fallbackVoice: String { profileResolver?.recordedVoiceKey ?? "" }
+
+    /// The language a word speaks in: its board's (`SpeechSource`), else the
+    /// active board's. A word speaks as the board it came from.
+    func language(of source: SpeechSource?) -> String { source?.language ?? boardLanguage }
+
+    /// True when a word from another board is not English. Such a word is
+    /// never sent for an AI sentence: the prompt, evals and moderation are
+    /// English-side (`docs/localization-impact.md` §11).
+    func isForeign(_ source: SpeechSource?) -> Bool {
+        guard let language = source?.language else { return false }
+        return !BoardLanguage.isEnglish(language)
+    }
+
+    /// The message is said as it stands, never sent for a sentence: it was
+    /// typed, or holds a word from a board in another language.
+    var activeGroupIsSaidAsIs: Bool {
+        activeGroup.isTyped || activeGroup.tiles.contains { isForeign($0.source) }
+    }
     var compareProviders: Bool = false
 
     /// Max tiles per group. Prefers the active `ChildProfile.maxSelectedTiles`
@@ -451,16 +472,17 @@ final class SentenceEngine {
     /// stale) and the idle timers restart. At cap the tap is ignored.
     /// `label` is the placement's own name for the word (`TileEntry.label`),
     /// so the chip and the spoken word match the tile that was pressed.
-    func addTile(_ tile: TileModel, label: String? = nil) {
+    func addTile(_ tile: TileModel, label: String? = nil, source: SpeechSource? = nil) {
         // A grid tap resumes normal flow — clears any lingering edit-pause left by
         // a bubble long-press the caregiver dismissed without acting.
         caregiverEditing = false
         if interactionMode == .singleWord {
-            appendSpokenWord(tile, label: label)
+            appendSpokenWord(tile, label: label, source: source)
             return
         }
 
-        let selection = TileSelection(from: tile, label: label)
+        var selection = TileSelection(from: tile, label: label)
+        selection.source = source
 
         // Mash-to-escalate: re-tapping the MOST RECENT tile is the child turning
         // up the volume ("she really means chocolate"). Route it into the
@@ -504,7 +526,7 @@ final class SentenceEngine {
             // A lone tile has no sentence to escalate — a mash just re-speaks the
             // word ("say it again"). Do NOT populate the sentence bubble with the
             // raw word (that read as a bogus one-word "sentence").
-            if let tile = activeGroup.tiles.first { speakTile(tile.value, key: tile.key) }
+            if let tile = activeGroup.tiles.first { speakTile(tile.value, key: tile.key, source: tile.source) }
         } else if canReplay {
             replay()
         } else if activeGroup.tiles.count >= 2 {
@@ -519,8 +541,9 @@ final class SentenceEngine {
     /// press is logged as its own utterance**, mashes included, so the therapist
     /// activity log stays meaningful in this mode. Speech itself is driven by the
     /// grid tap (the view), so this is data-only and won't double-speak.
-    private func appendSpokenWord(_ tile: TileModel, label: String? = nil) {
-        let selection = TileSelection(from: tile, label: label)
+    private func appendSpokenWord(_ tile: TileModel, label: String? = nil, source: SpeechSource? = nil) {
+        var selection = TileSelection(from: tile, label: label)
+        selection.source = source
 
         // Mash-to-escalate: re-tapping the same word bumps a run count on the last
         // strip tile (surfaced as an escalation badge) instead of flooding the
@@ -631,8 +654,9 @@ final class SentenceEngine {
     /// Explicit "Go" tap — generate immediately. The default path now (auto-generation on idle is
     /// disabled except at cap). No-op if there aren't enough tiles or the group is already locked.
     func triggerGo() {
-        // A typed line is said as typed, never generated.
-        if activeGroup.isTyped {
+        // A typed line is said as typed, never generated; so is a line with a
+        // word from a board in another language.
+        if activeGroupIsSaidAsIs {
             speakTypedLine()
             return
         }
@@ -848,7 +872,7 @@ final class SentenceEngine {
             if tile.isMath, activeGroup.spokenSums.count == 0 { markSpoken(from: 0) }
             speak(SpeechNormalizer.line(tile.value))
         } else {
-            speak(tile.value, key: tile.key)
+            speak(tile.value, key: tile.key, source: tile.source)
         }
         startIdleTimers()
     }
@@ -958,7 +982,8 @@ final class SentenceEngine {
         isDoneNudge = false
 
         // A typed line is never sent for a sentence; Play says it as typed.
-        if activeGroup.isTyped {
+        // Nor is a line with a word from a board in another language.
+        if activeGroupIsSaidAsIs {
             isWaiting = false
             startIdleTimers()
             return
@@ -1329,48 +1354,60 @@ final class SentenceEngine {
         if saySumsOnce() { return }
         // Through `line` as well, for typed words: "2 + 2" typed is three
         // strip words and one sum.
-        let words = spokenStrip.map {
-            (key: $0.key, text: SpeechNormalizer.tile($0.value, wordClass: $0.wordClass,
-                                                      inLine: spokenStrip.count > 1))
-        }
-        // Words with a recorded clip play it, back to back with TTS runs for
-        // the rest. A strip with no clips takes the one-utterance path below.
+        sayWords(spokenStrip.map {
+            (selection: $0, text: SpeechNormalizer.tile($0.value, wordClass: $0.wordClass,
+                                                         inLine: spokenStrip.count > 1))
+        })
+    }
+
+    /// Say a line of words, each as the board it came from. Words with a
+    /// recorded clip play it, back to back with TTS runs for the rest, and a
+    /// run breaks where the language changes. A line of one language with no
+    /// clips takes the one-utterance path.
+    private func sayWords(_ words: [(selection: TileSelection, text: String)]) {
+        let languages = words.map { $0.selection.source?.language }
         if words.count > 1 {
-            let segments = SpokenSegment.segments(words) { clip(for: $0) }
-            if segments.contains(where: { if case .clip = $0 { true } else { false } }) {
+            let segments = SpokenSegment.segments(
+                words.map { (key: $0.selection.key, text: $0.text, language: $0.selection.source?.language) }
+            ) { _, index in clip(for: words[index].selection.key, source: words[index].selection.source) }
+            let mixed = Set(languages.map { $0.map { BoardLanguage.clipLanguage($0) } ?? BoardLanguage.clipLanguage(boardLanguage) }).count > 1
+            if mixed || segments.contains(where: { if case .clip = $0 { true } else { false } }) {
                 play(segments)
                 return
             }
         }
         let line = SpeechNormalizer.line(words.map(\.text).joined(separator: " "))
         guard !line.isEmpty else { return }
-        speak(line, key: spokenStrip.count == 1 ? spokenStrip.first?.key : nil)
+        let only = words.count == 1 ? words.first?.selection : nil
+        speak(line, key: only?.key, source: words.first?.selection.source)
     }
 
     /// One tile's word, on its own. `key` lets a word the voice would read as a
     /// letter (*I*) be said as a word (`SpeechSynthesizer.loneSpeech`).
-    func speakTile(_ text: String, key: String? = nil) {
-        speak(SpeechNormalizer.tile(text), key: key)
+    func speakTile(_ text: String, key: String? = nil, source: SpeechSource? = nil) {
+        speak(SpeechNormalizer.tile(text), key: key, source: source)
     }
 
-    private func speak(_ text: String, key: String? = nil) {
+    private func speak(_ text: String, key: String? = nil, source: SpeechSource? = nil) {
         guard audioEnabled else { return }
         stopPlayback()
         // A word's recorded clip, when the board has one, instead of TTS. It
         // is also what makes a word speak at all on a board whose language
         // has no installed voice.
-        if let key, let data = clip(for: key) {
+        if let key, let data = clip(for: key, source: source) {
             playbackTask = Task { [clipPlayer] in await clipPlayer.play(data) }
             return
         }
-        sayWithTTS(text, key: key)
+        sayWithTTS(text, key: key, language: language(of: source))
     }
 
-    /// The clip for a word on the active board, by its language and voice.
-    private func clip(for key: String) -> Data? {
+    /// The clip for a word, as the board it came from: that board's language
+    /// and voice, then the child's Recorded Voice, then a universal clip.
+    private func clip(for key: String, source: SpeechSource? = nil) -> Data? {
         guard let modelContext, !key.isEmpty else { return nil }
-        return TileAudioVariant.clip(for: key, language: BoardLanguage.clipLanguage(boardLanguage), voice: boardVoice,
-                                     context: modelContext)
+        let voice = source?.voice ?? (source?.language == nil ? boardVoice : "")
+        return TileAudioVariant.clip(for: key, language: BoardLanguage.clipLanguage(language(of: source)),
+                                     voice: voice, fallbackVoice: fallbackVoice, context: modelContext)
     }
 
     /// Play a strip's segments in order, ~120 ms apart. Cancelled by the next
@@ -1386,6 +1423,9 @@ final class SentenceEngine {
                     await self.clipPlayer.play(data)
                 case .text(let text):
                     self.sayWithTTS(SpeechNormalizer.line(text), key: nil)
+                    await self.speechSynthesizer.waitUntilDone()
+                case .speech(let text, let language):
+                    self.sayWithTTS(SpeechNormalizer.line(text), key: nil, language: language)
                     await self.speechSynthesizer.waitUntilDone()
                 }
                 if index < segments.count - 1, !Task.isCancelled {
@@ -1403,7 +1443,8 @@ final class SentenceEngine {
         speechSynthesizer.stop()
     }
 
-    private func sayWithTTS(_ text: String, key: String?) {
+    private func sayWithTTS(_ text: String, key: String?, language: String? = nil) {
+        let language = language ?? boardLanguage
         // Resolution order for voice: engine override (still set by some
         // AdminView code paths) → active ChildProfile.voiceIdentifier →
         // nil (system default). Rate + volume come straight from the
@@ -1416,11 +1457,11 @@ final class SentenceEngine {
         let volume: Float? = profileResolver?.active != nil ? profileResolver?.ttsVolume : nil
         var voice = override ?? fromResolver
         var spokenKey = key
-        if !boardIsEnglish {
-            // A voice for the board's language, or silence rather than an
+        if !BoardLanguage.isEnglish(language) {
+            // A voice for the word's language, or silence rather than an
             // English voice reading words it cannot say. `loneSpeech` is
             // English (it says "I" as a word) and does not apply.
-            guard let match = BoardLanguage.voice(for: boardLanguage, preferred: voice,
+            guard let match = BoardLanguage.voice(for: language, preferred: voice,
                                                   voices: BoardLanguage.installedVoices)
             else { return }
             voice = match
@@ -1629,7 +1670,13 @@ extension SentenceEngine {
         guard !activeGroup.tiles.isEmpty else { return }
         isIdleNudge = false
         if !saySumsOnce() {
-            speak(SpeechNormalizer.line(activeGroup.tiles.map(\.value).joined(separator: " ")))
+            if activeGroup.isTyped {
+                speak(SpeechNormalizer.line(activeGroup.tiles.map(\.value).joined(separator: " ")))
+            } else {
+                // Said as is because a word came from another language's board:
+                // each word as its board, clips included.
+                sayWords(activeGroup.tiles.map { (selection: $0, text: SpeechNormalizer.tile($0.value)) })
+            }
         }
         startIdleTimers()
     }

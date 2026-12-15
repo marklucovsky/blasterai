@@ -327,3 +327,59 @@ What shipped, and where it differs from §1–7:
   again afterwards.
 - Tests: `claudeBlastTests/TileAudioImportTests.swift`.
 
+## 12. A1: a word speaks as the board it came from (2026-12-15)
+
+### The problem
+Build 16 played a word's clip in the board's voice, else **the newest clip in the language in any voice**. An SLP who sings about 100 words on a gestalt board therefore heard her voice on BlasterAI 60 and on every English board.
+
+There was a second problem. A topic mounted in My Topics or a Me page spoke as the board on screen, so it used the host's voice, the host's clip language and the host's TTS voice. A Chichewa topic on an English board was read by an English voice. Her topic's clips played on it only because of the leak.
+
+### The rule
+**A word speaks as the board it came from**, the same way it already draws in that board's look (`mountedLook`).
+
+- **The stamp.** `TileGridView` stamps a mounted board's cells with a `SpeechSource` (that board's language and voice; nil fields inherit the host's). The stamp lives in `TileEntry.speechSource`. It is not in `CodingKeys`, so it never reaches a file or the store.
+- **The tap.** The tap carries the stamp to `TileSelection.source`.
+- **Who reads it.** The clip lookup, the TTS voice choice and the AI gate in `SentenceEngine` all read the tap's source, else the active board.
+- **Mixed lines.** A line of words from several languages is said as segments, and a run breaks where the language changes (`SpokenSegment.speech`).
+- **AI.** A line holding any word from a non-English board is said as is, like a typed line, and never sent for a sentence.
+
+Mark's acceptance case:
+- The host is an `en-MW` clone and the topic is "Women of Malawi", `ny-MW`.
+- On the topic, `dress` has the MW picture, the Chichewa label and Chichewa sound (its clip, else a Chichewa TTS voice, else silence), mounted or not.
+- The host's own `dress` stays English.
+
+### The clip chain
+`TileAudioVariant.clip(for:language:voice:fallbackVoice:)`, all within the source board's clip language:
+
+1. the source board's voice;
+2. the child's **Recorded Voice** (`ChildProfile.recordedVoiceKey`);
+3. a universal clip (`voiceKey == ""`);
+4. nil, so the word is spoken with TTS.
+
+A clip in any other voice never plays.
+
+### Recorded Voice
+- A profile setting, on the Voice page under the TTS voice. **None (Speech)** is the default, so BlasterAI 60 stays speech for anyone who never sets it.
+- Synced: the child's iPad and a parent's phone sound the same.
+- The list shows the voices with recordings on this device (`TileAudioVariant.voices`) and their counts. A voice chosen elsewhere with no recordings here stays chosen, marked "No sounds on this device".
+- CloudKit: `CD_ChildProfile.CD_recordedVoiceKey`. It must be deployed to Production before build 17 ships.
+
+### Import
+A board file whose clips name no voice gets `board:<id>` (`SceneImporter.derivedVoice`) for those clips and as the board's voice, so they stay that board's. Only a file with no id brings universal clips, which is the deliberate route for kits and tools.
+
+### Removal
+`Footprint` keeps a clip only where it would still play:
+- a remaining board places the word in that language and names that voice;
+- or the clip is universal and the word is placed in that language;
+- or the voice is some profile's Recorded Voice.
+
+### Follow-ups found by hand (same PR)
+- **A board made here can pick its voice.** Board Setup → Recorded Voice (`BlasterScene.voiceKey`) lists the voices with recordings in the board's language. Before this, a board got a voice only from its file, so a new Chichewa board stayed silent unless the child's Recorded Voice was set.
+- **Copied words keep their label and look.** A word's Chichewa lives in the cell (`TileEntry.label`), not on the word. Add Tiles → "From a page…" and copying a page now carry the cell's label and look when the source board speaks the same language (`TilePickerView.sharesLanguage`, compared by language, not region). Copying between languages carries neither. L3's kit label table is the real fix; this keeps copying from undoing it in the meantime. Other key-only builders (Add Pages and Core Words, AI pages) are unchanged.
+
+### Open
+- **Tile style** (`image_set`) is still a per-device setting. It is a display preference, not board content (the board's look already travels), so A1 leaves it as an open question.
+- **Kit label tables (L3)** must follow the same source-board rule.
+
+Tests: `TileAudioImportTests` (the chain, Montana, voices, voiceless import, stamps, mixed segments) and `FootprintTests` (voice rule, Recorded Voice, universal).
+

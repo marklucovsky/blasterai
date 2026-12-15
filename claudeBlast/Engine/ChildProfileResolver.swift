@@ -118,6 +118,8 @@ final class ChildProfileResolver {
     /// no profile is active (Sandbox / pre-onboarding).
     var brownsStage: BrownsStage { active?.brownsStage ?? Self.fallbackStage }
     var voiceIdentifier: String { active?.voiceIdentifier ?? "" }
+    /// The active profile's Recorded Voice; empty is none.
+    var recordedVoiceKey: String { active?.recordedVoiceKey ?? "" }
     var ttsRate: Float { active?.ttsRate ?? Self.fallbackTTSRate }
     var ttsVolume: Float { active?.ttsVolume ?? Self.fallbackTTSVolume }
     /// Words per message in force: the active profile's, or the fallback.

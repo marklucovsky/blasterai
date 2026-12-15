@@ -24,6 +24,11 @@ struct TilePickerView: View {
     /// word tiles of a page picked via "From a page…". `nil` = no page source.
     @State private var pageSourceKeys: [String]? = nil
     @State private var pageSourceLabel = ""
+    /// The cells of every source page picked so far that speak this board's
+    /// language, by key: their label (the Chichewa `dress`) and look travel
+    /// with the word, because the word itself only knows its English name.
+    /// First page wins. A board in another language keeps neither.
+    @State private var sourceCells: [String: TileEntry] = [:]
     @State private var searchText = ""
     @State private var selectedWordClass = "all"
     @State private var suggestionGoal = ""
@@ -230,6 +235,11 @@ struct TilePickerView: View {
             guard let t = byKey[entry.key], !t.isRetired,
                   !t.isStructuralChrome else { return nil }
             return t.key
+        }
+        if Self.sharesLanguage(scene, self.scene) {
+            for entry in page.tiles where !entry.isSpacer && sourceCells[entry.key] == nil {
+                sourceCells[entry.key] = entry
+            }
         }
         let route = PageChoice.ownPages(of: scene).options.first { $0.value == page.key }?.path ?? page.title
         pageSourceLabel = "\(scene.name.isEmpty ? "Board" : BlasterScene.copyRoot(of: scene.baseName)) › \(route)"
@@ -661,13 +671,27 @@ struct TilePickerView: View {
     }
 
     /// A tile placement. A page_link tile drops as a SILENT link to its target
-    /// page; everything else drops as an audible terminal tile.
+    /// page; everything else drops as an audible terminal tile. A word picked
+    /// from a page of a board in this board's language keeps that cell's
+    /// label and look (`sourceCells`).
     private func pageEntry(for key: String) -> TileEntry {
         if allTiles.first(where: { $0.key == key })?.wordClass == PageLink.wordClass,
            let target = PageLink.targetPage(forKey: key) {
             return TileEntry(key: key, link: target, isAudible: false)
         }
-        return TileEntry(key: key, link: "", isAudible: true)
+        return Self.placement(key: key, from: sourceCells[key])
+    }
+
+    /// An audible placement of `key`, carrying `source`'s label and look.
+    static func placement(key: String, from source: TileEntry?) -> TileEntry {
+        TileEntry(key: key, link: "", isAudible: true, label: source?.label, artLook: source?.artLook)
+    }
+
+    /// Two boards say words in the same language: one board's labels are
+    /// right on the other. Compared by language, not region (`ny-MW` and `ny`
+    /// both say Chichewa); every English board counts as one.
+    static func sharesLanguage(_ a: BlasterScene, _ b: BlasterScene) -> Bool {
+        BoardLanguage.clipLanguage(a.languageRaw) == BoardLanguage.clipLanguage(b.languageRaw)
     }
 
     /// Pack chips get a dedicated, visually-prominent row above the word classes
@@ -811,7 +835,7 @@ struct TilePickerView: View {
                     }
                 }
 
-                Text(tile.displayName)
+                Text(tile.name(label: sourceCells[tile.key]?.label))
                     .font(.system(size: 10, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)

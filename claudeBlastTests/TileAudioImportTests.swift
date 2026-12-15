@@ -51,15 +51,114 @@ struct TileAudioImportTests {
 
     // MARK: - Which clip plays
 
-    @Test func boardVoiceWinsThenNewestInLanguage() {
+    /// A1 (2026-12-15) replaced build 16's "else the newest clip in the
+    /// language", which is how one therapist's recordings played on every
+    /// English board. The chain is the board's voice, the child's Recorded
+    /// Voice, a universal clip, then speech.
+    @Test func boardVoiceThenRecordedVoiceThenUniversal() {
         let context = context()
         TileAudioVariant.upsert(tileKey: "eat", languageRaw: "ny", voiceKey: "ny:a", audioData: clip(1), context: context)
-        let b = TileAudioVariant.upsert(tileKey: "eat", languageRaw: "ny", voiceKey: "ny:b", audioData: clip(2), context: context)
-        b.modified = .distantPast
+        TileAudioVariant.upsert(tileKey: "eat", languageRaw: "ny", voiceKey: "ny:b", audioData: clip(2), context: context)
         #expect(TileAudioVariant.clip(for: "eat", language: "ny", voice: "ny:b", context: context) == clip(2))
-        #expect(TileAudioVariant.clip(for: "eat", language: "ny", voice: "", context: context) == clip(1),
-                "no voice: the newest clip in the language")
-        #expect(TileAudioVariant.clip(for: "eat", language: "ny", voice: "ny:gone", context: context) == clip(1))
+        #expect(TileAudioVariant.clip(for: "eat", language: "ny", voice: "", context: context) == nil,
+                "another voice never plays by accident")
+        #expect(TileAudioVariant.clip(for: "eat", language: "ny", voice: "ny:gone", fallbackVoice: "ny:a",
+                                      context: context) == clip(1))
+        #expect(TileAudioVariant.clip(for: "eat", language: "ny", voice: "ny:b", fallbackVoice: "ny:a",
+                                      context: context) == clip(2), "the board's own voice wins")
+        TileAudioVariant.upsert(tileKey: "eat", languageRaw: "ny", voiceKey: "", audioData: clip(3), context: context)
+        #expect(TileAudioVariant.clip(for: "eat", language: "ny", voice: "ny:gone", context: context) == clip(3))
+    }
+
+    /// Montana: an SLP's sung clips on her gestalt board stay hers until a
+    /// child's Recorded Voice says otherwise.
+    @Test func herClipsStayOnHerBoardUntilChosen() {
+        let context = context()
+        TileAudioVariant.upsert(tileKey: "eat", languageRaw: "", voiceKey: "en:slp-1", audioData: clip(4), context: context)
+        #expect(TileAudioVariant.clip(for: "eat", language: "", voice: "", context: context) == nil,
+                "BlasterAI 60 stays speech")
+        #expect(TileAudioVariant.clip(for: "eat", language: "", voice: "en:slp-1", context: context) == clip(4))
+        #expect(TileAudioVariant.clip(for: "eat", language: "", voice: "", fallbackVoice: "en:slp-1",
+                                      context: context) == clip(4))
+    }
+
+    @Test func voicesListsNamedVoicesWithCounts() {
+        let context = context()
+        TileAudioVariant.upsert(tileKey: "eat", languageRaw: "ny", voiceKey: "ny:a", audioData: clip(1), context: context)
+        TileAudioVariant.upsert(tileKey: "more", languageRaw: "ny", voiceKey: "ny:a", audioData: clip(1), context: context)
+        TileAudioVariant.upsert(tileKey: "eat", languageRaw: "ny", voiceKey: "", audioData: clip(1), context: context)
+        #expect(TileAudioVariant.voices(context: context)
+                == [TileAudioVariant.Voice(voiceKey: "ny:a", language: "ny", count: 2)])
+    }
+
+    @Test func voicelessClipsFromABoardLandUnderItsVoice() throws {
+        let context = context()
+        var json = try JSONSerialization.jsonObject(with: try board(marker: 5, voice: "")) as! [String: Any]
+        json.removeValue(forKey: "voice")
+        var tiles = json["tiles"] as! [[String: Any]]
+        var audio = tiles[0]["audio"] as! [[String: Any]]
+        audio[0]["voiceKey"] = ""
+        tiles[0]["audio"] = audio
+        json["tiles"] = tiles
+        _ = try SceneImporter.importJSON(try JSONSerialization.data(withJSONObject: json), context: context)
+        let derived = SceneImporter.derivedVoice(boardID: boardID)
+        let scene = try #require(try context.fetch(FetchDescriptor<BlasterScene>()).first { $0.sceneID == boardID })
+        #expect(scene.voiceKey == derived)
+        #expect(TileAudioVariant.clip(for: "eat", language: "ny", voice: derived, context: context) == clip(5))
+        #expect(TileAudioVariant.clip(for: "eat", language: "ny", voice: "", context: context) == nil,
+                "not universal")
+    }
+
+    // MARK: - A word speaks as the board it came from
+
+    @Test func aMountedBoardBringsItsLanguageAndVoice() {
+        #expect(SpeechSource.of(language: "ny-MW", voice: "ny:a") == SpeechSource(language: "ny-MW", voice: "ny:a"))
+        #expect(SpeechSource.of(language: "", voice: "en:slp-1") == SpeechSource(language: nil, voice: "en:slp-1"))
+        #expect(SpeechSource.of(language: "", voice: "") == nil, "a Me page brings nothing")
+        let stamped = BoardLanguage.stampingSpeech([TileEntry(key: "dress"), .spacer()],
+                                                   source: SpeechSource(language: "ny-MW", voice: nil))
+        #expect(stamped[0].speechSource?.language == "ny-MW")
+        #expect(stamped[1].speechSource == nil)
+    }
+
+    @Test func aStampedSourceNeverReachesAFile() throws {
+        var entry = TileEntry(key: "dress")
+        entry.speechSource = SpeechSource(language: "ny-MW", voice: "ny:a")
+        let decoded = try JSONDecoder().decode(TileEntry.self, from: try JSONEncoder().encode(entry))
+        #expect(decoded.speechSource == nil)
+    }
+
+    // MARK: - Copying words between boards
+
+    /// A word picked from a Chichewa board's page onto another Chichewa board
+    /// keeps the cell's label and look: the word itself only knows "dress".
+    @Test func aWordCopiedBetweenSameLanguageBoardsKeepsItsLabel() {
+        let ny = BlasterScene(name: "NY"); ny.languageRaw = "ny"
+        let mine = BlasterScene(name: "Mine"); mine.languageRaw = "ny-MW"
+        let en = BlasterScene(name: "EN")
+        #expect(TilePickerView.sharesLanguage(ny, mine))
+        #expect(!TilePickerView.sharesLanguage(ny, en))
+        let cell = TileEntry(key: "dress", label: "diresi", artLook: "MW")
+        let placed = TilePickerView.placement(key: "dress", from: cell)
+        #expect(placed.label == "diresi" && placed.artLook == "MW" && placed.isAudible)
+        #expect(TilePickerView.placement(key: "dress", from: nil).label == nil)
+    }
+
+    @Test func voicesAreListedWithoutLoadingClips() {
+        let context = context()
+        TileAudioVariant.upsert(tileKey: "eat", languageRaw: "ny", voiceKey: "ny:a", audioData: clip(1), context: context)
+        #expect(TileAudioVariant.voices(context: context).map(\.voiceKey) == ["ny:a"])
+    }
+
+    /// Women of Malawi (ny-MW) mounted on an en-MW host: its words are said in
+    /// Chichewa, the host's in English, and the run breaks between them.
+    @Test func aLineBreaksWhereTheLanguageChanges() {
+        let segments = SpokenSegment.segments([
+            (key: "i", text: "I", language: nil),
+            (key: "like", text: "like", language: nil),
+            (key: "dress", text: "diresi", language: "ny-MW"),
+        ]) { _, _ in nil }
+        #expect(segments == [.text("I like"), .speech("diresi", language: "ny-MW")])
     }
 
     @Test func englishBoardKeepsTTSWhenOnlyAChichewaClipExists() {

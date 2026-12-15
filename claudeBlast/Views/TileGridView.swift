@@ -256,7 +256,16 @@ struct TileGridView: View {
         // else — on a mounted topic — the topic's board's. Cells left nil
         // follow this board (`TileImageResolver.look`).
         page.tiles = BoardLanguage.stamping(page.tiles, pageLook: page.artLook ?? mountedLook(key))
+        // And speaks as the topic's board: its language and recorded voice.
+        page.tiles = BoardLanguage.stampingSpeech(page.tiles, source: mountedSpeech(key))
         return page
+    }
+
+    /// Who a mounted board's page speaks as, by page key; nil for this
+    /// board's own pages and BlasterAI 60's.
+    private func mountedSpeech(_ key: String) -> SpeechSource? {
+        guard let id = TileToken.scenePageKey(key)?.sceneID, let owner = mountedScene(id) else { return nil }
+        return SpeechSource.of(language: owner.languageRaw, voice: owner.voiceKey)
     }
 
     /// The look a mounted board's page brings, by page key; nil for this
@@ -274,8 +283,10 @@ struct TileGridView: View {
         if let source = TileToken.scenePageKey(link) {
             guard let owner = mountedScene(source.sceneID),
                   let page = owner.visiblePages.first(where: { $0.key == source.page }) else { return [] }
-            return BoardLanguage.stamping(page.tiles,
-                                          pageLook: page.artLook ?? BoardLanguage.mountedLook(owner.languageRaw))
+            return BoardLanguage.stampingSpeech(
+                BoardLanguage.stamping(page.tiles,
+                                       pageLook: page.artLook ?? BoardLanguage.mountedLook(owner.languageRaw)),
+                source: SpeechSource.of(language: owner.languageRaw, voice: owner.voiceKey))
         }
         guard let systemKey = TileToken.systemPageKey(link) else { return [] }
         let pages = board.isDefault ? board.visiblePages
@@ -1591,13 +1602,13 @@ struct TileGridView: View {
             // Speak the word on tap. Always in single-word mode (the word IS the
             // communication); in sentence mode only when the preview is enabled.
             if tileSpeechEnabled || engine.interactionMode == .singleWord {
-                engine.speakTile(tile.spoken(label: entry.label), key: tile.key)
+                engine.speakTile(tile.spoken(label: entry.label), key: tile.key, source: entry.speechSource)
             }
             // Universal: a grid tap adds, never deletes. The engine appends to
             // the FIFO strip (single-word, duplicates allowed) or to the active
             // group (sentence, no-op if the tile is already present). Removal is
             // a tray-chip tap.
-            engine.addTile(tile, label: entry.label)
+            engine.addTile(tile, label: entry.label, source: entry.speechSource)
             if recorder.state == .recording {
                 if isAudibleNavTile {
                     recorder.recordAudibleNavigate(pageKey: resolvedLink)

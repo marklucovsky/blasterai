@@ -83,7 +83,8 @@ final class BlasterScene {
     var isEnglish: Bool { BoardLanguage.isEnglish(languageRaw) }
 
     /// The recorded voice this board plays (`TileAudioVariant.voiceKey`), such
-    /// as `ny:tts-1`. Empty takes the newest clip in the board's language.
+    /// as `ny:tts-1`. Empty plays the child's Recorded Voice, else universal
+    /// clips, else speech (`TileAudioVariant.clip`, design-recorded-audio §12).
     /// Set by the board file; no picker yet. Added after promotion: deploy to
     /// Production first. See docs/design-recorded-audio.md.
     var voiceKey: String = ""

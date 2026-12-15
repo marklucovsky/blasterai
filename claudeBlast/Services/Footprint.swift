@@ -24,14 +24,15 @@ enum Footprint {
     /// gone. Nothing is deleted.
     ///
     /// - A picture goes unless a remaining board shows that word in that look.
-    /// - A clip goes unless a remaining board places that word in that
-    ///   language, or its voice is `keepVoice` (the device's Fallback Voice).
-    ///   Language rather than voice because playback still falls back to any
-    ///   voice in the language; A1 narrows this to the voice.
+    /// - A clip goes unless it would still play: a remaining board places
+    ///   that word in that language and names its voice (or the clip is
+    ///   universal), or its voice is one in `keepVoices` — every profile's
+    ///   Recorded Voice when nil. A1: playback no longer falls back to "any
+    ///   voice in the language", so neither does this.
     /// - A word goes unless it is bundled, on a remaining board, or the
     ///   picture alias of a word that stays.
     @MainActor
-    static func plan(owner: String, removing: [BlasterScene], keepVoice: String? = nil,
+    static func plan(owner: String, removing: [BlasterScene], keepVoices: Set<String>? = nil,
                      context: ModelContext) -> FootprintPlan {
         var plan = FootprintPlan(owner: owner)
         guard !owner.isEmpty else { return plan }
@@ -74,12 +75,20 @@ enum Footprint {
             !(looksByArtKey[variant.tileKey]?.contains(variant.lookRaw) ?? false)
         }
 
+        // Clips: filed under the word's own key. The child's Recorded Voice
+        // plays on every board, so its clips stay while any profile chose it.
+        let kept = (keepVoices ?? Set(((try? context.fetch(FetchDescriptor<ChildProfile>())) ?? [])
+            .map(\.recordedVoiceKey))).subtracting([""])
         // Clips: filed under the word's own key.
         plan.clips = ((try? context.fetch(FetchDescriptor<TileAudioVariant>(predicate: #Predicate {
             $0.sourceID == owner
         }))) ?? []).filter { clip in
-            if let keepVoice, !keepVoice.isEmpty, clip.voiceKey == keepVoice { return false }
-            return !(usage.languagesByKey[clip.tileKey]?.contains(clip.languageRaw) ?? false)
+            if kept.contains(clip.voiceKey) { return false }
+            if clip.voiceKey.isEmpty {
+                return !(usage.languagesByKey[clip.tileKey]?.contains(clip.languageRaw) ?? false)
+            }
+            let spoken = BoardUsage.SpokenVoice(language: clip.languageRaw, voice: clip.voiceKey)
+            return !(usage.voicesByKey[clip.tileKey]?.contains(spoken) ?? false)
         }
         return plan
     }
@@ -88,12 +97,12 @@ enum Footprint {
     /// carried templates that go with it): each board's own rows, judged
     /// against the boards that stay. A row two of them claim is counted once.
     @MainActor
-    static func plan(removing scenes: [BlasterScene], keepVoice: String? = nil,
+    static func plan(removing scenes: [BlasterScene], keepVoices: Set<String>? = nil,
                      context: ModelContext) -> FootprintPlan {
         var merged = FootprintPlan(owner: "")
         var seen = Set<PersistentIdentifier>()
         for owner in Set(scenes.map(\.sceneID)) where !owner.isEmpty {
-            let one = plan(owner: owner, removing: scenes, keepVoice: keepVoice, context: context)
+            let one = plan(owner: owner, removing: scenes, keepVoices: keepVoices, context: context)
             merged.tiles += one.tiles.filter { seen.insert($0.persistentModelID).inserted }
             merged.art += one.art.filter { seen.insert($0.persistentModelID).inserted }
             merged.clips += one.clips.filter { seen.insert($0.persistentModelID).inserted }

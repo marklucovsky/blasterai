@@ -85,18 +85,53 @@ extension TileAudioVariant {
         return clip
     }
 
-    /// The clip to play for a word on a board in `language` with voice `voice`:
-    /// that voice's clip, else the newest clip in the language, else nil (TTS).
+    /// The clip to play for a word, spoken as the board it came from.
+    ///
+    /// In order: that board's voice, then the child's Recorded Voice
+    /// (`ChildProfile.recordedVoiceKey`), then a universal clip (no voice),
+    /// else nil — speech. All within the board's clip language. A clip in
+    /// any other voice never plays: build 16 fell back to "the newest clip in
+    /// the language", which is how one therapist's recordings ended up on
+    /// every English board. docs/design-recorded-audio.md §12.
     ///
     /// Fetched on every call rather than cached: one indexed fetch per tap is
     /// cheap, and with no cache there is nothing to invalidate after an import.
     static func clip(for tileKey: String, language: String, voice: String,
-                     context: ModelContext) -> Data? {
+                     fallbackVoice: String = "", context: ModelContext) -> Data? {
         let rows = (try? context.fetch(FetchDescriptor<TileAudioVariant>(predicate: #Predicate {
             $0.tileKey == tileKey && $0.languageRaw == language
         }))) ?? []
         let usable = rows.filter { !$0.audioData.isEmpty }
-        if let exact = usable.first(where: { $0.voiceKey == voice }) { return exact.audioData }
-        return usable.max(by: { $0.modified < $1.modified })?.audioData
+        for wanted in [voice, fallbackVoice] where !wanted.isEmpty {
+            if let hit = usable.first(where: { $0.voiceKey == wanted }) { return hit.audioData }
+        }
+        return usable.first(where: { $0.voiceKey.isEmpty })?.audioData
+    }
+
+    /// A voice that has recordings on this device: what the Recorded Voice
+    /// setting offers.
+    struct Voice: Identifiable, Equatable {
+        let voiceKey: String
+        let language: String
+        let count: Int
+        var id: String { voiceKey + "\u{1}" + language }
+    }
+
+    /// Every named voice with clips here, most clips first. Universal clips
+    /// (no voice) are left out: they always play and need no choosing.
+    static func voices(context: ModelContext) -> [Voice] {
+        let rows = (try? context.fetch(FetchDescriptor<TileAudioVariant>())) ?? []
+        var counts: [String: (language: String, count: Int)] = [:]
+        // Not `audioData`: it is external storage, and reading it to count
+        // would load every recording on the device.
+        for row in rows where !row.voiceKey.isEmpty {
+            let id = row.voiceKey + "\u{1}" + row.languageRaw
+            counts[id] = (row.languageRaw, (counts[id]?.count ?? 0) + 1)
+        }
+        return counts.map { id, value in
+            Voice(voiceKey: String(id.split(separator: "\u{1}", omittingEmptySubsequences: false)[0]),
+                  language: value.language, count: value.count)
+        }
+        .sorted { $0.count != $1.count ? $0.count > $1.count : $0.voiceKey < $1.voiceKey }
     }
 }

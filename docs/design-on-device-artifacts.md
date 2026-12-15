@@ -138,7 +138,7 @@ A device shows the overlay of its installed packs. The base is `sys:universal`, 
 | --- | --- |
 | Picture | Photo override → board spec (cell look → page look → board look) → the look from the board's kit → the universal look |
 | Label | Local rename → the cell's own label → the kit's localization → universal (English) |
-| Clip | Board voice → Fallback Voice → universal → speech; a local recording wins its slot |
+| Clip | The voice of the board the word came from → the child's Recorded Voice → universal → speech; a local recording wins its slot (A1) |
 | Word | Union of `sys:universal` and every installed kit; one key is one concept |
 
 **Manifests and lifetime.** Each installed kit has a manifest: id, version, `extends`, source, and the rows it provides. Install writes the manifest and its rows, stamped `kit:<id>`. Update (same id, higher version) replaces rows the kit owns and keeps local ones. Uninstall warns with the boards that depend on the kit, then removes its rows that no remaining kit or board provides. Kits are account-wide like boards, so uninstall asks first.
@@ -214,7 +214,7 @@ L2 made rules 1–3, 5 and 6 real for boards and import undo. Rule 4 (kit uninst
 `Footprint.plan(owner:removing:keepVoice:)` lists the rows an owner brought that the remaining boards do not use; `Footprint.apply` deletes them one object at a time, so the deletes sync. `BoardUsage` is the one walk over a board's pages, row and covers, at every reveal level; `SceneExporter` uses it too.
 
 - **A picture** goes unless a remaining board shows that word (through its picture alias) in that look.
-- **A clip** goes unless a remaining board places that word in that language, or its voice is the kept voice. Judged by language, not voice, because playback falls back to any voice in the language. A1 passes the Fallback Voice as `keepVoice`.
+- **A clip** goes unless it would still play: a remaining board places that word in that language and names its voice (a universal clip only needs the language), or its voice is a profile's Recorded Voice. A1 narrowed this from "same language", because playback no longer falls back to any voice in the language.
 - **A word** goes unless it is bundled, on a remaining board, the picture alias of a word that stays, or has a picture made on this device.
 - Cached sentences that use a removed word go with it.
 - A row with another owner, or `""`, is never touched.

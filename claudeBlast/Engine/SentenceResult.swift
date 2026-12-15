@@ -7,6 +7,24 @@
 
 import Foundation
 
+/// Who a word speaks as: the language and recorded voice of the board its
+/// page came from, when that is not the board on screen — a topic mounted in
+/// My Topics or a Me page, or words inlined from one. Nil at a field inherits
+/// the active board's. A word speaks as the board it came from, the way it
+/// already draws in that board's look (`BoardLanguage.mountedLook`).
+/// docs/design-recorded-audio.md §12.
+struct SpeechSource: Sendable, Hashable {
+    var language: String?
+    var voice: String?
+
+    /// The source a mounted board brings: its language when it names one,
+    /// its voice when it has one; nil when it brings neither (a Me page).
+    static func of(language raw: String, voice: String) -> SpeechSource? {
+        let source = SpeechSource(language: raw.isEmpty ? nil : raw, voice: voice.isEmpty ? nil : voice)
+        return source.language == nil && source.voice == nil ? nil : source
+    }
+}
+
 struct TileSelection: Sendable, Equatable, Hashable {
     let key: String
     /// What is spoken, and what the sentence prompt reads (`TileModel.spoken`).
@@ -24,6 +42,9 @@ struct TileSelection: Sendable, Equatable, Hashable {
     /// tray would quietly paint the chip a different color from the tile the
     /// child just pressed.
     let partOfSpeech: PartOfSpeech?
+
+    /// The board this word speaks as, when not the active one.
+    var source: SpeechSource?
 
     init(key: String, value: String, wordClass: String, partOfSpeech: PartOfSpeech? = nil,
          name: String? = nil) {

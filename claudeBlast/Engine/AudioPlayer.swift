@@ -14,7 +14,11 @@ import AVFoundation
 /// One piece of a spoken strip: a recorded clip, or a run of words for TTS.
 enum SpokenSegment: Equatable {
     case clip(Data)
+    /// Speech in the active board's language.
     case text(String)
+    /// Speech in another board's language: a word from a mounted topic
+    /// (`SpeechSource`), read by a voice for that language or not at all.
+    case speech(String, language: String)
 }
 
 @MainActor
@@ -77,18 +81,31 @@ extension SpokenSegment {
     /// chopped up. `words` are (key, already-normalised text).
     static func segments(_ words: [(key: String, text: String)],
                          clip: (String) -> Data?) -> [SpokenSegment] {
+        segments(words.map { (key: $0.key, text: $0.text, language: String?.none) }) { key, _ in clip(key) }
+    }
+
+    /// The same, for words that may speak as another board: a run breaks
+    /// where the language changes, and a run in another board's language
+    /// (`language` non-nil) is a `.speech` segment.
+    static func segments(_ words: [(key: String, text: String, language: String?)],
+                         clip: (String, Int) -> Data?) -> [SpokenSegment] {
         var out: [SpokenSegment] = []
         var run: [String] = []
+        var runLanguage: String?
         func flush() {
             let text = run.joined(separator: " ").trimmingCharacters(in: .whitespaces)
-            if !text.isEmpty { out.append(.text(text)) }
+            if !text.isEmpty {
+                out.append(runLanguage.map { .speech(text, language: $0) } ?? .text(text))
+            }
             run = []
         }
-        for word in words {
-            if let data = clip(word.key) {
+        for (index, word) in words.enumerated() {
+            if let data = clip(word.key, index) {
                 flush()
                 out.append(.clip(data))
             } else {
+                if !run.isEmpty, runLanguage != word.language { flush() }
+                runLanguage = word.language
                 run.append(word.text)
             }
         }
