@@ -81,6 +81,7 @@ enum CloudKitSchemaExerciser {
         "ChildProfile",
         "ReceivedPack",
         "TileAudioVariant",
+        "Kit",
     ]
 
     /// The types nothing but this probe creates, in practice.
@@ -101,6 +102,7 @@ enum CloudKitSchemaExerciser {
         "RecordedScript",
         "ReceivedPack",
         "TileAudioVariant",
+        "Kit",
     ]
 
     struct Result {
@@ -180,6 +182,7 @@ enum CloudKitSchemaExerciser {
             scene.designedFor = marker
             scene.languageRaw = marker
             scene.voiceKey = marker
+            scene.kitIDsRaw = marker
             scene.templateID = marker
             scene.isTemplate = true
             scene.isCarriedTemplate = true
@@ -250,6 +253,17 @@ enum CloudKitSchemaExerciser {
                                     context: context)
         }
 
+        step("Kit") {
+            // Every field non-empty, so each one reaches the schema.
+            let kit = Kit(kitID: marker, kind: .look, version: "1.0.0", name: marker,
+                          language: "ny", look: "MW", extends: marker, reviewed: true,
+                          authorName: marker, voice: marker,
+                          labels: KitLabelTable(words: [marker: KitWordLabel(label: marker, says: marker)]))
+            context.insert(kit)
+            try context.save()
+            kit.version = "1.0.1"
+        }
+
         try? context.save()
         return result
     }
@@ -276,6 +290,7 @@ enum CloudKitSchemaExerciser {
         purge(ChildProfile.self) { $0.displayName == marker }
         purge(ReceivedPack.self) { $0.slug == marker }
         purge(TileAudioVariant.self) { $0.tileKey.hasPrefix(marker) }
+        purge(Kit.self) { $0.kitID == marker }
         try? context.save()
     }
 }

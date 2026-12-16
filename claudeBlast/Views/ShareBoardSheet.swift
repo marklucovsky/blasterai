@@ -696,6 +696,7 @@ struct ShareBoardSheet: View {
                                                      options: printOptions,
                                                      imageSet: imageResolver.activeSet,
                                                      resolver: imageResolver,
+                                                     kitLabels: KitLabels.load(context: modelContext),
                                                      progress: note)
         return try ExportedFile.write(data, named: "\(subject.basename).pdf")
     }
@@ -707,6 +708,7 @@ struct ShareBoardSheet: View {
                                                   systemPages: levels.systemPages,
                                                   systemHomePageKey: levels.systemHomePageKey,
                                                   inheritedNavBar: levels.inheritedNavBar,
+                                                  kitLabels: KitLabels.load(context: modelContext),
                                                   imageSet: imageResolver.activeSet,
                                                   resolver: imageResolver,
                                                   basename: subject.basename,

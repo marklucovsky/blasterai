@@ -13,6 +13,8 @@ import os
 struct SceneEditorView: View {
     @Bindable var scene: BlasterScene
     @Query(sort: \TileModel.key) private var allTiles: [TileModel]
+    /// Installed kits, for the board's Kits row.
+    @Query(sort: \Kit.name) private var installedKits: [Kit]
     @Environment(\.modelContext) private var modelContext
     @Environment(TileImageResolver.self) private var imageResolver
     @Environment(SceneArtCoordinator.self) private var sceneArtCoordinator
@@ -186,8 +188,10 @@ struct SceneEditorView: View {
     private var recordedVoiceRow: some View {
         let language = BoardLanguage.clipLanguage(scene.languageRaw)
         let voices = recordedVoices.filter { $0.language == language }
+        let kitVoice = scene.voiceKey.isEmpty ? scene.speakingVoice(kits: installedKits) : ""
         Picker("Recorded Voice", selection: $scene.voiceKey) {
-            Text(RecordedVoicePicker.name(of: "")).tag("")
+            // With none of its own, the board speaks in its kit's voice.
+            Text(kitVoice.isEmpty ? RecordedVoicePicker.name(of: "") : "From Kit (\(kitVoice))").tag("")
             ForEach(voices) { voice in
                 Text("\(voice.voiceKey) (\(voice.count))").tag(voice.voiceKey)
             }
@@ -197,6 +201,65 @@ struct SceneEditorView: View {
         }
         .disabled(scene.isDefault || scene.isSystemOwned)
         .task { recordedVoices = TileAudioVariant.voices(context: modelContext) }
+    }
+
+    /// The kits this board depends on (`BlasterScene.kitIDs`), one toggle
+    /// per installed kit. Labels come from a language kit in the board's
+    /// language; pictures from any kit whose look the board shows. A kit the
+    /// board lists that is not installed stays listed, marked missing.
+    @ViewBuilder
+    private var kitsRows: some View {
+        if !installedKits.isEmpty || !scene.kitIDs.isEmpty {
+            NavigationLink {
+                List {
+                    Section {
+                        ForEach(installedKits) { kit in
+                            Toggle(isOn: Binding(
+                                get: { scene.kitIDs.contains(kit.kitID) },
+                                set: { on in
+                                    var ids = scene.kitIDs
+                                    if on { ids.append(kit.kitID) } else { ids.removeAll { $0 == kit.kitID } }
+                                    scene.kitIDs = ids
+                                    try? modelContext.save()
+                                })) {
+                                VStack(alignment: .leading) {
+                                    Text(kit.name)
+                                    Text(kitDetail(kit)).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        ForEach(scene.kitIDs.filter { id in !installedKits.contains { $0.kitID == id } }, id: \.self) { id in
+                            LabeledContent(id, value: "Not installed")
+                        }
+                    } footer: {
+                        Text("A word shows the label of the first kit here in the board's language. Pictures follow the board's look.")
+                    }
+                }
+                .navigationTitle("Kits")
+            } label: {
+                LabeledContent("Kits", value: scene.kitIDs.isEmpty ? "None"
+                               : scene.kitIDs.map { id in installedKits.first { $0.kitID == id }?.name ?? id }
+                                   .joined(separator: ", "))
+            }
+            .disabled(scene.isDefault || scene.isSystemOwned)
+        }
+    }
+
+    private func kitDetail(_ kit: Kit) -> String {
+        switch kit.kind {
+        case .language:
+            let applies = BoardLanguage.base(kit.language) == BoardLanguage.base(scene.languageRaw)
+            return "\(BoardLanguage.displayName(kit.language)) labels"
+                + (applies ? "" : " (not this board's language: pictures only)")
+        case .look:
+            return "\(BoardLanguage.lookName(kit.look)) pictures"
+        }
+    }
+
+    /// When the board takes a language an installed kit provides, it takes
+    /// that kit too, the way it would by hand.
+    private func adoptKit(forLanguage raw: String) {
+        KitInstaller.adoptLanguageKit(for: scene, context: modelContext)
     }
 
     @ViewBuilder
@@ -805,7 +868,9 @@ struct SceneEditorView: View {
                             Text(BoardLanguage.displayName(scene.languageRaw)).tag(scene.languageRaw)
                         }
                     }
+                    .onChange(of: scene.languageRaw) { _, raw in adoptKit(forLanguage: raw) }
                     recordedVoiceRow
+                    kitsRows
                     levelsRows
                     templateRows
                     navigationBarRows

@@ -206,13 +206,17 @@ enum SceneImporter {
     /// Write a word's incoming clips under the import rule (see step 4). A
     /// clip with no voice, from a board with an id, is filed under the
     /// board's derived voice; only a file with no id brings universal clips.
+    ///
+    /// A kit passes `deriveVoice: false`: it is the deliberate route for
+    /// universal clips (§12), so its voiceless clips stay universal.
     static func applyAudio(_ clips: [ExportableTileAudio], to tileKey: String, source: String,
-                           mayReplace: Bool, context: ModelContext) {
+                           mayReplace: Bool, deriveVoice: Bool = true, context: ModelContext) {
         for clip in clips {
             guard let data = Data(base64Encoded: clip.audioData), !data.isEmpty,
                   data.count <= TileAudioVariant.maxClipSize else { continue }
             let language = clip.language.trimmingCharacters(in: .whitespacesAndNewlines)
-            let voiceKey = clip.voiceKey.isEmpty && !source.isEmpty ? derivedVoice(boardID: source) : clip.voiceKey
+            let voiceKey = clip.voiceKey.isEmpty && !source.isEmpty && deriveVoice
+                ? derivedVoice(boardID: source) : clip.voiceKey
             let held = TileAudioVariant.held(tileKey: tileKey, languageRaw: language,
                                              voiceKey: voiceKey, context: context)
             if let held {
@@ -612,6 +616,7 @@ enum SceneImporter {
             s.designedFor = incomingDesignedFor
             s.languageRaw = incomingLanguage
             s.voiceKey = incomingVoice
+            s.kitIDs = exportable.kits ?? []
             applyLevels(s, takeFileLevel: takeFileLevel)
             applyTemplateFields(s)
         }
@@ -649,6 +654,7 @@ enum SceneImporter {
                 fork.designedFor = incomingDesignedFor
                 fork.languageRaw = incomingLanguage
                 fork.voiceKey = incomingVoice
+                fork.kitIDs = exportable.kits ?? []
                 applyLevels(fork)
                 // A fork is a new scene: built on the same template, but not
                 // one itself (its id is not the one others are built on).
@@ -684,6 +690,7 @@ enum SceneImporter {
             newScene.designedFor = incomingDesignedFor
             newScene.languageRaw = incomingLanguage
             newScene.voiceKey = incomingVoice
+            newScene.kitIDs = exportable.kits ?? []
             applyLevels(newScene)
             applyTemplateFields(newScene)
             newScene.importedContentHash = newScene.contentHash

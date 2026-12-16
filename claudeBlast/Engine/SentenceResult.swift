@@ -61,9 +61,12 @@ struct TileSelection: Sendable, Equatable, Hashable {
 
     /// `label` is the placement's own name for the word, when the page gives
     /// it one (`TileEntry.label`).
-    init(from tile: TileModel, label: String? = nil) {
+    ///
+    /// `says`, from a kit's label table, is what that label speaks when it
+    /// differs from the label itself.
+    init(from tile: TileModel, label: String? = nil, says: String? = nil) {
         self.key = tile.key
-        self.value = tile.spoken(label: label)
+        self.value = says ?? tile.spoken(label: label)
         self.name = tile.name(label: label)
         self.wordClass = tile.wordClass
         self.partOfSpeech = tile.resolvedPartOfSpeech

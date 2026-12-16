@@ -195,7 +195,7 @@ enum BootstrapLoader {
         MetricEvent.self, SentenceCache.self, BlasterScene.self,
         TileArtVariant.self, TileAudioVariant.self, TileModel.self,
         LoggedUtterance.self, LoggedNavigation.self, RecordedScript.self,
-        ReceivedPack.self, ChildProfile.self, DeviceProfile.self,
+        ReceivedPack.self, Kit.self, ChildProfile.self, DeviceProfile.self,
         // Device-local diagnostics, describing data the wipe destroys.
         APIUsageEvent.self, CompactionRun.self,
     ]

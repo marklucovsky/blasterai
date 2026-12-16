@@ -644,16 +644,20 @@ enum BoardPDFRenderer {
                        options: BoardPrintOptions,
                        imageSet: ImageSetID,
                        resolver: TileImageResolver,
+                       kitLabels: KitLabels = KitLabels(),
                        progress: @MainActor (Int, Int) -> Void = { _, _ in }) async throws -> Data {
         let images = PrintImageCache(resolver: resolver)
         // Every cell carries the look it draws from, as on the board: its own,
-        // else its page's, else the board's.
+        // else its page's, else the board's. And its kit label, and every page
+        // its kit title (docs/design-localization-packs.md).
         let boardLook = BoardLanguage.look(scene.languageRaw)
-        let pages = pages.map { page in
+        let pages = kitLabels.titled(pages, board: scene).map { page in
             var page = page
-            page.tiles = BoardLanguage.stamping(page.tiles, pageLook: page.artLook ?? boardLook)
+            page.tiles = kitLabels.stamping(BoardLanguage.stamping(page.tiles, pageLook: page.artLook ?? boardLook),
+                                            board: scene)
             return page
         }
+        let inheritedNavBar = inheritedNavBar.map { kitLabels.stamping($0, board: scene) }
         let layout = SheetLayout.compute(paper: options.paper,
                                          orientation: options.orientation,
                                          columns: options.resolvedColumns,
@@ -673,10 +677,11 @@ enum BoardPDFRenderer {
             rowPages.contains($0.link) || (BoardChrome.inherits(scene) && printed.contains($0.link))
         }
         let walked = BoardPagination.boardOrder(pages, homeKey: scene.homePageKey, roots: roots,
-                                                label: { entry in tileLookup[entry.key]?.name(label: entry.label) ?? entry.label })
+                                                label: { entry in tileLookup[entry.key]?.name(label: entry.shownLabel) ?? entry.shownLabel })
         let visible = BoardPagination.filtered(walked, filter: options.filter, tileLookup: tileLookup)
         let chrome = options.matchesScreenLayout && BoardChrome.inherits(scene)
-            ? Array(BoardChrome.row(for: scene, level: scene.effectiveRevealLevel, inherited: inheritedNavBar)
+            ? Array(kitLabels.stamping(BoardChrome.row(for: scene, level: scene.effectiveRevealLevel,
+                                                       inherited: inheritedNavBar), board: scene)
                 .prefix(options.resolvedColumns))
             : []
         let sheets = BoardPagination.paginate(visible, perSheet: layout.perSheet, chrome: chrome,
@@ -852,8 +857,8 @@ enum BoardPDFRenderer {
         // and for a good reason: a finger resting on the tile covers the picture
         // and not the word.
         // The placement's own name beats the word's (`TileModel.name(label:)`).
-        let label = tile?.name(label: entry.label)
-            ?? entry.label.flatMap { $0.isEmpty ? nil : $0 }
+        let label = tile?.name(label: entry.shownLabel)
+            ?? entry.shownLabel.flatMap { $0.isEmpty ? nil : $0 }
             ?? PageNaming.displayName(entry.key)
         // Shrink to fit before truncating, exactly as `TileView` does on screen
         // with `minimumScaleFactor(0.6)`, and for the same reason — a whole word

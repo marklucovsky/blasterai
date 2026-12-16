@@ -46,6 +46,7 @@ enum CloudKitDedupReconciler {
         deleted += dedupeArtVariants(context)
         deleted += dedupeAudioVariants(context)
         deleted += dedupeReceivedPacks(context)
+        deleted += dedupeKits(context)
         deleted += dedupeSentenceCache(context)
 
         changed = enforceSingleActiveScene(context) || changed
@@ -196,6 +197,18 @@ enum CloudKitDedupReconciler {
         return collapse(packs, context: context,
                         keyOf: { $0.packID.isEmpty ? nil : $0.packID }) { a, b in
             if a.received != b.received { return a.received > b.received }
+            return a.id < b.id
+        }.deleted.count
+    }
+
+    /// Collapse duplicate kits by `kitID`: two devices that each installed the
+    /// kit before syncing. Keep the highest version, then the latest install.
+    private static func dedupeKits(_ context: ModelContext) -> Int {
+        guard let kits = try? context.fetch(FetchDescriptor<Kit>()) else { return 0 }
+        return collapse(kits, context: context,
+                        keyOf: { $0.kitID.isEmpty ? nil : $0.kitID }) { a, b in
+            if a.version != b.version { return Kit.isNewer(a.version, than: b.version) }
+            if a.installed != b.installed { return a.installed > b.installed }
             return a.id < b.id
         }.deleted.count
     }

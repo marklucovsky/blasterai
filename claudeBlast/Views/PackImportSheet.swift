@@ -29,13 +29,14 @@ struct ImportRouteSheet: View {
     /// but a format that reaches here without a case falls through to `.scene`
     /// and reports a parse error about a file that is perfectly fine.
     enum Route: Equatable {
-        case scene, pack, colorway, giftedKey
+        case scene, pack, kit, colorway, giftedKey
     }
 
     static func route(for url: URL) -> Route {
         switch url.pathExtension.lowercased() {
         case BlasterSceneFormat.fileExtension, BlasterSceneFormat.legacyFileExtension: return .scene
         case BlasterPackFormat.fileExtension:     return .pack
+        case BlasterKitFormat.fileExtension:      return .kit
         case BlasterColorwayFormat.fileExtension: return .colorway
         case BlasterKeyFormat.fileExtension:      return .giftedKey
         default:                                  return .scene
@@ -45,6 +46,9 @@ struct ImportRouteSheet: View {
     var body: some View {
         switch Self.route(for: url) {
         case .pack:      PackImportSheet(url: url, onDismiss: onDismiss)
+        // A kit adds boards and changes what words say on every board that
+        // depends on it, so it takes the same proof as opening Admin.
+        case .kit:       AdminGate { KitImportSheet(url: url, onDismiss: onDismiss) }
         case .colorway:  ColorwayImportSheet(url: url, onDismiss: onDismiss)
         case .giftedKey:
             // A key costs someone money. On a Patient device a child could tap

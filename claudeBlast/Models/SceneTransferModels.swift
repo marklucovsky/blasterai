@@ -27,6 +27,11 @@ extension UTType {
         exportedAs: "com.claudeblast.pack",
         conformingTo: .json
     )
+
+    static let blasterKit = UTType(
+        exportedAs: "com.claudeblast.kit",
+        conformingTo: .json
+    )
 }
 
 // MARK: - Exchange format constants
@@ -66,6 +71,16 @@ enum BlasterPackFormat {
     static let fileExtension = "blasterpack"
 }
 
+/// The exchange format for a **kit**: a language's labels, looks, clips,
+/// words and default boards, or one look's pictures, installed as a unit
+/// (`KitInstaller`, docs/design-localization-packs.md). Its own extension,
+/// because `.blasterpack` already names vocabulary packs.
+enum BlasterKitFormat {
+    static let mediaType = "application/vnd.claudeblast.kit+json"
+    static let currentVersion = "1.0.0"
+    static let fileExtension = "blasterkit"
+}
+
 /// The file formats Blaster opens.
 ///
 /// One list, because there are **four** places that have to agree — the
@@ -84,6 +99,7 @@ enum BlasterFileFormat {
         BlasterSceneFormat.fileExtension,
         BlasterSceneFormat.legacyFileExtension,
         BlasterPackFormat.fileExtension,
+        BlasterKitFormat.fileExtension,
         BlasterColorwayFormat.fileExtension,
         BlasterKeyFormat.fileExtension,
     ]
@@ -276,6 +292,9 @@ struct ExportableScene: Codable {
     /// The recorded voice the board plays (`BlasterScene.voiceKey`). Absent
     /// when unset; older builds ignore it.
     var voice: String? = nil
+    /// The kits the board depends on, in order (`BlasterScene.kitIDs`).
+    /// Absent when none; older builds ignore it.
+    var kits: [String]? = nil
     /// Graded reveal. The file carries every level's words; `revealLevel` is
     /// the level it opens at — the sharer's current level unless they chose
     /// another when sharing. Both absent when the scene has no levels.
@@ -310,10 +329,53 @@ struct ExportableScene: Codable {
         case comment = "_comment"
         case version, name, description, homePageKey
         case id, slug, sceneVersion, authorName
-        case designedFor, language, voice
+        case designedFor, language, voice, kits
         case revealLevels, revealLevel
         case isTemplate, templateID, modified, templates, includes, topics
         case tiles, pages
+    }
+}
+
+/// A kit's manifest (`kit.json` in the tooling).
+struct ExportableKitManifest: Codable, Equatable {
+    /// `ny-MW`. Rows the kit brings are stamped `kit:<id>`.
+    let id: String
+    /// `KitKind.rawValue`: `language` or `look`.
+    let kind: String
+    let version: String
+    let name: String
+    var language: String? = nil
+    var look: String? = nil
+    var extends: String? = nil
+    var reviewed: Bool? = nil
+    var authorName: String? = nil
+    /// The recorded voice the kit's sounds are in; a board on the kit with
+    /// no voice of its own speaks in it.
+    var voice: String? = nil
+}
+
+/// A `.blasterkit` file.
+///
+/// `tiles` carries what the kit brings for each word: pictures in its look,
+/// clips in its voices, and the definition of a word unique to the language
+/// (`ny-nsima`). `boards` are the kit's own boards, installed system-owned.
+/// A board's cells carry no labels: `labels` is the single source.
+struct ExportableKit: Codable {
+    let type: String
+    var comment: String? = "This is a Blaster AAC language kit. Tap the share icon and choose \"Blaster\" to install it."
+    let version: String
+    let kit: ExportableKitManifest
+    /// Word key → label, and what it says when that differs.
+    var labels: [String: KitWordLabel]? = nil
+    /// Page key → title.
+    var pageTitles: [String: String]? = nil
+    var tiles: [ExportableTile]? = nil
+    var boards: [ExportableScene]? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case type = "@type"
+        case comment = "_comment"
+        case version, kit, labels, pageTitles, tiles, boards
     }
 }
 

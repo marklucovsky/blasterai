@@ -93,8 +93,11 @@ enum WordFinder {
     ///     Searching only the scene's own pages found nothing on them
     ///     (Mark, 2026-11-18: *movie* and *awake* on a one-page copy). Nil
     ///     searches the scene's own pages alone.
+    ///   - kitLabels: the installed kits' labels. A word is also found by the
+    ///     label its cell shows: its own, else its kit's for this board.
     static func find(_ query: String, in scene: BlasterScene,
-                     lookup: [String: TileModel], levels: BoardLevels? = nil) -> [Finding] {
+                     lookup: [String: TileModel], levels: BoardLevels? = nil,
+                     kitLabels: KitLabels = KitLabels()) -> [Finding] {
         let q = normalize(query)
         guard !q.isEmpty else { return [] }
 
@@ -112,8 +115,10 @@ enum WordFinder {
             // A core-board page nothing on this board reaches is not on it.
             if page.isBorrowed && paths[pageKey] == nil { continue }
             for (i, entry) in page.stored.tiles.enumerated() where !entry.isSpacer {
+                let shownLabel = entry.label ?? kitLabels.label(for: entry.key, kitIDs: scene.kitIDs,
+                                                                 language: scene.languageRaw)?.label
                 guard let tile = lookup[entry.key], !tile.isHiddenFromChild,
-                      let rank = rank(of: q, in: tile) else { continue }
+                      let rank = rank(of: q, in: tile, also: [shownLabel].compactMap { $0 }) else { continue }
                 // Above the level is read off the projection, which knows the
                 // dial each board answers to (`BoardLevels`).
                 let shown = i < page.visible.tiles.count ? page.visible.tiles[i] : entry
@@ -129,7 +134,7 @@ enum WordFinder {
                 }
                 let path = paths[pageKey] ?? [pageKey]
                 let finding = Finding(key: entry.key,
-                                      label: tile.name,
+                                      label: tile.name(label: shownLabel),
                                       pageKey: pageKey,
                                       pageTitle: page.title,
                                       path: path,
@@ -241,8 +246,8 @@ enum WordFinder {
 
     /// 0 whole word, 1 a word starting with the query, 2 containing it; nil
     /// for no match.
-    static func rank(of query: String, in tile: TileModel) -> Int? {
-        let terms = Set([tile.displayName, tile.value, tile.key.replacingOccurrences(of: "_", with: " ")]
+    static func rank(of query: String, in tile: TileModel, also labels: [String] = []) -> Int? {
+        let terms = Set(([tile.displayName, tile.value, tile.key.replacingOccurrences(of: "_", with: " ")] + labels)
             .map(normalize)
             .filter { !$0.isEmpty })
         if terms.contains(query) { return 0 }

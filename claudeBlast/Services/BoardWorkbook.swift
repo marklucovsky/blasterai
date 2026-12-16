@@ -486,6 +486,9 @@ enum BoardWorkbook {
         // look; a sheet without the line leaves it as it is.
         if let line = preview.details[languageLabel.lowercased()], let tag = BoardLanguage.tag(line) {
             scene.languageRaw = tag
+            // An installed kit for that language labels the board's words,
+            // so a sheet written in English lands in the kit's language.
+            KitInstaller.adoptLanguageKit(for: scene, context: context)
         }
         scene.pages = pages
         // A SystemRow tab makes the row the scene's own.

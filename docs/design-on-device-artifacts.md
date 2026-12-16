@@ -175,6 +175,7 @@ What this does to the PR map:
 - **App strings:** for now a kit's strings reach the app through the next release (tooling folds them into `Localizable.xcstrings`). Runtime strings wait until a kit truly needs Settings in its language without an app update.
 - **App (Setup) language:** works as in any app, with three sources: (1) the iOS system or per-app language; (2) follow the board, which exists today as `uiFollowsBoardLanguage` (`ContentView.swift:42`); (3) new: an in-app setting that forces the UI into one locale regardless of the system.
 - **Pack uninstall:** warns that N boards depend on the pack and will not work correctly. If the user goes ahead, the pack is deleted.
+- **Built (L3):** language and look kits, `.blasterkit`, install, update and uninstall, and label resolution are in `docs/design-localization-packs.md`.
 - **Arrival:** a pack arrives as a file, the same way a board does. Working extension `.blasterkit`, because `.blasterpack` already names vocabulary packs (`PackTransfer`); a kind field inside `.blasterpack` is the alternative.
 - **Image sets:** a board lists its quick selections, HC is always added, More reaches every set, and nothing locks the choice.
 - **No en-MW kit:** an English Malawi school board is an en board that depends on `kit:ny-MW` for its look.
