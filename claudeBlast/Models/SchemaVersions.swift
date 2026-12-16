@@ -91,6 +91,10 @@ enum BlasterSchemaV1: VersionedSchema {
             // Added 2026-12-05, after promotion: recorded word clips. A new
             // record type, so deploy to Production before the build ships.
             TileAudioVariant.self,
+            // Added 2026-12-15, after promotion: installed language and look
+            // kits. A new record type, so deploy to Production before the
+            // build ships.
+            Kit.self,
         ]
     }
 

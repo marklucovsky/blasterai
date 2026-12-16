@@ -8,6 +8,7 @@
 //
 
 import SwiftUI
+import SwiftData
 
 /// Type a word, see where it is on the board, tap a place to go there.
 ///
@@ -22,11 +23,12 @@ struct FindWordSheet: View {
     let onPick: (WordFinder.Finding) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Query private var kits: [Kit]
     @State private var query = ""
     @FocusState private var isSearchFocused: Bool
 
     private var results: [WordFinder.Finding] {
-        WordFinder.find(query, in: scene, lookup: lookup, levels: levels)
+        WordFinder.find(query, in: scene, lookup: lookup, levels: levels, kitLabels: KitLabels(kits: kits))
     }
 
     var body: some View {

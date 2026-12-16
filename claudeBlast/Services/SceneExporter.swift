@@ -135,6 +135,7 @@ enum SceneExporter {
             designedFor: scene.designedFor.isEmpty ? nil : scene.designedFor,
             language: scene.languageRaw.isEmpty ? nil : scene.languageRaw,
             voice: scene.voiceKey.isEmpty ? nil : scene.voiceKey,
+            kits: scene.kitIDs.isEmpty ? nil : scene.kitIDs,
             revealLevels: scene.revealLevelCount > 0 ? scene.revealLevelCount : nil,
             revealLevel: scene.revealLevelCount > 0
                 ? min(max(level ?? scene.effectiveRevealLevel ?? 1, 1), scene.revealLevelCount) : nil,

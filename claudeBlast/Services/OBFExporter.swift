@@ -99,7 +99,8 @@ enum OBFExporter {
                        tileLookup: [String: TileModel],
                        systemPages: [PageSpec] = [],
                        systemHomePageKey: String? = nil,
-                       inheritedNavBar: [TileEntry]? = nil) -> (boards: [OBFBoard], imageKeys: [String]) {
+                       inheritedNavBar: [TileEntry]? = nil,
+                       kitLabels: KitLabels = KitLabels()) -> (boards: [OBFBoard], imageKeys: [String]) {
         var imageKeys: [String] = []
         var seenImages = Set<String>()
         // OBF has no levels, so the board travels as the sharer's child sees it:
@@ -114,9 +115,11 @@ enum OBFExporter {
                                 rowKeys: inheritsRow ? BoardChrome.systemPageKeys(of: scene, inherited: inheritedNavBar) : [])
         // Each cell in its look: its own, else its page's, else the board's.
         let boardLook = BoardLanguage.look(scene.languageRaw)
-        let scenePages = whole.pages.map { page in
+        // And its kit label; each page its kit title.
+        let scenePages = kitLabels.titled(whole.pages, board: scene).map { page in
             var page = page
-            page.tiles = BoardLanguage.stamping(page.tiles, pageLook: page.artLook ?? boardLook)
+            page.tiles = kitLabels.stamping(BoardLanguage.stamping(page.tiles, pageLook: page.artLook ?? boardLook),
+                                            board: scene)
             return page
         }
         let pageKeys = Set(scenePages.map(\.key))
@@ -232,14 +235,14 @@ enum OBFExporter {
                     : TileColorResolver.color(for: tile)
                 buttons.append(OBFButton(
                     id: buttonID,
-                    label: tile.name(label: entry.label).isEmpty ? tile.key : tile.name(label: entry.label),
+                    label: tile.name(label: entry.shownLabel).isEmpty ? tile.key : tile.name(label: entry.shownLabel),
                     image_id: imageID,
                     // A navigation button travels rather than speaks, so it
                     // carries no vocalization. Same for a tile the caregiver
                     // silenced: OBF has no "present but silent" concept, and an
                     // absent vocalization is the closest true statement.
                     vocalization: (loadBoard == nil && entry.isAudible)
-                        ? tile.spoken(label: entry.label)
+                        ? (entry.shownSays ?? tile.spoken(label: entry.label))
                         : nil,
                     background_color: rgbString(accent.opacity(1)),
                     border_color: rgbString(accent),
@@ -291,13 +294,14 @@ enum OBFExporter {
                           systemPages: [PageSpec] = [],
                           systemHomePageKey: String? = nil,
                           inheritedNavBar: [TileEntry]? = nil,
+                          kitLabels: KitLabels = KitLabels(),
                           imageSet: ImageSetID,
                           resolver: TileImageResolver,
                           basename: String,
                           progress: @MainActor (Int, Int) -> Void = { _, _ in }) async throws -> URL {
         let built = boards(for: scene, tileLookup: tileLookup,
                            systemPages: systemPages, systemHomePageKey: systemHomePageKey,
-                           inheritedNavBar: inheritedNavBar)
+                           inheritedNavBar: inheritedNavBar, kitLabels: kitLabels)
 
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]

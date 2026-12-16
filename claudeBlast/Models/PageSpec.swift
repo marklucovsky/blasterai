@@ -357,6 +357,27 @@ struct TileEntry: Codable, Hashable, Identifiable {
     /// not in `CodingKeys`, so it cannot reach a file or the synced store.
     var speechSource: SpeechSource? = nil
 
+    /// The label a kit gives this cell's word, and what it says when that
+    /// differs, stamped at display time from the kits of the board the cell
+    /// came from (`KitLabels.stamping`). Never stored or shared, like
+    /// `speechSource`. docs/design-localization-packs.md.
+    var kitLabel: String? = nil
+    var kitSays: String? = nil
+
+    /// What the cell shows: its own label, else its kit's, else nil (the
+    /// word's name).
+    var shownLabel: String? {
+        if let label, !label.trimmingCharacters(in: .whitespaces).isEmpty { return label }
+        return kitLabel
+    }
+
+    /// What the cell's word says from a kit, when the kit label is the one
+    /// shown. Nil leaves it to the word (`TileModel.spoken(label:)`).
+    var shownSays: String? {
+        guard shownLabel == kitLabel, let kitLabel else { return nil }
+        return kitSays ?? kitLabel
+    }
+
     /// `inline` meaning every word.
     static let inlineAll = 0
 

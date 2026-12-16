@@ -76,7 +76,7 @@ struct BoardImportSheet: View {
     private var fileTypes: [UTType] {
         let sheets: [UTType] = [UTType(filenameExtension: "xlsx") ?? .spreadsheet,
                                 .commaSeparatedText, .tabSeparatedText, .plainText]
-        return isScene ? [.blasterScene, .blasterPack, .blasterColorway, .blasterKey, .json] + sheets : sheets
+        return isScene ? [.blasterScene, .blasterPack, .blasterKit, .blasterColorway, .blasterKey, .json] + sheets : sheets
     }
 
     var body: some View {
@@ -731,7 +731,7 @@ enum ImportSource {
         let head = String(decoding: data.prefix(512), as: UTF8.self)
             .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}")))
         if head.hasPrefix("{") {
-            for format in [BlasterPackFormat.mediaType, BlasterColorwayFormat.mediaType, BlasterKeyFormat.mediaType]
+            for format in [BlasterPackFormat.mediaType, BlasterKitFormat.mediaType, BlasterColorwayFormat.mediaType, BlasterKeyFormat.mediaType]
             where head.contains(format) {
                 return .blaster(extensionFor(format))
             }
@@ -743,6 +743,7 @@ enum ImportSource {
     private static func extensionFor(_ mediaType: String) -> String {
         switch mediaType {
         case BlasterPackFormat.mediaType: BlasterPackFormat.fileExtension
+        case BlasterKitFormat.mediaType: BlasterKitFormat.fileExtension
         case BlasterColorwayFormat.mediaType: BlasterColorwayFormat.fileExtension
         case BlasterKeyFormat.mediaType: BlasterKeyFormat.fileExtension
         default: BlasterSceneFormat.fileExtension

@@ -89,6 +89,43 @@ final class BlasterScene {
     /// Production first. See docs/design-recorded-audio.md.
     var voiceKey: String = ""
 
+    /// The kits this board depends on, in order, comma-joined (`ny-MW`,
+    /// `ja-modern,ja`). A word's label comes from the first kit in the board's
+    /// language that has one; pictures follow the board's look, which those
+    /// kits fill. Stored as one string rather than `[String]`, the same
+    /// caution as `pagesData` about Codable arrays in the CloudKit mirror.
+    /// Added after promotion: deploy to Production first.
+    /// See docs/design-localization-packs.md.
+    var kitIDsRaw: String = ""
+
+    var kitIDs: [String] {
+        get { kitIDsRaw.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
+        set {
+            var seen = Set<String>()
+            kitIDsRaw = newValue.filter { !$0.isEmpty && seen.insert($0).inserted }.joined(separator: ",")
+        }
+    }
+
+    /// The kit whose own board this is (`kit:<id>/<board>`), or nil.
+    var owningKitID: String? { Kit.kitID(ofBoardKey: systemSceneKey) }
+
+    /// The recorded voice this board speaks in: its own, else the voice of
+    /// the first kit it lists that is a language kit in its language. A board
+    /// on `kit:ny-MW` sounds like the kit without anyone choosing a voice;
+    /// choosing one in Board Setup still wins.
+    func speakingVoice(kits: [Kit]) -> String {
+        if !voiceKey.isEmpty { return voiceKey }
+        let base = BoardLanguage.base(languageRaw)
+        guard !base.isEmpty, !BoardLanguage.isEnglish(languageRaw) else { return "" }
+        for id in kitIDs {
+            if let kit = kits.first(where: { $0.kitID == id }), kit.kind == .language,
+               BoardLanguage.base(kit.language) == base, !kit.voice.isEmpty {
+                return kit.voice
+            }
+        }
+        return ""
+    }
+
     // MARK: - Templates
 
     /// Other scenes can be built on this one (`TemplateChain`): its pages and
@@ -238,7 +275,8 @@ final class BlasterScene {
     /// True for scenes BlasterAI ships — built-ins (bootstrapped, `systemSceneKey`)
     /// and bundled starters (id under the `scenes.blasterai.app` authority).
     var isFirstParty: Bool {
-        !systemSceneKey.isEmpty || sceneID.hasPrefix(SceneIdentity.firstPartyAuthority + "/")
+        (!systemSceneKey.isEmpty && owningKitID == nil)
+            || sceneID.hasPrefix(SceneIdentity.firstPartyAuthority + "/")
     }
 
     /// True once the local user has edited this scene away from its pristine
@@ -744,6 +782,7 @@ final class BlasterScene {
         copy.designedFor = source.designedFor
         copy.languageRaw = source.languageRaw
         copy.voiceKey = source.voiceKey
+        copy.kitIDsRaw = source.kitIDsRaw
         copy.revealLevelCount = source.revealLevelCount
         copy.revealLevel = source.revealLevel
         copy.systemSceneKey = ""            // ← user-owned from here on
@@ -893,6 +932,7 @@ final class BlasterScene {
         copy.designedFor = source.designedFor
         copy.languageRaw = source.languageRaw
         copy.voiceKey = source.voiceKey
+        copy.kitIDsRaw = source.kitIDsRaw
         copy.revealLevelCount = source.revealLevelCount
         copy.revealLevel = source.revealLevel
         // A duplicate is a new, locally-owned scene: give it a fresh identity

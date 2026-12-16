@@ -61,6 +61,10 @@ is the package that carries them, plus the rules for who writes what.
 
 ## The kit format
 
+> **Superseded by L3.** A kit is now built into one `.blasterkit` file by `tools/build_kit.py`
+> and installed as a unit. See `docs/design-localization-packs.md`. The folder below is the
+> kit's *source*; `labels.csv` keeps this format.
+
 A kit is a folder, zipped for sharing:
 
 ```

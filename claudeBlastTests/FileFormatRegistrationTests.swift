@@ -57,7 +57,7 @@ struct FileFormatRegistrationTests {
     func bothFormatsRegistered() {
         let declared = declaredExtensions
         for ext in [BlasterSceneFormat.fileExtension, BlasterSceneFormat.legacyFileExtension,
-                    BlasterPackFormat.fileExtension,
+                    BlasterPackFormat.fileExtension, BlasterKitFormat.fileExtension,
                     BlasterColorwayFormat.fileExtension, BlasterKeyFormat.fileExtension] {
             #expect(declared.contains(ext), "Info.plist does not declare .\(ext)")
             #expect(BlasterFileFormat.openableExtensions.contains(ext))
@@ -78,6 +78,7 @@ struct FileFormatRegistrationTests {
             BlasterSceneFormat.fileExtension: .scene,
             BlasterSceneFormat.legacyFileExtension: .scene,
             BlasterPackFormat.fileExtension: .pack,
+            BlasterKitFormat.fileExtension: .kit,
             BlasterColorwayFormat.fileExtension: .colorway,
             BlasterKeyFormat.fileExtension: .giftedKey,
         ]

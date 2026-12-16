@@ -30,6 +30,7 @@ struct ContentView: View {
 
     @Query private var deviceProfiles: [DeviceProfile]
     @Query(filter: #Predicate<BlasterScene> { $0.isActive }) private var activeScenes: [BlasterScene]
+    @Query private var installedKits: [Kit]
 
     /// The active board's language tag; empty is English.
     private var boardLanguage: String { activeScenes.first?.languageRaw ?? "" }
@@ -101,7 +102,8 @@ struct ContentView: View {
                 sentenceEngine.boardLanguage = language
                 imageResolver.setLook(BoardLanguage.look(language))
             }
-            .onChange(of: activeScenes.first?.voiceKey ?? "", initial: true) { _, voice in
+            // The board's own voice, else its kit's (`speakingVoice`).
+            .onChange(of: activeScenes.first?.speakingVoice(kits: installedKits) ?? "", initial: true) { _, voice in
                 sentenceEngine.boardVoice = voice
             }
             // A key with no permission behind it: ask once, on a caregiver's

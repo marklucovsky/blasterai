@@ -76,6 +76,9 @@ struct SchemaVersionTests {
             "ChildProfile",
             "ReceivedPack",
             "TileAudioVariant",
+            // L3 (2026-12-15): installed kits. Deploy CD_Kit to Production
+            // before build 17 ships.
+            "Kit",
         ])
     }
 

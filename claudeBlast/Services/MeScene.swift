@@ -478,7 +478,13 @@ enum MeScene {
                       used.insert(word.key).inserted else { continue }
                 // The word keeps the picture its source shows (`words` stamps
                 // the source page's and board's look on it).
-                inlined.append(TileEntry(key: word.key, label: word.label, artLook: word.artLook))
+                // And speaks and is labelled as there: who it speaks as, and
+                // its kit label (stamped by `words`, never stored).
+                var inline = TileEntry(key: word.key, label: word.label, artLook: word.artLook)
+                inline.speechSource = word.speechSource
+                inline.kitLabel = word.kitLabel
+                inline.kitSays = word.kitSays
+                inlined.append(inline)
                 taken += 1
             }
         }

@@ -1,0 +1,35 @@
+{
+  "id": "ny-MW",
+  "kind": "language",
+  "version": "2026.12.1",
+  "name": "Chichewa — Malawi (placeholder labels)",
+  "language": "ny-MW",
+  "look": "MW",
+  "reviewed": false,
+  "authorName": "BlasterAI",
+  "voice": "ny:mms-1",
+  "labels": [
+    "../../ny-demo/labels.csv",
+    {
+      "csv": "../../brandis-board/labels.csv",
+      "moreArt": {
+        "classic": "../ny-demo/art-classic"
+      }
+    }
+  ],
+  "moreArt": {
+    "classic": "art-classic"
+  },
+  "audio": [
+    "../../ny-demo/audio/ny-mms-1",
+    "../../brandis-board/audio/ny-mms-1"
+  ],
+  "boards": [
+    {
+      "key": "core_first",
+      "name": "BlasterAI 60 — Chichewa",
+      "description": "BlasterAI 60 in Chichewa, with Malawi pictures. Placeholder labels until the Malawi team's review.",
+      "voice": "ny:mms-1"
+    }
+  ]
+}

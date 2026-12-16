@@ -19,6 +19,7 @@ extension AdminView {
         List {
             Section {
                 NavigationLink("Vocabulary", value: AdminPage.vocabulary)
+                NavigationLink("Kits") { KitsView() }
             }
             Section {
                 Picker("Show", selection: $boardFilter) {

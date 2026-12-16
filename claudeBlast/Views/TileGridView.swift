@@ -27,6 +27,9 @@ struct TileGridView: View {
     /// All vocabulary tiles. Used to resolve a TileEntry.key back to the
     /// underlying TileModel for display (image, label, wordClass).
     @Query(sort: \TileModel.key) private var allTiles: [TileModel]
+    /// Installed kits, for their label tables (`KitLabels`).
+    @Query private var installedKits: [Kit]
+    private var kitLabels: KitLabels { KitLabels(kits: installedKits) }
 
 
     /// Built over every TileModel, reading a SwiftData property on each — so
@@ -258,14 +261,31 @@ struct TileGridView: View {
         page.tiles = BoardLanguage.stamping(page.tiles, pageLook: page.artLook ?? mountedLook(key))
         // And speaks as the topic's board: its language and recorded voice.
         page.tiles = BoardLanguage.stampingSpeech(page.tiles, source: mountedSpeech(key))
+        // And is labelled by that board's kits (docs/design-localization-packs.md).
+        page.tiles = kitStamped(page.tiles, from: mountedOwner(key) ?? scene)
         return page
+    }
+
+    /// The board a mounted page belongs to, by page key; nil for this board's
+    /// own pages and BlasterAI 60's.
+    private func mountedOwner(_ key: String) -> BlasterScene? {
+        guard let id = TileToken.scenePageKey(key)?.sceneID else { return nil }
+        return mountedScene(id)
+    }
+
+    /// Cells with the kit labels of `board`. Cells already stamped (inlined
+    /// words, labelled by their own source) keep theirs.
+    private func kitStamped(_ tiles: [TileEntry], from board: BlasterScene) -> [TileEntry] {
+        guard !board.kitIDs.isEmpty else { return tiles }
+        let stamped = kitLabels.stamping(tiles, board: board)
+        return zip(tiles, stamped).map { original, kit in original.kitLabel == nil ? kit : original }
     }
 
     /// Who a mounted board's page speaks as, by page key; nil for this
     /// board's own pages and BlasterAI 60's.
     private func mountedSpeech(_ key: String) -> SpeechSource? {
         guard let id = TileToken.scenePageKey(key)?.sceneID, let owner = mountedScene(id) else { return nil }
-        return SpeechSource.of(language: owner.languageRaw, voice: owner.voiceKey)
+        return SpeechSource.of(language: owner.languageRaw, voice: owner.speakingVoice(kits: installedKits))
     }
 
     /// The look a mounted board's page brings, by page key; nil for this
@@ -283,16 +303,16 @@ struct TileGridView: View {
         if let source = TileToken.scenePageKey(link) {
             guard let owner = mountedScene(source.sceneID),
                   let page = owner.visiblePages.first(where: { $0.key == source.page }) else { return [] }
-            return BoardLanguage.stampingSpeech(
+            return kitStamped(BoardLanguage.stampingSpeech(
                 BoardLanguage.stamping(page.tiles,
                                        pageLook: page.artLook ?? BoardLanguage.mountedLook(owner.languageRaw)),
-                source: SpeechSource.of(language: owner.languageRaw, voice: owner.voiceKey))
+                source: SpeechSource.of(language: owner.languageRaw, voice: owner.speakingVoice(kits: installedKits))), from: owner)
         }
         guard let systemKey = TileToken.systemPageKey(link) else { return [] }
         let pages = board.isDefault ? board.visiblePages
             : levels(board).systemPages
         guard let page = pages.first(where: { $0.key == systemKey }) else { return [] }
-        return BoardLanguage.stamping(page.tiles, pageLook: page.artLook)
+        return kitStamped(BoardLanguage.stamping(page.tiles, pageLook: page.artLook), from: board)
     }
 
     private var meContextKey: String? { MeScene.contextKey(inHistory: coordinator.navigationPath) }
@@ -684,9 +704,9 @@ struct TileGridView: View {
             let barAtBottom = inherits && activeScene.map { levels($0).navBarPlacement == .bottom } == true
             let bar = Group {
                 if inherits, let scene = activeScene {
-                    chromeRow(BoardChrome.row(for: scene, level: chromeLevel(scene),
+                    chromeRow(kitStamped(BoardChrome.row(for: scene, level: chromeLevel(scene),
                                               underMountedPage: TileToken.scenePageKey(identityPageKey) != nil,
-                                              inherited: levels(scene).inheritedNavBar),
+                                              inherited: levels(scene).inheritedNavBar), from: scene),
                               spec: spec, lookup: lookup, padding: gridPadding)
                 }
             }
@@ -914,7 +934,7 @@ struct TileGridView: View {
         let key = coordinator.currentPageKey ?? scene.homePageKey
         if let mounted = TileToken.scenePageKey(key) {
             guard let owner = mountedScene(mounted.sceneID) else { return PathPlace(owner: .board, route: []) }
-            let route = Array(WordPlaces.trail(to: mounted.page, pages: owner.visiblePages,
+            let route = Array(WordPlaces.trail(to: mounted.page, pages: kitLabels.titled(owner.visiblePages, board: owner),
                                                homeKey: owner.homePageKey).dropFirst())
             if MeScene.isMeScene(owner) { return PathPlace(owner: .me, route: route) }
             let me = profileResolver.active.flatMap {
@@ -930,11 +950,11 @@ struct TileGridView: View {
         if let systemKey = TileToken.systemPageKey(key), let system = systemScene {
             let board = levels(scene)
             return PathPlace(owner: .board, route: Array(WordPlaces.trail(
-                to: systemKey, pages: board.systemPages, homeKey: board.systemHomePageKey ?? system.homePageKey,
+                to: systemKey, pages: kitLabels.titled(board.systemPages, board: scene), homeKey: board.systemHomePageKey ?? system.homePageKey,
                 row: BoardChrome.rowPages(of: system)).dropFirst()))
         }
         return PathPlace(owner: .board, route: Array(WordPlaces.trail(
-            to: key, pages: scene.visiblePages, homeKey: scene.homePageKey,
+            to: key, pages: kitLabels.titled(scene.visiblePages, board: scene), homeKey: scene.homePageKey,
             row: BoardChrome.rowPages(of: scene)).dropFirst()))
     }
 
@@ -1232,7 +1252,7 @@ struct TileGridView: View {
                 scriptPulseCount: scriptRunner.tapPulseCount,
                 isHighlighted: isFindTarget(entry),
                 wayMark: wayMark(for: entry),
-                labelOverride: entry.label
+                labelOverride: entry.shownLabel
             ) {
                 lastTappedKey = entry.key
                 handleTileTap(entry)
@@ -1602,13 +1622,14 @@ struct TileGridView: View {
             // Speak the word on tap. Always in single-word mode (the word IS the
             // communication); in sentence mode only when the preview is enabled.
             if tileSpeechEnabled || engine.interactionMode == .singleWord {
-                engine.speakTile(tile.spoken(label: entry.label), key: tile.key, source: entry.speechSource)
+                engine.speakTile(entry.shownSays ?? tile.spoken(label: entry.label), key: tile.key,
+                                 source: entry.speechSource)
             }
             // Universal: a grid tap adds, never deletes. The engine appends to
             // the FIFO strip (single-word, duplicates allowed) or to the active
             // group (sentence, no-op if the tile is already present). Removal is
             // a tray-chip tap.
-            engine.addTile(tile, label: entry.label, source: entry.speechSource)
+            engine.addTile(tile, label: entry.shownLabel, says: entry.shownSays, source: entry.speechSource)
             if recorder.state == .recording {
                 if isAudibleNavTile {
                     recorder.recordAudibleNavigate(pageKey: resolvedLink)

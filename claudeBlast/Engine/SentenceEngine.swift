@@ -472,16 +472,16 @@ final class SentenceEngine {
     /// stale) and the idle timers restart. At cap the tap is ignored.
     /// `label` is the placement's own name for the word (`TileEntry.label`),
     /// so the chip and the spoken word match the tile that was pressed.
-    func addTile(_ tile: TileModel, label: String? = nil, source: SpeechSource? = nil) {
+    func addTile(_ tile: TileModel, label: String? = nil, says: String? = nil, source: SpeechSource? = nil) {
         // A grid tap resumes normal flow — clears any lingering edit-pause left by
         // a bubble long-press the caregiver dismissed without acting.
         caregiverEditing = false
         if interactionMode == .singleWord {
-            appendSpokenWord(tile, label: label, source: source)
+            appendSpokenWord(tile, label: label, says: says, source: source)
             return
         }
 
-        var selection = TileSelection(from: tile, label: label)
+        var selection = TileSelection(from: tile, label: label, says: says)
         selection.source = source
 
         // Mash-to-escalate: re-tapping the MOST RECENT tile is the child turning
@@ -541,8 +541,9 @@ final class SentenceEngine {
     /// press is logged as its own utterance**, mashes included, so the therapist
     /// activity log stays meaningful in this mode. Speech itself is driven by the
     /// grid tap (the view), so this is data-only and won't double-speak.
-    private func appendSpokenWord(_ tile: TileModel, label: String? = nil, source: SpeechSource? = nil) {
-        var selection = TileSelection(from: tile, label: label)
+    private func appendSpokenWord(_ tile: TileModel, label: String? = nil, says: String? = nil,
+                                  source: SpeechSource? = nil) {
+        var selection = TileSelection(from: tile, label: label, says: says)
         selection.source = source
 
         // Mash-to-escalate: re-tapping the same word bumps a run count on the last

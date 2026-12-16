@@ -133,6 +133,16 @@ by name are the ones nothing writes in ordinary use:
       where a word's board names none. Synced so every device the child uses
       sounds the same. Written by the schema exerciser.
       **Deploy to Production before build 17 ships.**
+- [ ] `CD_Kit` — a whole **record type** added after promotion (2026-12-15,
+      session 23, L3): an installed language or look kit (`kitID`, `kindRaw`,
+      `version`, `name`, `language`, `look`, `extends`, `reviewed`,
+      `authorName`, `installed`, `labelsData` asset). Written by the schema
+      exerciser and by installing a `.blasterkit`.
+      **Deploy to Production before build 17 ships.**
+- [ ] `CD_BlasterScene.CD_kitIDsRaw` — added after promotion (2026-12-15,
+      session 23, L3): the kits a board depends on, in order. Written by the
+      schema exerciser and by installing a kit.
+      **Deploy to Production before build 17 ships.**
 - [x] `CD_TileArtVariant.CD_lookRaw` — added after promotion (2026-12-07,
       session 22, stage 7): the look a picture is drawn for, the region of a
       board's locale (`MW` from `ny-MW`; `""` is universal). Written by the
