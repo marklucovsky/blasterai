@@ -70,9 +70,10 @@ TILE_SIZE = 512
 def drawing():
     """generate_by_reference's prompt, model, prices and subject loader. Imported
     on use: it brings numpy and Pillow, which --plan does not need."""
-    import generate_by_reference as g
-    from build_tone_variants import post_multipart, with_retry
-    from generate_sets import strip_clay_words
+    with contextlib.chdir(APP):   # generate_sets reads the app's style files by relative path
+        import generate_by_reference as g
+        from build_tone_variants import post_multipart, with_retry
+        from generate_sets import strip_clay_words
     return g, post_multipart, with_retry, strip_clay_words
 
 
@@ -191,9 +192,55 @@ def to_image(data, out, size, fmt):
     from PIL import Image
     import pillow_heif
     pillow_heif.register_heif_opener()
-    img = Image.open(io.BytesIO(data)).convert("RGB")
+    img = Image.open(io.BytesIO(data))
+    img = img.convert("RGBA" if "A" in img.getbands() else "RGB")
     img.thumbnail((size, size))
     img.save(out, "HEIF" if fmt == "heic" else "PNG", **({"quality": 80} if fmt == "heic" else {}))
+
+
+# Classic pictures ship cut out: the paper around the drawing is transparent, so
+# the app lays them on the tile's tint (tools/optimize_tiles.py, CUT_SETS). Playful
+# 3D ships on its white plate. Round 6 forgot this and Classic corn came back white.
+CUT_SETS = ("classic",)          # and its tones, classic_*
+CUTTER = APP / "tools" / "cutout" / ".build" / "cutout"
+PAPER = 232                      # a channel at or above this is paper, as optimize_tiles reads it
+
+
+def is_cut(image_set):
+    return any(image_set == s or image_set.startswith(s + "_") for s in CUT_SETS)
+
+
+def cut_paper(data):
+    """PNG bytes with the paper joined to the edge made transparent. The app's own
+    cutter (TileCutout.swift via tools/cutout, macOS) when it is built; elsewhere
+    the same edge cut in Pillow: near-white reached from the border is cleared,
+    and the light rim next to it fades, so no white halo is left. Neither cuts
+    holes (paper enclosed by the drawing): those are reviewed per tile."""
+    if CUTTER.exists():
+        with tempfile.TemporaryDirectory() as d:
+            src, out = Path(d) / "in.png", Path(d) / "out.png"
+            src.write_bytes(data)
+            subprocess.run([str(CUTTER), str(src), str(out)], check=True, capture_output=True)
+            return out.read_bytes()
+    from PIL import Image, ImageChops, ImageDraw, ImageFilter
+    img = Image.open(io.BytesIO(data)).convert("RGB")
+    w, h = img.size
+    r, g_, b = img.split()
+    light = ImageChops.darker(ImageChops.darker(r, g_), b)          # min channel
+    mask = light.point(lambda v: 255 if v >= PAPER else 0)
+    for x, y in [(x, 0) for x in range(w)] + [(x, h - 1) for x in range(w)] + \
+                [(0, y) for y in range(h)] + [(w - 1, y) for y in range(h)]:
+        if mask.getpixel((x, y)) == 255:
+            ImageDraw.floodfill(mask, (x, y), 128)
+    cleared = mask.point(lambda v: 255 if v == 128 else 0)
+    rim = ImageChops.subtract(cleared.filter(ImageFilter.MaxFilter(5)), cleared)
+    fade = light.point(lambda v: 255 - max(0, min(255, (v - 160) * 255 // (PAPER - 160))))
+    alpha = ImageChops.subtract(Image.new("L", img.size, 255), cleared)
+    alpha.paste(fade, mask=rim)
+    img.putalpha(alpha)
+    out = io.BytesIO()
+    img.save(out, "PNG")
+    return out.getvalue()
 
 
 def make_packs(kits, kit_id, convert=to_image):
@@ -263,7 +310,7 @@ def next_round(look_path):
 
 
 def draw(kits, kit_id, built, order, *, api_key, max_usd, dry_run=False, now=None,
-         post=None, convert=to_image, subjects_default=None, log=print):
+         post=None, convert=to_image, cut=cut_paper, subjects_default=None, log=print):
     """Draw the order into the kit. Returns the run record."""
     base = kits / "kits" / kit_id
     kit = json.loads((base / "kit.json").read_text())
@@ -306,7 +353,10 @@ def draw(kits, kit_id, built, order, *, api_key, max_usd, dry_run=False, now=Non
             r = {"error": str(e)[:300]}
         ok = bool(r and r.get("data") and r["data"][0].get("b64_json"))
         if ok:
-            convert(base64.b64decode(r["data"][0]["b64_json"]), path, TILE_SIZE, "heic")
+            picture = base64.b64decode(r["data"][0]["b64_json"])
+            if is_cut(o["imageSet"]):
+                picture = cut(picture)
+            convert(picture, path, TILE_SIZE, "heic")
         entry = {**o, "prompt": prompt, "file": str(path.relative_to(kits.resolve())), "ok": ok,
                  "usage": (r or {}).get("usage"), "cost": usage_cost((r or {}).get("usage"))}
         if not ok:
@@ -472,15 +522,31 @@ def self_test():
                           "output_tokens": 1449}}
     when = datetime(2026, 12, 18, 9, 0, tzinfo=timezone.utc)
     run = draw(kits, "ny-MW", built, order, api_key="k", max_usd=5, now=when, post=fake_post,
-               convert=fake_convert, subjects_default={}, log=lambda *_: None)
+               convert=fake_convert, cut=lambda d: b"CUT" + d, subjects_default={}, log=lambda *_: None)
     fields, refs = sent[0]
     g = drawing()[0]
     style = "Malawian people. Bold. Flat pictogram."
     subject = "a fresh ear of white maize. A reviewer asked for this change: the white is too strong"
     assert fields["prompt"] == g.PROMPT.format(subject=subject, style=style), fields["prompt"]
     assert fields["model"] == g.MODEL and fields["quality"] == "medium" and refs == ["boy.png"]
-    assert (base / "ny-demo" / "art-classic" / "corn.heic").read_bytes() == b"heic:512:NEW"
+    assert (base / "ny-demo" / "art-classic" / "corn.heic").read_bytes() == b"heic:512:CUTNEW", "Classic is cut out"
     assert (base / "ny-demo" / "art" / "corn.heic").read_bytes() == b"p3d-corn", "only the flagged look is drawn"
+    # The Pillow cut (CI has no macOS cutter): paper reached from the edge is
+    # cleared, paper inside the drawing stays, the ink stays.
+    from PIL import Image, ImageDraw
+    pic = Image.new("RGB", (64, 64), "white")
+    ImageDraw.Draw(pic).ellipse((12, 12, 52, 52), outline="black", width=4)
+    buf = io.BytesIO(); pic.save(buf, "PNG")
+    global CUTTER
+    saved, CUTTER = CUTTER, Path("/nonexistent")
+    try:
+        cutpic = Image.open(io.BytesIO(cut_paper(buf.getvalue())))
+    finally:
+        CUTTER = saved
+    assert cutpic.mode == "RGBA" and cutpic.getpixel((2, 2))[3] == 0, "outside paper cleared"
+    assert cutpic.getpixel((32, 32))[3] == 255, "paper inside the drawing kept"
+    assert cutpic.getpixel((32, 13))[3] == 255, "ink kept"
+    assert is_cut("classic") and is_cut("classic_chain_medium") and not is_cut("playful_3d")
     assert run["cost"] == round((100 * 5 + 1000 * 8 + 1449 * 30) / 1e6, 2) and run["costMeasured"]
     saved = json.loads((look / "rounds" / "round-1" / "run.json").read_text())
     assert saved["tiles"][0]["notes"] == ["the white is too strong"] and saved["drawn"] == 1
