@@ -87,7 +87,8 @@ def merged(submissions):
         who = sub.get("reviewer", "?")
         for key, parts in (sub.get("items") or {}).items():
             for part, verdict in parts.items():
-                ok = part in kit_review.LOOK_PARTS if kit_review.is_look_key(key) else kit_review.is_word_part(part)
+                ok = part in kit_review.LOOK_PARTS if kit_review.is_look_key(key) or kit_review.is_kit_key(key) \
+                    else kit_review.is_word_part(part)
                 if ok and verdict.get("verdict") in ("approve", "fix", "reject", "flag"):
                     latest[(key, part, who)] = normalized(part, verdict)
     by_part = {}
@@ -238,8 +239,12 @@ def apply(kits, kit_id, version=None, bump=False, built=None):
                 legacy = parts.pop("picture")
                 for p in sets.get(key, []):
                     parts.setdefault(p, dict(legacy))
+    goal_changed = False
     for key, parts in outcomes.items():
         for part, outcome in parts.items():
+            if kit_review.is_kit_key(key) and outcome["status"] == "fixed":   # kit:goal → kit.json
+                kit["goal"] = outcome["text"]
+                goal_changed = True
             if outcome["status"] == "fixed" and part == "label":
                 if not outcome["label"]:
                     conflicts.append(f"{key} label: a fix with no label")
@@ -254,6 +259,7 @@ def apply(kits, kit_id, version=None, bump=False, built=None):
     kit_review.save_state(base, state)
     if bump:
         kit["version"] = next_version(version)
+    if bump or goal_changed:
         kit_path.write_text(json.dumps(kit, indent=2, ensure_ascii=False) + "\n")
     rejected = sorted({k for k, parts in state.items() for p, v in parts.items()
                        if p.startswith("picture") and v.get("status") == "rejected"})
@@ -370,6 +376,13 @@ def self_test():
     assert "look:dress-bad" not in lstate, "a look key with a word part is ignored"
     assert lstate["subject:corn"]["text"]["status"] == "rejected", "a fix that changes nothing is a Wrong"
     assert lstate["subject:corn"]["text"]["notes"] == ["Amara: the white is too strong"]
+    # The kit's goal: written from empty on the review page, it lands in kit.json as fixed.
+    goal_dir = rv2
+    (goal_dir / "zz-goal.json").write_text(json.dumps({"reviewer": "Mark", "submitted": "2026-12-20T00:00:00Z",
+        "items": {"kit:goal": {"text": {"verdict": "flag", "hash": kit_review.digest(""), "text": "Talkers for Malawi."}}}}))
+    apply(kits, "ny-MW", built=built)
+    assert json.loads((base / "kit.json").read_text())["goal"] == "Talkers for Malawi."
+    assert kit_review.load_state(base)["kit:goal"]["text"]["status"] == "fixed"
     assert json.loads((look / "subjects.json").read_text())["corn"] == "white maize"
     redraw = json.loads((look / "redraw.json").read_text())
     house = {i["key"]: i for i in kit_review.items(built)}["house"]

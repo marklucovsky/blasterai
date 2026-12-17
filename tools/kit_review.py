@@ -184,6 +184,17 @@ def look_dir(kits, kit):
     return path if look and (path / "look.json").exists() else None
 
 
+def kit_items(kit):
+    """The kit's own reviewable text: its goal (kit.json `goal`), part `text`,
+    key `kit:goal`. An empty goal is reviewable too: writing one is a fix."""
+    text = (kit.get("goal") or "").strip()
+    return [{"key": "kit:goal", "kind": "goal", "title": "Goal", "text": text, "hash": {"text": digest(text)}}]
+
+
+def is_kit_key(key):
+    return key == "kit:goal"
+
+
 def look_items(look, subjects):
     """The look's reviewable text: each dimension of its description, then
     each tile's subject line. One part each, `text`."""
