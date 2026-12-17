@@ -162,19 +162,34 @@ Merging the pull request accepts the answers and the new pictures together.
 
 ## What a reviewer sees
 
-A reviewer opens `https://review.blasterai.app/?round=ny-MW/<version>&t=<token>`. The page moves the
-way the boards are used:
+A reviewer gets one link, once: `https://review.blasterai.app/#t=<token>`. The page keeps the token
+in that browser and drops it from the address, so their bookmark is the bare site. It opens the
+current round, fills in their name, and a banner leads to each open review pull request's preview.
 
-- **Start:** progress on the look and on the words, and what has happened so far, from the change
-  manifests, with what is new since the last visit marked.
-- **Look:** each part of the description, and each tile's own instruction beside its picture,
-  takes OK, Fix (rewrite it) or Wrong. Below them, the reference packs and how the description got
-  here: its versions and each drawing round's composites and notes.
-- **Boards:** a board, then a page, drawn as the child sees it (10×6, row 1 included). Each word
-  carries a dot for where it stands, or for the reviewer's own answer. Tapping a word opens its
-  card, with previous and next through the page and a link into the page it opens.
-- **Search:** any word, in English or Chichewa.
-- **Other words:** the kit's words that are on none of the boards.
+The site is a workbench:
+
+- **Start:**
+  - the kit's hero (`hero.jpg`, else a mosaic of its pictures), its goal (`goal` in kit.json) and
+    its version;
+  - the scope: Look, Boards, Words, Sounds, Controls (the app's own screens in the language: not
+    started for Chichewa);
+  - progress bars for each, split into approved, to check, flagged and open;
+  - the history, by week, each change linked to its pull request.
+- **Look:**
+  - the look's notes, collapsible;
+  - the two base sets, Playful 3D and Classic, each with examples and counts (needed, drawn,
+    approved, flagged, redrawn);
+  - the description: whether it is locked (every part approved), then each part with its status
+    colour and how many pictures were drawn under it.
+- **Boards:** a page drawn as the child sees it, with "Open this page in Pictures".
+- **Pictures:**
+  - every word in one table: the word, BlasterAI's own picture (optional), Playful 3D, Classic,
+    the Chichewa word and the sound;
+  - each cell carries its status and takes OK, and Flag opens the card;
+  - **Approve all** works per row, and **Approve all shown** approves everything the filters show;
+  - filters: still to check, changed this week, fixed or redrawn and waiting, flagged, has the
+    look, needs the look, has a sound, on no board, my answers, by board page, by base set, and a
+    search.
 
 A word's card has the English word, the Chichewa word and what it says, the instruction it was
 drawn from, and **Approve all**, which approves every part as it stands. Below that is one row per
@@ -191,7 +206,8 @@ A flag with a rewritten word or instruction is a correction. Any other flag is a
 by its note.
 
 A word with no Chichewa label yet shows "(no word yet)", and a flag with the word typed in is how
-the team supplies it. The
+the team supplies it. The card ends with the word's history: each drawing, each reviewer's answer and each change,
+newest first, linked to the pull request it came in by. The
 filter (still to check, everything, my answers) works in every view. Answers stay in the browser
 until **Send**. Sending again is safe, because a reviewer's newest send wins, part by part.
 

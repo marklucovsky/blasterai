@@ -66,7 +66,7 @@ def to_jpeg(data, out, size):
 
 
 def round_data(built, english, state, convert=True, out=None, size=320, look=None, boards=(),
-               changes=()):
+               changes=(), history=None, base_art=None, extra=None):
     """`round.json` as a dict, writing assets under `out` when given.
 
     `look` is `{"path", "look", "subjects", "state", "redraw"}` for the kit's
@@ -95,6 +95,14 @@ def round_data(built, english, state, convert=True, out=None, size=320, look=Non
             if out is not None:
                 (out / "sounds").mkdir(parents=True, exist_ok=True)
                 (out / sound).write_bytes(base64.b64decode(item["clip"]["audioData"]))
+        base = []
+        for set_name, src in (base_art or {}).get(key, []):
+            name = f"pictures/{key}-base-{SET_TAG.get(set_name, set_name)}.jpg"
+            if out is not None:
+                (out / "pictures").mkdir(parents=True, exist_ok=True)
+                to_jpeg(src.read_bytes(), out / name, size) if convert else shutil.copy2(src, out / name)
+            base.append({"set": set_name, "url": name})
+        events = (history or {}).get(key, [])
         held = state.get(key, {})
         words.append({
             "key": key, "english": item["english"], "label": item["label"], "says": item["says"],
@@ -104,13 +112,17 @@ def round_data(built, english, state, convert=True, out=None, size=320, look=Non
             "status": {p: kit_review.status(state, item, p, redraw) for p in kit_review.parts(item)},
             "notes": {p: held[p].get("notes", []) for p in kit_review.parts(item) if held.get(p, {}).get("notes")},
             **({"subject": subjects[key]} if key in subjects else {}),
+            **({"base": base} if base else {}),
+            **({"history": events} if events else {}),
+            "revisions": revisions(events),
         })
     data = {"kit": kit["id"], "version": kit["version"], "name": kit["name"],
             "language": kit.get("language", ""), "look": kit.get("look", ""), "voice": kit.get("voice", ""),
             "published": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "words": words,
             "boards": list(boards),
+            **(extra or {}),
             "changes": sorted(({k: c.get(k) for k in ("slug", "kind", "title", "summary", "date", "cost",
-                                                      "tiles", "lessons", "missing") if c.get(k) is not None}
+                                                      "tiles", "lessons", "missing", "pr") if c.get(k) is not None}
                                for c in changes), key=lambda c: c.get("date", ""), reverse=True)}
     if look:
         data["lookReview"] = look_data(look, words, out, size, convert)
@@ -159,6 +171,88 @@ def look_data(look, words, out, size, convert):
             "items": items, "anchors": anchors, "history": spec.get("history", []), "rounds": rounds}
 
 
+# ---- The workbench: what each word has been through ----
+
+APP = Path(__file__).resolve().parent.parent
+BASE_PREFIX = {"classic": "cls", "playful_3d": "p3d"}   # the app's own pictures, before any look
+
+
+def base_pictures(keys, app=APP):
+    """key → [(imageSet, path)]: BlasterAI's shipped picture of each word in the
+    two base sets (claudeBlast/TileImageSets), the starting point of a look."""
+    out = {}
+    for key in keys:
+        found = [(s, app / "claudeBlast" / "TileImageSets" / f"{p}_{key}.heic") for s, p in BASE_PREFIX.items()]
+        found = [(s, f) for s, f in found if f.exists()]
+        if found:
+            out[key] = found
+    return out
+
+
+def revisions(events):
+    """imageSet → how many times this word was drawn in it."""
+    out = {}
+    for e in events:
+        if e["kind"] == "drawn":
+            out[e["set"]] = out.get(e["set"], 0) + 1
+    return out
+
+
+def load_prs(path):
+    """branch → PR number, from `gh pr list --state all --json number,headRefName`."""
+    if not path or not Path(path).exists():
+        return {}
+    return {p["headRefName"]: p["number"] for p in json.loads(Path(path).read_text())}
+
+
+def word_history(kits, kit, look_path, changes, prs):
+    """key → events, newest first: each drawing round that drew it (from the
+    rounds' run.json, both the backfilled and redraw_kit's form), each
+    reviewer's answer on it (reviews/), and each change that names it, with
+    the pull request it came in by when known."""
+    events = {}
+    add = lambda key, e: events.setdefault(key, []).append(e)
+    for run_file in sorted((look_path / "rounds").glob("round-*/run.json")) if look_path else []:
+        rnd = run_file.parent.name
+        for run in (lambda d: d if isinstance(d, list) else [d])(json.loads(run_file.read_text())):
+            if run.get("tiles"):            # redraw_kit
+                for t in run["tiles"]:
+                    if t.get("ok", True):
+                        add(t["key"], {"kind": "drawn", "date": run.get("date", ""), "set": t["imageSet"],
+                                       "round": rnd, "why": t.get("reason", ""), "notes": t.get("notes", [])})
+            else:                           # the backfilled rounds
+                date = (run.get("timestamps") or [""])[0]
+                for k in run.get("keys") or []:
+                    add(k, {"kind": "drawn", "date": date, "set": run.get("base", ""), "round": rnd})
+    for f in sorted((kits / "reviews" / kit["id"]).glob("*/*.json")):
+        r = json.loads(f.read_text())
+        pr = prs.get(f"review/{r['kit']}-{r['version']}")
+        for key, parts in r.get("items", {}).items():
+            word = key.split(":", 1)[1] if key.startswith("subject:") else key
+            if ":" in word:
+                continue
+            for part, a in parts.items():
+                add(word, {"kind": "review", "date": r.get("submitted", ""), "who": r.get("reviewer", ""),
+                           "part": "instruction" if key.startswith("subject:") else part,
+                           "verdict": a.get("verdict"), **({"note": a["note"]} if a.get("note") else {}),
+                           **({"pr": pr} if pr else {})})
+    for c in changes:
+        pr = c.get("pr") or prs.get(f"change/{c.get('slug', '')}")
+        tiles = c.get("tiles")
+        for k in tiles if isinstance(tiles, list) else []:     # some manifests give only a count
+            add(k, {"kind": "change", "date": c.get("date", ""), "title": c.get("title", ""),
+                    "slug": c.get("slug", ""), **({"pr": pr} if pr else {})})
+    def when(e):   # dates come as Z and as local offsets; compare them as instants
+        try:
+            return datetime.fromisoformat(e["date"].replace("Z", "+00:00")).astimezone(timezone.utc).isoformat()
+        except ValueError:
+            return e["date"]
+    for v in events.values():
+        for e in v:
+            e["date"] = when(e) if e["date"] else ""
+    return {k: sorted(v, key=lambda e: e["date"], reverse=True) for k, v in events.items()}
+
+
 SYSTEM_ROW = Path(__file__).resolve().parent.parent / "claudeBlast" / "Resources" / "page_templates.json"
 
 
@@ -180,6 +274,7 @@ def main(argv=None):
     ap.add_argument("--board", action="append", default=[],
                     help="a board to navigate by: an outline JSON or a .blasterboard "
                          "(default: every boards/*.json in the kit repo)")
+    ap.add_argument("--prs", help="gh pr list --state all --json number,headRefName output, to link history to PRs")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args(argv)
     if args.self_test:
@@ -208,9 +303,30 @@ def main(argv=None):
                 "state": kit_review.load_state(look_path), "redraw": kit_review.load_redraw(look_path)}
     board_files = [Path(b) for b in args.board] or sorted((kits / "boards").glob("*.json"))
     boards = [load_board(f) for f in board_files]
+    prs = load_prs(args.prs)
     changes = [json.loads(f.read_text()) for f in sorted((kits / "changes").glob("*.json"))]
+    for c in changes:
+        if prs.get(f"change/{c.get('slug', '')}"):
+            c["pr"] = prs[f"change/{c['slug']}"]
+    history = word_history(kits, kit, look_path, changes, prs)
+    state = kit_review.load_state(base)
+    kit_items = []
+    for item in kit_review.kit_items(kit):
+        held = state.get(item["key"], {}).get("text", {})
+        kit_items.append({**item, "status": {"text": kit_review.status(state, item, "text")},
+                          **({"notes": {"text": held["notes"]}} if held.get("notes") else {})})
+    extra = {"goal": kit.get("goal", ""), "kitItems": kit_items, "repo": "marklucovsky/blasterai-kits",
+             # Controls: the app's own screens in this language. None yet for Chichewa.
+             "controls": kit.get("controls") or {"status": "not started",
+                                                 "note": "The app's caregiver screens in this language."}}
+    for hero in [p / "hero.jpg" for p in (look_path, base) if p]:
+        if hero.exists():
+            shutil.copy2(hero, out / "hero.jpg")
+            extra["hero"] = "hero.jpg"
+            break
     data = round_data(built, kit_review.english_names(kit, base), kit_review.load_state(base), out=out,
-                      size=args.size, look=look, boards=boards, changes=changes)
+                      size=args.size, look=look, boards=boards, changes=changes, history=history,
+                      base_art=base_pictures([t["key"] for t in built["tiles"]]), extra=extra)
     (out / "round.json").write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
     counts = {}
     for w in data["words"]:
@@ -255,6 +371,32 @@ def self_test():
     assert (tmp / d["sound"]).read_bytes() == b"clip-bytes"
     assert (tmp / d["pictures"][0]["url"]).exists()
     assert not kit_review.all_approved(built, state)
+    # The workbench's history: both run.json forms, review answers (an
+    # instruction's answer counts for its word), changes, PRs by branch.
+    with tempfile.TemporaryDirectory() as d:
+        kits = Path(d)
+        rounds = kits / "looks" / "MW" / "rounds"
+        (rounds / "round-1").mkdir(parents=True)
+        (rounds / "round-1" / "run.json").write_text(json.dumps(
+            [{"base": "playful_3d", "keys": ["corn", "boy"], "timestamps": ["2026-12-01T00:00:00Z"]}]))
+        (rounds / "round-6").mkdir()
+        (rounds / "round-6" / "run.json").write_text(json.dumps(
+            {"date": "2026-12-17T21:00:00Z", "tiles": [{"key": "corn", "imageSet": "classic", "reason": "flagged",
+                                                        "notes": ["too white"], "ok": True}]}))
+        (kits / "reviews" / "ny-MW" / "1").mkdir(parents=True)
+        (kits / "reviews" / "ny-MW" / "1" / "a.json").write_text(json.dumps(
+            {"kit": "ny-MW", "version": "1", "reviewer": "Mark", "submitted": "2026-12-17T18:00:00Z",
+             "items": {"corn": {"picture:classic": {"verdict": "flag", "note": "too white"}},
+                       "subject:corn": {"text": {"verdict": "approve"}}, "look:people": {"text": {"verdict": "approve"}}}}))
+        changes = [{"slug": "s1", "title": "Corn cut out", "date": "2026-12-17T14:00:00-08:00", "tiles": ["corn"]}]
+        prs = {"review/ny-MW-1": 12, "change/s1": 20}
+        h = word_history(kits, {"id": "ny-MW"}, kits / "looks" / "MW", changes, prs)
+        kinds = [(e["kind"], e.get("pr")) for e in h["corn"]]
+        assert kinds == [("change", 20), ("drawn", None), ("review", 12), ("review", 12), ("drawn", None)], kinds
+        assert {e["part"] for e in h["corn"] if e["kind"] == "review"} == {"picture:classic", "instruction"}
+        assert "people" not in h and revisions(h["corn"]) == {"classic": 1, "playful_3d": 1}
+        assert load_prs(None) == {}
+    assert base_pictures(["corn"])["corn"][0][0] == "classic", "the app's own Classic corn"
     print("publish_review self-test: ok")
     return 0
 
