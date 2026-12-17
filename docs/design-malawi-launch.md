@@ -112,17 +112,53 @@ checkout with no remote, which is how the backfill was checked.
 app repo's tools at a pinned commit (repo variable `APP_REF`), so the tools live in one place.
 
 - **Every pull request** (`pr.yml`):
+  - a review branch is first brought up to date with main;
   - the manifests are checked (`send_kit_change.py --check`) and the submit function's tests run;
   - on a review branch, the answers are loaded into the sources (`apply_review.py`) and committed
-    to the same branch, so the diff Mark reads is the change itself;
-  - each kit is built and its round published to a Cloudflare Pages preview, and the pull request
-    gets a comment with the link.
-- **A merge to main** (`main.yml`): each kit whose sources changed moves to its next version, is
-  built, gets its round on `review.blasterai.app`, and is attached to a GitHub release. Run by
-  hand, it publishes the kits as they stand, without a new version: that is how round 1 goes out.
+    to the same branch (`[skip ci]`), so the diff Mark reads is the change itself;
+  - each kit is built and its round published to a Cloudflare Pages preview;
+  - the pull request gets one status comment: the **work order** and the preview link.
+- **The label `redraw`** (`redraw.yml`): see "Redraws" below.
+- **A merge to main** (`main.yml`) republishes each kit's working round on
+  `review.blasterai.app`. It makes no new version and no release.
+- **A kit is built on demand** (`build-kit.yml`, run from the Actions tab):
+  - `internal`: a GitHub pre-release, `<id>-<version>-test.<n>`, for trying on a device; the
+    working version stays;
+  - `release`: the release `<id>-<version>`, then kit.json moves to the next version, which opens
+    the next round.
 
-Redrawing a picture spends Mark's key, so it is never automatic. It comes back as a change pull
-request.
+  Several pull requests, and several redraw rounds for one picture, can land before a kit is
+  built.
+
+## Redraws
+
+A review pull request is a work order. When CI loads the answers it comments what they ask for
+(`tools/redraw_kit.py --plan`):
+
+- the pictures to redraw, by look, each with why (flagged, or drawn under a description that has
+  since changed) and the reviewers' notes;
+- the estimate: tiles, dollars (≈ $0.054 a tile, Sunburst at medium) and minutes;
+- instructions or description parts that were flagged without a rewrite, which wait for one.
+
+Mark approves by adding the label **`redraw`**. `redraw.yml` then:
+
+1. draws the order on the kit repo's own OpenAI key (Actions secret `OPENAI_API_KEY`, a separate
+   key with its own budget), refusing anything estimated above `MAX_REDRAW_USD` (repo variable,
+   default $5);
+2. commits the pictures, the round's record and a change manifest to the same branch;
+3. refreshes the preview and comments what it actually cost;
+4. takes the label off, so adding it again draws whatever is still flagged.
+
+A picture is drawn the way the look's rounds were (`tools/generate_by_reference.py`): its prompt,
+the tile's instruction (the look's `subjects.json`, else the base's default), the reviewers' notes
+added as "A reviewer asked for this change: …", and the style text sent before (the look's
+description for that base, then the base's own style). The model sees the base's reference pack,
+`looks/<id>/packs/<base>/`. The packs were not kept from the original rounds, so they were rebuilt
+from the kit's own pictures of the same anchor words. Each run leaves
+`looks/<id>/rounds/round-N/run.json`, with every prompt, the tokens and the cost, and a manifest in
+`changes/`. The new picture's hash differs from the flagged one, so it is open for review again.
+
+Merging the pull request accepts the answers and the new pictures together.
 
 ## What a reviewer sees
 
@@ -140,14 +176,22 @@ way the boards are used:
 - **Search:** any word, in English or Chichewa.
 - **Other words:** the kit's words that are on none of the boards.
 
-A word's card has its Malawi pictures (Playful 3D and Classic), the English word, the Chichewa word
-and what it says, the instruction it was drawn from, and a play button. Each part takes a verdict:
+A word's card has the English word, the Chichewa word and what it says, the instruction it was
+drawn from, and **Approve all**, which approves every part as it stands. Below that is one row per
+part, each with its own status and **OK** or **Flag**:
 
-- **Picture:** OK or Wrong, with a reason.
-- **Word:** OK, Fix (type it as it should be, and how it is said), or Wrong.
-- **Sound:** OK or Wrong.
+- **each look's picture**, Playful 3D and Classic, judged separately, since looks are developed
+  separately. A picture's flag takes a note, and "The same in every look" puts that flag on every
+  look's picture (a wrong expression, say);
+- **the word**: a flag can carry the word as it should be written, and how it is said;
+- **the sound**;
+- for a word with no Malawi picture, **does it need one?**
 
-A word with no Chichewa label yet shows "(no word yet)", and Fix is how the team supplies it. The
+A flag with a rewritten word or instruction is a correction. Any other flag is a request, carried
+by its note.
+
+A word with no Chichewa label yet shows "(no word yet)", and a flag with the word typed in is how
+the team supplies it. The
 filter (still to check, everything, my answers) works in every view. Answers stay in the browser
 until **Send**. Sending again is safe, because a reviewer's newest send wins, part by part.
 
@@ -155,7 +199,7 @@ The page's text is in English. Chichewa is an open question below.
 
 ## How answers become the next kit
 
-- **Approvals are bound to content.** `tools/kit_review.py` hashes each part: the picture's bytes,
+- **Approvals are bound to content.** `tools/kit_review.py` hashes each part: each look's picture,
   the label with its "says", the clip's bytes, a part of the description, a tile's instruction.
   An approval records the hash the reviewer saw. A part that changes afterwards is open again.
 - **Where each part stands** is kept in `kits/<id>/review-state.json` and, for the look, in
@@ -164,6 +208,9 @@ The page's text is in English. Chichewa is an open question below.
   - `rejected`, which means new work is needed;
   - `fixed`, which means the correction is in the source and waits for an approval;
   - `redraw`, a picture drawn under a description that has since been fixed.
+
+  A flag is `rejected` with its note, unless it carries a changed word or text, which is `fixed`.
+  A flagged picture that has been drawn again is open.
 - **Several reviewers.** One rejection outweighs approvals. Two different fixes for the same part
   are a conflict: it is reported and not applied.
 - **`tools/apply_review.py`**:
@@ -173,9 +220,10 @@ The page's text is in English. Chichewa is an open question below.
     version with a line in its history, and an instruction fix into `subjects.json`;
   - marks the pictures drawn under a fixed description in `looks/<id>/redraw.json`, bound to each
     picture's hash, so a picture reads `redraw` until it is drawn again and then is open for a
-    fresh look. An instruction fix marks that tile; a description fix marks every picture
-    (narrowing that to the pictures a part touches is an open question);
-  - lists the rejected pictures. Redrawing is never run from the tool.
+    fresh look. An instruction fix marks that tile's pictures; a description fix marks the
+    pictures of its base (Classic's own line, only Classic), or every picture (narrowing that to
+    the pictures a part touches is an open question);
+  - lists the flagged pictures. Drawing them is `redraw_kit.py`'s job, on Mark's label.
 - **Reviewed.** `build_kit.py` sets `reviewed: true` once every part of every word is approved as
   it stands. The app already shows that flag.
 
@@ -191,7 +239,8 @@ Pages project `blasterai-review` at `review.blasterai.app`.
     write.
   - `REVIEW_TOKENS`: one token per reviewer. Removing one closes that link.
 - **Secrets in the kit repo's Actions:** `CLOUDFLARE_API_TOKEN` (Cloudflare Pages edit) and
-  `CLOUDFLARE_ACCOUNT_ID`, for previews and deploys.
+  `CLOUDFLARE_ACCOUNT_ID`, for previews and deploys; `OPENAI_API_KEY`, a key of its own with a
+  budget, for redraws.
 - **What the function keeps.** It keeps only what the loader reads: verdict, hash, note, label,
   says and a description's text, with length caps, for word keys and `look:` and `subject:` keys.
   It refuses anything without a valid token.
@@ -207,6 +256,15 @@ Mark, 2026-12-15:
 - The kit sources and reviews live in a **private** repo, because reviewers' names and notes
   would otherwise be public in the app repo.
 - For schools, the investment is a play-only web player (P1).
+
+Mark, 2026-12-17, after the first real review:
+
+- One approve on a card covers all of it; a flag is per part, and each look's picture is its own
+  part, with a way to flag every look at once.
+- A review pull request says what acting on it costs, and the approval is a label on it.
+- Redraws run in GitHub Actions on a separate, capped OpenAI key, and land on the same pull
+  request.
+- Building a kit is a separate step, internal or release, so several pull requests can land first.
 
 Mark, 2026-12-16:
 
@@ -241,16 +299,18 @@ Mark, 2026-12-16:
   - `send_kit_change.py`: validation, dated commits, copies from a commit, merges, manifests,
     refusing an empty or dirty change, `--check`;
   - `backfill_malawi.py`: the description split, and that the parts join back to what was sent;
-  - `publish_review.py`, `apply_review.py` (look fixes, conflicts, redraw marks),
-    `build_kit.py`.
+  - `publish_review.py`, `apply_review.py` (look fixes, conflicts, redraw marks, per-look parts,
+    flags), `build_kit.py`;
+  - `redraw_kit.py`: the work order, the exact prompt, the cap, the picture written to the right
+    look, the round's record and manifest, against a fake API.
 - **Kit repo:** `node --test "review-tests/*.test.mjs"` runs the submit function against a fake GitHub:
   two sends making two commits and one PR, a bad key refused, fields outside the format dropped,
-  look items kept.
+  look items kept, per-look pictures and flags.
 - **Checked by hand:**
   - the backfill replayed into an empty repo: 11 dated changes, every manifest valid, and a kit
     byte-identical to today's;
   - a round published from it and driven in a browser: a board page, a word card, the Look view;
   - a send with a word fix, a picture reject and a description fix, loaded on a clone: one
     labels.csv line, description version 5 with its history line, the pictures marked for redraw.
-- **Not yet run:** the workflows, which need the repo and its Actions secrets, and the Pillow
-  path of `publish_review.py`, which only CI takes.
+  - the redraw prompt built from the replayed look: its style text is identical to what round 5
+    sent for Classic.

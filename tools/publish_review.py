@@ -15,8 +15,8 @@ clips it names. Each word carries its parts' hashes and where each stands
 changed since the last round. Rounds are not committed; they are deployed
 with the page:
 
-    cd ~/src/blasterai-kits && npx --yes wrangler@4.131.1 pages deploy review \\
-        --project-name blasterai-review
+    cd ~/src/blasterai-kits/review && npx --yes wrangler@4.131.1 pages deploy . \\
+        --project-name blasterai-review      # from inside review/: wrangler finds functions/ there
 
 A reviewer opens `https://review.blasterai.app/?round=<kit>/<version>&t=<token>`.
 docs/design-malawi-launch.md, "The review loop".
@@ -100,8 +100,9 @@ def round_data(built, english, state, convert=True, out=None, size=320, look=Non
             "key": key, "english": item["english"], "label": item["label"], "says": item["says"],
             "pictures": pictures, "sound": sound,
             "hash": {p: h for p, h in item["hash"].items() if h},
-            "status": {p: kit_review.status(state, item, p, redraw) for p in kit_review.PARTS if item["hash"][p]},
-            "notes": {p: held[p].get("notes", []) for p in kit_review.PARTS if held.get(p, {}).get("notes")},
+            "parts": kit_review.parts(item), "hasLook": item.get("hasLook", False),
+            "status": {p: kit_review.status(state, item, p, redraw) for p in kit_review.parts(item)},
+            "notes": {p: held[p].get("notes", []) for p in kit_review.parts(item) if held.get(p, {}).get("notes")},
             **({"subject": subjects[key]} if key in subjects else {}),
         })
     data = {"kit": kit["id"], "version": kit["version"], "name": kit["name"],
@@ -216,7 +217,7 @@ def main(argv=None):
         for s in w["status"].values():
             counts[s] = counts.get(s, 0) + 1
     print(f"{out}: {len(data['words'])} words; parts " + ", ".join(f"{n} {s}" for s, n in sorted(counts.items())))
-    print(f"  deploy: cd {site.parent} && npx --yes wrangler@4.131.1 pages deploy review "
+    print(f"  deploy: cd {site} && npx --yes wrangler@4.131.1 pages deploy . "
           f"--project-name blasterai-review")
     print(f"  link:   https://review.blasterai.app/?round={kit['id']}/{kit['version']}&t=<reviewer token>")
     return 0
@@ -235,18 +236,19 @@ def self_test():
     items = {i["key"]: i for i in kit_review.items(built)}
     dress = items["dress"]
     state = {"dress": {"label": {"status": "approved", "value": dress["hash"]["label"]},
-                       "picture": {"status": "rejected", "value": dress["hash"]["picture"],
-                                   "notes": ["A: reads Nigerian"]},
+                       "picture:classic": {"status": "rejected", "value": dress["hash"]["picture:classic"],
+                                           "notes": ["A: reads Nigerian"]},
+                       "picture:playful_3d": {"status": "approved", "value": dress["hash"]["picture:playful_3d"]},
                        "sound": {"status": "approved", "value": "stale"}}}
     tmp = Path(tempfile.mkdtemp())
     data = round_data(built, {"dress": "dress"}, state, convert=False, out=tmp)
     words = {w["key"]: w for w in data["words"]}
     d = words["dress"]
     assert [p["set"] for p in d["pictures"]] == ["playful_3d", "classic"], "MW pictures, P3D first"
-    assert d["status"] == {"picture": "rejected", "label": "approved", "sound": "open"}, \
-        "an approval of a sound since changed is open again"
-    assert d["notes"] == {"picture": ["A: reads Nigerian"]}
-    assert words["eat"]["status"] == {"label": "open"} and words["eat"]["pictures"] == []
+    assert d["status"] == {"picture:playful_3d": "approved", "picture:classic": "rejected", "label": "approved",
+                           "sound": "open"}, "each look on its own; an approval of a sound since changed is open"
+    assert d["notes"] == {"picture:classic": ["A: reads Nigerian"]}
+    assert words["eat"]["status"] == {"label": "open", "needs-look": "open"} and words["eat"]["pictures"] == []
     built["tiles"].append({"key": "cow", "art": [{"imageSet": "classic", "imageData": pic, "look": "MW"}]})
     cow = {w["key"]: w for w in round_data(built, {}, {})["words"]}["cow"]
     assert cow["label"] == "" and cow["status"]["label"] == "open", "a word with no label yet can be given one"
