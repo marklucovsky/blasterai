@@ -200,6 +200,9 @@ so nothing is duplicated. As built on 2026-12-15 the kit is 9.4 MB:
 
 The built file lives under `build/`, which git ignores.
 
+**Review (L4).** The kit's sources moved to the private kit repo, and the in-country team reviews
+each version on the web. See `docs/design-malawi-launch.md`.
+
 ## Not in L3
 
 - Image-set quick selections and coverage counts in the picker.

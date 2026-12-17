@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Mark Lucovsky
+"""Shared by the kit review loop (docs/design-malawi-launch.md, "The review loop").
+
+A kit is reviewed word by word, in three parts: its **picture**, its
+**label** (with what it says), and its **sound**. An approval is bound to
+what was approved — a hash of the picture's bytes, the label text, the clip's
+bytes — so a part that changes after it was approved is open again.
+
+The state of every part lives beside the kit's source, in
+`kits/<id>/review-state.json`:
+
+    {"dress": {"label":   {"status": "approved", "value": "<hash>", "round": "2026.12.1"},
+               "picture": {"status": "rejected", "value": "<hash>", "round": "2026.12.1",
+                           "notes": ["Amara: this dress reads Nigerian"]},
+               "sound":   {"status": "fixed", ...}}}
+
+`status` is `approved`, `rejected` (needs new work), or `fixed` (a reviewer
+gave the correction; it is in the source and waits for an approval).
+
+**The look is reviewed too**, ahead of the words: each dimension of its
+description (`looks/<id>/look.json`, people, hair, dress, homes, food…) and
+each tile's subject line (`looks/<id>/subjects.json`) is an item with one
+part, `text`, keyed `look:<dimension>` or `subject:<tile>`. Their state is
+`looks/<id>/review-state.json`. A fixed description means pictures drawn
+under the old one need redrawing: `looks/<id>/redraw.json` holds key →
+the picture hash at the time, and a picture reads `redraw` until its art
+changes (then it is open again, for a fresh look).
+
+Standard library only.
+"""
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import json
+from pathlib import Path
+
+PARTS = ("picture", "label", "sound")
+LOOK_PARTS = ("text",)
+REDRAW_FILE = "redraw.json"
+STATE_FILE = "review-state.json"
+PICTURE_SETS = ("playful_3d", "classic")
+
+
+def digest(*parts):
+    h = hashlib.sha256()
+    for p in parts:
+        h.update(p.encode("utf-8") if isinstance(p, str) else p)
+        h.update(b"\x00")
+    return h.hexdigest()[:16]
+
+
+def label_sources(kit, base):
+    """The kit's labels.csv files, in order, as paths."""
+    sources = kit["labels"] if isinstance(kit.get("labels"), list) else [kit.get("labels")]
+    return [base / (s if isinstance(s, str) else s["csv"]) for s in sources if s]
+
+
+def csv_rows(path):
+    """`[(line_index, header, row)]` for the data rows of a labels.csv, keeping
+    where each sits so a fix rewrites only its own line."""
+    lines = path.read_text().splitlines()
+    header, out = None, []
+    for i, line in enumerate(lines):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        row = next(csv.reader([line]))
+        if header is None:
+            header = row
+            continue
+        out.append((i, header, dict(zip(header, row + [""] * (len(header) - len(row))))))
+    return out
+
+
+def english_names(kit, base):
+    """key → the English word, from the `english` column."""
+    names = {}
+    for path in label_sources(kit, base):
+        for _, _, row in csv_rows(path):
+            key = row.get("key", "").strip()
+            if key and not key.startswith("page:") and row.get("english"):
+                names.setdefault(key, row["english"].strip())
+    return names
+
+
+def items(built, english=None):
+    """The words a kit asks a reviewer about, from the built `.blasterkit`:
+    every word it labels, pictures or voices. Each carries its parts' current
+    values and their hashes."""
+    english = english or {}
+    labels = built.get("labels") or {}
+    look = built["kit"].get("look") or ""
+    tiles = {t["key"]: t for t in built.get("tiles") or []}
+    out = []
+    for key in sorted(set(labels) | set(tiles)):
+        tile = tiles.get(key, {})
+        art = [a for a in tile.get("art", []) if (a.get("look") or "") in (look, "")]
+        art.sort(key=lambda a: PICTURE_SETS.index(a["imageSet"]) if a["imageSet"] in PICTURE_SETS else 9)
+        voice = built["kit"].get("voice") or None
+        clips = [c for c in tile.get("audio", []) if voice is None or c.get("voiceKey") == voice]
+        entry = labels.get(key) or {}
+        item = {"key": key, "english": english.get(key) or tile.get("displayName") or key.replace("_", " "),
+                "label": entry.get("label", ""), "says": entry.get("says", ""),
+                "art": art, "clip": clips[0] if clips else None}
+        item["hash"] = {
+            "picture": digest(*(a["imageData"] for a in art)) if art else None,
+            # A language kit asks about every word's label, an empty one
+            # included: the team supplies it with Fix. A look kit has none.
+            "label": digest(item["label"], item["says"]) if "labels" in built else None,
+            "sound": digest(item["clip"]["audioData"]) if item["clip"] else None,
+        }
+        out.append(item)
+    return out
+
+
+def load_state(base):
+    path = base / STATE_FILE
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def save_state(base, state):
+    (base / STATE_FILE).write_text(json.dumps(state, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
+
+
+def status(state, item, part, redraw=None):
+    """`approved`, `rejected`, `fixed`, `redraw` or `open` for one part, as it
+    stands now: an approval of something since changed is `open` again."""
+    if item["hash"].get(part) is None:
+        return None
+    if part == "picture" and redraw and redraw.get(item["key"]) == item["hash"][part]:
+        return "redraw"
+    held = state.get(item["key"], {}).get(part)
+    if not held:
+        return "open"
+    if held["status"] == "approved" and held.get("value") != item["hash"][part]:
+        return "open"
+    return held["status"]
+
+
+def all_approved(built, state):
+    """True when every part of every word is approved as it stands."""
+    return all(status(state, item, part) in (None, "approved") for item in items(built) for part in PARTS)
+
+
+def is_look_key(key):
+    return key.startswith(("look:", "subject:"))
+
+
+def look_dir(kits, kit):
+    """`looks/<id>/` for a kit's look, or None when it has none."""
+    look = kit.get("look") or ""
+    path = Path(kits) / "looks" / look
+    return path if look and (path / "look.json").exists() else None
+
+
+def look_items(look, subjects):
+    """The look's reviewable text: each dimension of its description, then
+    each tile's subject line. One part each, `text`."""
+    out = []
+    for dim in look.get("dimensions", []):
+        out.append({"key": f"look:{dim['key']}", "kind": "dimension", "title": dim.get("title", dim["key"]),
+                    "base": dim.get("base", ""), "text": dim["text"],
+                    "hash": {"text": digest(dim["text"])}})
+    for tile in sorted(subjects):
+        out.append({"key": f"subject:{tile}", "kind": "subject", "tile": tile, "text": subjects[tile],
+                    "hash": {"text": digest(subjects[tile])}})
+    return out
+
+
+def style_text(look, base):
+    """The style description a drawing round sends for one base: the
+    look's dimensions (those for every base, then this base's own)."""
+    dims = [d["text"] for d in look.get("dimensions", []) if d.get("base", "") in ("", base)]
+    return " ".join(dims)
+
+
+def load_redraw(look_path):
+    path = look_path / REDRAW_FILE if look_path else None
+    return json.loads(path.read_text()) if path and path.exists() else {}
+
+
+def board_outline(board, system_row=None):
+    """What the review page needs to draw a board: its pages as grids of
+    keys, without pictures. Row 1 is the board's own `<row>` page when it has
+    one, else the app's inherited system row (`system_row`, from
+    page_templates.json)."""
+    pages, row = [], None
+    for page in board.get("pages", []):
+        cells = [{"key": t.get("key", ""), **({"link": t["link"]} if t.get("link") else {})}
+                 for t in page.get("tiles", [])]
+        if page["key"] == "<row>":
+            row = {"cells": cells, "placement": page.get("barPlacement", "top")}
+            continue
+        pages.append({"key": page["key"], "name": page.get("displayName") or
+                      page["key"].replace("_", " ").capitalize(), "cells": cells})
+    if row is None and system_row:
+        row = {"cells": [{"key": c["key"], "link": c.get("page", "")} for c in system_row], "placement": "top"}
+    return {"slug": board.get("slug") or board.get("id", ""), "name": board.get("name", ""),
+            "designedFor": board.get("designedFor", ""), "home": board.get("homePageKey", "home"),
+            "row": row, "pages": pages}
