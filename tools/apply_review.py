@@ -58,6 +58,28 @@ import apply_labels  # noqa: E402
 import kit_review  # noqa: E402
 
 
+def normalized(part, verdict):
+    """The page's two answers, approve and flag, as the loader's three. A flag
+    that carries a changed text or label is a fix; any other flag (and a "fix"
+    that leaves the text as the reviewer saw it) is a reject with its note:
+    the request is in the note, and the work is still to do."""
+    v = dict(verdict)
+    if v["verdict"] in ("flag", "fix"):
+        if part == "text":
+            changed = (v.get("text") or "").strip() and \
+                kit_review.digest((v.get("text") or "").strip()) != v.get("hash")
+        elif part == "label":
+            changed = (v.get("label") or "").strip() and \
+                kit_review.digest((v.get("label") or "").strip(), (v.get("says") or "").strip()) != v.get("hash")
+        else:
+            changed = False
+        v["verdict"] = "fix" if changed else "reject"
+    if v["verdict"] == "reject":
+        for k in ("text", "label", "says"):
+            v.pop(k, None)
+    return v
+
+
 def merged(submissions):
     """`(outcomes, conflicts)`: key → part → {status, value, notes, label, says}."""
     latest = {}
@@ -65,9 +87,9 @@ def merged(submissions):
         who = sub.get("reviewer", "?")
         for key, parts in (sub.get("items") or {}).items():
             for part, verdict in parts.items():
-                parts_ok = kit_review.LOOK_PARTS if kit_review.is_look_key(key) else kit_review.PARTS
-                if part in parts_ok and verdict.get("verdict") in ("approve", "fix", "reject"):
-                    latest[(key, part, who)] = verdict
+                ok = part in kit_review.LOOK_PARTS if kit_review.is_look_key(key) else kit_review.is_word_part(part)
+                if ok and verdict.get("verdict") in ("approve", "fix", "reject", "flag"):
+                    latest[(key, part, who)] = normalized(part, verdict)
     by_part = {}
     for (key, part, who), verdict in latest.items():
         by_part.setdefault((key, part), []).append((who, verdict))
@@ -143,7 +165,8 @@ def apply_look(kits, kit, outcomes, version, built, conflicts, today=None):
     subjects = json.loads(subjects_file.read_text()) if subjects_file.exists() else {}
     state = kit_review.load_state(path)
     redraw = kit_review.load_redraw(path)
-    pictures = {i["key"]: i["hash"]["picture"] for i in kit_review.items(built)} if built else None
+    pictures = ({i["key"]: {p.split(":", 1)[1]: h for p, h in i["hash"].items() if p.startswith("picture:") and h}
+                 for i in kit_review.items(built)} if built else None)
     look_changed = subjects_changed = False
     for key, parts in sorted(outcomes.items()):
         outcome = parts.get("text")
@@ -164,13 +187,16 @@ def apply_look(kits, kit, outcomes, version, built, conflicts, today=None):
                     continue
                 dim["text"] = outcome["text"]
                 look_changed = True
-                affected = [k for k, h in pictures.items() if h]
+                base = dim.get("base", "")   # a base's own line redraws only that base
+                affected = {k: {s: h for s, h in sets.items() if not base or s == base}
+                            for k, sets in pictures.items()}
             else:
                 subjects[name] = outcome["text"]
                 subjects_changed = True
-                affected = [name] if pictures.get(name) else []
-            for k in affected:
-                redraw[k] = pictures[k]
+                affected = {name: pictures.get(name, {})}
+            for k, sets in affected.items():
+                if sets:
+                    redraw[k] = {**(redraw[k] if isinstance(redraw.get(k), dict) else {}), **sets}
             report["look_fixed"].append(key)
             report["redraw"] = len(redraw)
         entry = {k: v for k, v in outcome.items() if k in ("status", "value", "notes")}
@@ -205,6 +231,13 @@ def apply(kits, kit_id, version=None, bump=False, built=None):
     state = kit_review.load_state(base)
     sources = kit_review.label_sources(kit, base)
     report = {"approved": 0, "rejected": 0, "fixed": 0, "unplaced": []}
+    if built:   # the first format's one "picture" means every look's picture
+        sets = {i["key"]: [p for p in kit_review.parts(i) if p.startswith("picture:")] for i in kit_review.items(built)}
+        for key, parts in outcomes.items():
+            if "picture" in parts:
+                legacy = parts.pop("picture")
+                for p in sets.get(key, []):
+                    parts.setdefault(p, dict(legacy))
     for key, parts in outcomes.items():
         for part, outcome in parts.items():
             if outcome["status"] == "fixed" and part == "label":
@@ -222,7 +255,8 @@ def apply(kits, kit_id, version=None, bump=False, built=None):
     if bump:
         kit["version"] = next_version(version)
         kit_path.write_text(json.dumps(kit, indent=2, ensure_ascii=False) + "\n")
-    rejected = sorted(k for k, parts in state.items() if parts.get("picture", {}).get("status") == "rejected")
+    rejected = sorted({k for k, parts in state.items() for p, v in parts.items()
+                       if p.startswith("picture") and v.get("status") == "rejected"})
     return {"files": len(files), "reviewers": sorted({s.get("reviewer", "?") for s in submissions}),
             "conflicts": conflicts, "rejected_pictures": rejected, "version": kit["version"], **report,
             **look_report}
@@ -306,7 +340,7 @@ def self_test():
     look.mkdir(parents=True)
     (look / "look.json").write_text(json.dumps({"id": "MW", "version": 2, "dimensions": [
         {"key": "dress", "text": "Women wear a chitenje."}, {"key": "food", "text": "Food is nsima."}]}))
-    (look / "subjects.json").write_text(json.dumps({"house": "a brick house"}))
+    (look / "subjects.json").write_text(json.dumps({"house": "a brick house", "corn": "white maize"}))
     kit = json.loads((base / "kit.json").read_text())
     kit["look"] = "MW"
     (base / "kit.json").write_text(json.dumps(kit))
@@ -317,6 +351,8 @@ def self_test():
         "look:dress": {"text": {"verdict": "fix", "text": "Women wear a chitenje over a blouse.", "hash": "d"}},
         "look:food": {"text": {"verdict": "approve", "hash": "f"}},
         "subject:house": {"text": {"verdict": "fix", "text": "a brick house with an iron-sheet roof", "hash": "s"}},
+        "subject:corn": {"text": {"verdict": "fix", "text": "white maize", "hash": "cc090d770a5d6708",
+                                   "note": "the white is too strong"}},
         "look:dress-bad": {"label": {"verdict": "approve"}}}}))
     pic = "cGlj"
     built = {"kit": {"id": "ny-MW", "version": v, "look": "MW"}, "labels": {},
@@ -332,12 +368,40 @@ def self_test():
     lstate = json.loads((look / "review-state.json").read_text())
     assert lstate["look:food"]["text"]["status"] == "approved" and lstate["look:dress"]["text"]["status"] == "fixed"
     assert "look:dress-bad" not in lstate, "a look key with a word part is ignored"
+    assert lstate["subject:corn"]["text"]["status"] == "rejected", "a fix that changes nothing is a Wrong"
+    assert lstate["subject:corn"]["text"]["notes"] == ["Amara: the white is too strong"]
+    assert json.loads((look / "subjects.json").read_text())["corn"] == "white maize"
     redraw = json.loads((look / "redraw.json").read_text())
     house = {i["key"]: i for i in kit_review.items(built)}["house"]
-    assert set(redraw) == {"house", "mom"} and redraw["house"] == house["hash"]["picture"]
-    assert kit_review.status({}, house, "picture", redraw) == "redraw"
-    moved = dict(house, hash=dict(house["hash"], picture="new art"))
-    assert kit_review.status({}, moved, "picture", redraw) == "open", "a redrawn picture is open again"
+    assert set(redraw) == {"house", "mom"} and redraw["house"] == {"playful_3d": house["hash"]["picture:playful_3d"]}
+    assert kit_review.status({}, house, "picture:playful_3d", redraw) == "redraw"
+    moved = dict(house, hash=dict(house["hash"], **{"picture:playful_3d": "new art"}))
+    assert kit_review.status({}, moved, "picture:playful_3d", redraw) == "open", "a redrawn picture is open again"
+    # The page's answers: approve and flag, per look; a flag on one look only.
+    rv3 = kits / "reviews" / "ny-MW" / "2026.12.9"
+    rv3.mkdir(parents=True)
+    (base / "kit.json").write_text(json.dumps(dict(kit, version="2026.12.9")))
+    two = {"kit": {"id": "ny-MW", "version": "2026.12.9", "look": "MW"}, "labels": {},
+           "tiles": [{"key": "corn", "art": [{"imageSet": "playful_3d", "imageData": "cDNk", "look": "MW"},
+                                             {"imageSet": "classic", "imageData": "Y2xz", "look": "MW"}]},
+                     {"key": "eat", "art": [{"imageSet": "playful_3d", "imageData": "ZWF0", "look": "MW"},
+                                            {"imageSet": "classic", "imageData": "ZWF1", "look": "MW"}]}]}
+    corn = {i["key"]: i for i in kit_review.items(two)}["corn"]
+    assert kit_review.parts(corn)[:2] == ["picture:playful_3d", "picture:classic"] and "needs-look" not in kit_review.parts(corn)
+    (rv3 / "m.json").write_text(json.dumps({"reviewer": "Mark", "submitted": "2026-12-22T09:00:00Z", "items": {
+        "corn": {"picture:classic": {"verdict": "flag", "note": "white too strong", "hash": corn["hash"]["picture:classic"]},
+                 "picture:playful_3d": {"verdict": "approve", "hash": corn["hash"]["picture:playful_3d"]}},
+        "eat": {"picture": {"verdict": "reject", "note": "the first format", "hash": "old"}}}}))
+    r = apply(kits, "ny-MW", built=two)
+    state = json.loads((base / "review-state.json").read_text())
+    assert state["corn"]["picture:classic"]["status"] == "rejected" and \
+        state["corn"]["picture:playful_3d"]["status"] == "approved", "each look is judged on its own"
+    assert set(state["eat"]) >= {"picture:playful_3d", "picture:classic"}, "the first format's picture means every look"
+    assert "corn" in r["rejected_pictures"]
+    assert normalized("label", {"verdict": "flag", "label": "x", "says": "", "hash": kit_review.digest("x", "")})["verdict"] \
+        == "reject", "a label flag that changes nothing is a reject"
+    assert normalized("label", {"verdict": "flag", "label": "y", "says": "", "hash": kit_review.digest("x", "")})["verdict"] \
+        == "fix"
     print("apply_review self-test: ok")
     return 0
 

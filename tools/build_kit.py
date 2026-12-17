@@ -383,7 +383,7 @@ def self_test():
     assert by_key["eat"]["audio"][0]["voiceKey"] == "ny:test-1"
 
     built = out
-    state = {i["key"]: {p: {"status": "approved", "value": i["hash"][p]} for p in kit_review.PARTS if i["hash"][p]}
+    state = {i["key"]: {p: {"status": "approved", "value": i["hash"][p]} for p in kit_review.parts(i)}
              for i in kit_review.items(built)}
     kit_review.save_state(tmp, state)
     assert build(kit, tmp, source, context)[0]["kit"]["reviewed"] is True, "every part approved: reviewed"

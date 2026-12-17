@@ -38,7 +38,7 @@ import io
 import json
 from pathlib import Path
 
-PARTS = ("picture", "label", "sound")
+PARTS = ("picture", "label", "sound")   # the first format; now picture:<imageSet>, see parts()
 LOOK_PARTS = ("text",)
 REDRAW_FILE = "redraw.json"
 STATE_FILE = "review-state.json"
@@ -105,13 +105,19 @@ def items(built, english=None):
         item = {"key": key, "english": english.get(key) or tile.get("displayName") or key.replace("_", " "),
                 "label": entry.get("label", ""), "says": entry.get("says", ""),
                 "art": art, "clip": clips[0] if clips else None}
+        has_look = any((a.get("look") or "") == look for a in art) if look else bool(art)
         item["hash"] = {
-            "picture": digest(*(a["imageData"] for a in art)) if art else None,
+            # Each look's picture is its own part: looks are drawn and judged
+            # separately (Classic first, then Playful 3D, say).
+            **{f"picture:{a['imageSet']}": digest(a["imageData"]) for a in art},
             # A language kit asks about every word's label, an empty one
             # included: the team supplies it with Fix. A look kit has none.
             "label": digest(item["label"], item["says"]) if "labels" in built else None,
             "sound": digest(item["clip"]["audioData"]) if item["clip"] else None,
+            # A word of a look kit drawn without the look: does it need it?
+            "needs-look": digest("needs-look", key) if look and not has_look else None,
         }
+        item["hasLook"] = has_look
         out.append(item)
     return out
 
@@ -125,14 +131,35 @@ def save_state(base, state):
     (base / STATE_FILE).write_text(json.dumps(state, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
 
 
+def parts(item):
+    """The parts a word has, in card order: each look's picture, then label,
+    sound, and whether it needs the look."""
+    return [p for p, h in item["hash"].items() if h is not None]
+
+
+def is_word_part(part):
+    return part in ("label", "sound", "needs-look", "picture") or part.startswith("picture:")
+
+
+def redraw_hash(redraw, key, part):
+    """The picture hash `redraw.json` marked for redraw, or None. The file is
+    key → {imageSet: hash}; a bare hash (the first format) is ignored."""
+    entry = (redraw or {}).get(key)
+    return entry.get(part.split(":", 1)[1]) if isinstance(entry, dict) and part.startswith("picture:") else None
+
+
 def status(state, item, part, redraw=None):
     """`approved`, `rejected`, `fixed`, `redraw` or `open` for one part, as it
-    stands now: an approval of something since changed is `open` again."""
+    stands now: an approval of something since changed is `open` again, and so
+    is a rejected picture that has been drawn again."""
     if item["hash"].get(part) is None:
         return None
-    if part == "picture" and redraw and redraw.get(item["key"]) == item["hash"][part]:
+    if redraw_hash(redraw, item["key"], part) == item["hash"][part]:
         return "redraw"
     held = state.get(item["key"], {}).get(part)
+    if held and held["status"] == "rejected" and part.startswith("picture:") \
+            and held.get("value") and held["value"] != item["hash"][part]:
+        return "open"
     if not held:
         return "open"
     if held["status"] == "approved" and held.get("value") != item["hash"][part]:
@@ -142,7 +169,8 @@ def status(state, item, part, redraw=None):
 
 def all_approved(built, state):
     """True when every part of every word is approved as it stands."""
-    return all(status(state, item, part) in (None, "approved") for item in items(built) for part in PARTS)
+    return all(status(state, item, part) in (None, "approved") for item in items(built) for part in parts(item)
+               if part != "needs-look")
 
 
 def is_look_key(key):

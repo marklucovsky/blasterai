@@ -227,6 +227,7 @@ def send(spec, kits, base="main", push=False, yes=False, merge=False,
         if not has_base:
             git(kits, "push", "-q", "-u", "origin", f"{branch}:{base}")
             git(kits, "checkout", "-q", "-B", base, f"origin/{base}")
+            git(kits, "branch", "-q", "-D", branch)
             print(f"  pushed as the first commit of {base} (an empty repo has nothing to open a PR against)")
             return
         git(kits, "push", "-q", "-u", "origin", branch)
@@ -238,6 +239,8 @@ def send(spec, kits, base="main", push=False, yes=False, merge=False,
                  f"Merge {branch}: {spec['title']}"])
             git(kits, "checkout", "-q", base)
             git(kits, "pull", "-q", "--ff-only", "origin", base)
+            git(kits, "push", "-q", "origin", "--delete", branch)   # merged: its PR keeps the record
+            git(kits, "branch", "-q", "-D", branch)
             print("  merged")
 
 
