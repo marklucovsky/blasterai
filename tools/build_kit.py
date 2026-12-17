@@ -71,6 +71,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent / "audio"))
 import apply_labels  # noqa: E402
 import attach_clips  # noqa: E402
+import kit_review  # noqa: E402
 
 KIT_MEDIA_TYPE = "application/vnd.claudeblast.kit+json"   # BlasterKitFormat.mediaType
 FORMAT_VERSION = "1.0.0"
@@ -270,6 +271,15 @@ def build(kit, base, source=None, context=None):
                   f"words unique to {apply_labels.base_language(language)}")
     if tiles:
         out["tiles"] = sorted(merge_tiles([], tiles), key=lambda t: t["key"])
+    # Reviewed once the in-country team has approved every part as it stands
+    # (docs/design-malawi-launch.md, "The review loop").
+    state = kit_review.load_state(base)
+    if state:
+        if kit_review.all_approved(out, state):
+            out["kit"]["reviewed"] = True
+            report.append("reviewed: every picture, label and sound approved")
+        else:
+            report.append("not yet reviewed: open parts remain (tools/publish_review.py lists them)")
     return out, report
 
 
@@ -290,7 +300,8 @@ def context_for(source):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("kit", nargs="?", help="the kit's kit.json")
+    ap.add_argument("kit", nargs="?", help="the kit's kit.json, or its id with --kits")
+    ap.add_argument("--kits", help="the kit repo checkout (~/src/blasterai-kits): KIT is then an id")
     ap.add_argument("--board", help="BlasterAI 60 exported whole, for the kit's boards")
     ap.add_argument("-o", "--out")
     ap.add_argument("--self-test", action="store_true")
@@ -299,7 +310,7 @@ def main(argv=None):
         return self_test()
     if not (args.kit and args.out):
         ap.error("kit.json and -o are required")
-    kit_path = Path(args.kit)
+    kit_path = Path(args.kits).expanduser() / "kits" / args.kit / "kit.json" if args.kits else Path(args.kit)
     kit = json.loads(kit_path.read_text())
     source = json.loads(Path(args.board).read_text()) if args.board else None
     out, report = build(kit, kit_path.parent, source, context_for(source))
@@ -370,6 +381,16 @@ def self_test():
     assert by_key["dress"]["art"][0]["look"] == "MW"
     assert "look" not in by_key["ny-nsima"]["art"][0], "a word only this language has: universal picture"
     assert by_key["eat"]["audio"][0]["voiceKey"] == "ny:test-1"
+
+    built = out
+    state = {i["key"]: {p: {"status": "approved", "value": i["hash"][p]} for p in kit_review.PARTS if i["hash"][p]}
+             for i in kit_review.items(built)}
+    kit_review.save_state(tmp, state)
+    assert build(kit, tmp, source, context)[0]["kit"]["reviewed"] is True, "every part approved: reviewed"
+    state["eat"]["label"]["value"] = "older"
+    kit_review.save_state(tmp, state)
+    assert "reviewed" not in build(kit, tmp, source, context)[0]["kit"], "a changed label reopens the kit"
+    (tmp / kit_review.STATE_FILE).unlink()
 
     look = {"id": "ja-modern", "kind": "look", "version": "1", "name": "Japan, modern",
             "look": "JP-modern", "extends": "ja", "pictures": {"playful_3d": "art"}}
