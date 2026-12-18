@@ -86,16 +86,18 @@ def english_names(kit, base):
     return names
 
 
-def items(built, english=None):
+def items(built, english=None, extra_keys=()):
     """The words a kit asks a reviewer about, from the built `.blasterkit`:
-    every word it labels, pictures or voices. Each carries its parts' current
-    values and their hashes."""
+    every word it labels, pictures or voices, and every word on its boards
+    (`extra_keys`): a language kit translates its whole library, whether or not
+    a word has a picture of the look. Each carries its parts' current values
+    and their hashes."""
     english = english or {}
     labels = built.get("labels") or {}
     look = built["kit"].get("look") or ""
     tiles = {t["key"]: t for t in built.get("tiles") or []}
     out = []
-    for key in sorted(set(labels) | set(tiles)):
+    for key in sorted(set(labels) | set(tiles) | set(extra_keys)):
         tile = tiles.get(key, {})
         art = [a for a in tile.get("art", []) if (a.get("look") or "") in (look, "")]
         art.sort(key=lambda a: PICTURE_SETS.index(a["imageSet"]) if a["imageSet"] in PICTURE_SETS else 9)
@@ -114,8 +116,8 @@ def items(built, english=None):
             # included: the team supplies it with Fix. A look kit has none.
             "label": digest(item["label"], item["says"]) if "labels" in built else None,
             "sound": digest(item["clip"]["audioData"]) if item["clip"] else None,
-            # A word of a look kit drawn without the look: does it need it?
-            "needs-look": digest("needs-look", key) if look and not has_look else None,
+            # Whether a word gets the look's picture is the kit's picture
+            # scope (picture_scope), decided on the Scope page, not a part.
         }
         item["hasLook"] = has_look
         out.append(item)
@@ -173,6 +175,80 @@ def all_approved(built, state):
                if part != "needs-look")
 
 
+# ---- The kit's own words.csv: words no other table of the kit holds ----
+
+WORDS_CSV = "words.csv"
+WORDS_HEADER = ("# Words this kit adds in review: their Chichewa, written on the review site, and\n"
+                "# the pictures drawn for them when they join the picture scope. A word another\n"
+                "# table holds is corrected there; only its new picture may land here.\n"
+                "key,label,says,art\n")
+
+
+def words_row(kit, base, key, **fields):
+    """Set `fields` (label, says, art) on `key`'s row of the kit's words.csv,
+    adding the row, the file, and its place (last) in kit.json `labels` as
+    needed. Changes `kit` in memory; the caller writes kit.json. Returns the path."""
+    import csv as _csv, io as _io
+    path = Path(base) / WORDS_CSV
+    if not path.exists():
+        path.write_text(WORDS_HEADER)
+    listed = kit.get("labels")
+    listed = listed if isinstance(listed, list) else ([listed] if listed else [])
+    if not any((s if isinstance(s, str) else s.get("csv")) == WORDS_CSV for s in listed):
+        kit["labels"] = listed + [WORDS_CSV]
+    lines = path.read_text().splitlines()
+    header = next(l for l in lines if l and not l.startswith("#")).split(",")
+    rows = {i: r for i, _, r in csv_rows(path)}
+    at = next((i for i, r in rows.items() if (r.get("key") or "").strip() == key), None)
+    row = dict(rows[at]) if at is not None else {"key": key}
+    row.update({k: v for k, v in fields.items() if v is not None})
+    buf = _io.StringIO()
+    _csv.writer(buf, lineterminator="").writerow([row.get(h, "") for h in header])
+    if at is None:
+        lines.append(buf.getvalue())
+    else:
+        lines[at] = buf.getvalue()
+    path.write_text("\n".join(lines) + "\n")
+    return path
+
+
+# ---- Picture scope: which words get the look's pictures ----
+
+def people_keys(app):
+    """The words whose BlasterAI picture shows people: the Classic tiles whose
+    dark-skin variant differs from the light one (the tone variants recolour
+    skin and nothing else), from the app's claudeBlast/TileImageSets."""
+    tiles = Path(app) / "claudeBlast" / "TileImageSets"
+    out = set()
+    for dark in tiles.glob("clsmd_*.heic"):
+        key = dark.name[len("clsmd_"):-len(".heic")]
+        light = tiles / f"cls_{key}.heic"
+        if light.exists() and (light.stat().st_size != dark.stat().st_size or light.read_bytes() != dark.read_bytes()):
+            out.add(key)
+    return out
+
+
+def picture_scope(kit, board_keys, people):
+    """The words that get the look's pictures, as the boards are now: the
+    scope's rule ("people": every board word whose picture shows people), plus
+    its `add`, minus its `remove`. A kit with no `pictureScope` keeps the words
+    that already have the look's art (the caller passes those as `add`)."""
+    spec = kit.get("pictureScope") or {}
+    board_keys = set(board_keys)
+    chosen = set()
+    if spec.get("rule") == "people":
+        chosen |= set(people) & board_keys
+    chosen |= set(spec.get("add") or [])
+    chosen -= set(spec.get("remove") or [])
+    return chosen
+
+
+def scope_part(part):
+    """`add:<word>`, `remove:<word>` or `draw:<word>` → (verb, word), else None."""
+    verb, _, word = part.partition(":")
+    return (verb, word) if verb in ("add", "remove", "draw") and word else None
+
+
 def is_look_key(key):
     return key.startswith(("look:", "subject:"))
 
@@ -192,7 +268,7 @@ def kit_items(kit):
 
 
 def is_kit_key(key):
-    return key == "kit:goal"
+    return key in ("kit:goal", "kit:scope")
 
 
 def look_items(look, subjects):

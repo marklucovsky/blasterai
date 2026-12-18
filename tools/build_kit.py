@@ -231,6 +231,11 @@ def build(kit, base, source=None, context=None):
                 art[key] = pic
                 more_art[key] = more.get(key, [])
                 words.setdefault(key, {**own[key], "label": ""})
+    # The picture scope's `remove`: words the team keeps as BlasterAI's. Their
+    # drawings stay in the repo (and its history); the kit doesn't carry them.
+    for key in (kit.get("pictureScope") or {}).get("remove") or []:
+        art.pop(key, None)
+        more_art.pop(key, None)
     out["labels"] = labels
     if pages:
         out["pageTitles"] = pages
@@ -381,6 +386,9 @@ def self_test():
     assert by_key["dress"]["art"][0]["look"] == "MW"
     assert "look" not in by_key["ny-nsima"]["art"][0], "a word only this language has: universal picture"
     assert by_key["eat"]["audio"][0]["voiceKey"] == "ny:test-1"
+    kept = build({**kit, "pictureScope": {"rule": "people", "remove": ["dress"]}}, tmp, source, context)[0]
+    assert not any(a.get("look") for t in kept["tiles"] if t["key"] == "dress" for a in t.get("art", [])), \
+        "a word taken out of the picture scope keeps BlasterAI's picture"
 
     built = out
     state = {i["key"]: {p: {"status": "approved", "value": i["hash"][p]} for p in kit_review.parts(i)}
