@@ -255,7 +255,13 @@ def word_classes(app=APP):
         pos = {c["name"]: c.get("partOfSpeech", "") for c in json.loads((res / "word_classes.json").read_text())["classes"]}
     except (OSError, ValueError, KeyError):
         return {}
-    return {v["key"]: (v.get("wordClass", ""), pos.get(v.get("wordClass", ""), "")) for v in vocab}
+    # A word's own part of speech (parts_of_speech.json) wins over its class's.
+    try:
+        own = {k: part for part, keys in json.loads((res / "parts_of_speech.json").read_text()).items()
+               if isinstance(keys, list) for k in keys}
+    except (OSError, ValueError):
+        own = {}
+    return {v["key"]: (v.get("wordClass", ""), own.get(v["key"]) or pos.get(v.get("wordClass", ""), "")) for v in vocab}
 
 
 def drawing_costs(look_path):
@@ -542,7 +548,7 @@ def self_test():
         c = drawing_costs(kits / "looks" / "MW")
         assert (c["playful_3d"]["estimated"], c["playful_3d"]["unrecorded"], c["playful_3d"]["pictures"]) == (0.86, ["round-7"], 3), c
         assert (c["classic"]["estimated"], c["classic"]["measured"], c["classic"]["pictures"]) == (11.52, 0.06, 4), c
-    assert word_classes()["eat"][0] == "actions"
+    assert word_classes()["eat"][0] == "actions" and word_classes()["and"][1] == "conjunction"
     assert base_pictures(["corn"])["corn"][0][0] == "classic", "the app's own Classic corn"
     print("publish_review self-test: ok")
     return 0
