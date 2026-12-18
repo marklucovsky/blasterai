@@ -57,6 +57,7 @@ sys.path.insert(0, str(TOOLS))
 import apply_labels  # noqa: E402
 import kit_review  # noqa: E402
 
+DRAW_SETS = ("playful_3d", "classic")   # the looks a word drawn new gets
 PRIMARY_SET = "playful_3d"       # a labels.csv row's `art` column; other sets are `moreArt` folders
 QUALITY = "medium"               # what the look's rounds were drawn at
 WORKERS = 6
@@ -136,9 +137,30 @@ def work_order(kits, kit_id, built):
             notes = [n.split(": ", 1)[-1] for n in held.get("notes", [])] if st == "rejected" else []
             order.append({"key": item["key"], "imageSet": part.split(":", 1)[1],
                           "reason": "flagged" if st == "rejected" else "description changed", "notes": notes})
+    # Words queued to draw from the Scope page (kit:scope draw:<word>): each
+    # look the word has no picture in yet, drawn new from BlasterAI's subject.
+    has = {i["key"]: {p.split(":", 1)[1] for p in kit_review.parts(i) if p.startswith("picture:")}
+           for i in kit_review.items(built)}
+    for part, held in sorted((state.get("kit:scope") or {}).items()):
+        verb, word = kit_review.scope_part(part) or (None, None)
+        if verb != "draw" or held.get("status") != "approved":
+            continue
+        for image_set in DRAW_SETS:
+            if image_set not in has.get(word, set()):
+                order.append({"key": word, "imageSet": image_set, "reason": "new", "notes": []})
     waiting = [{"key": k, "notes": v["text"].get("notes", [])} for k, v in sorted(lstate.items())
                if v.get("text", {}).get("status") == "rejected"]
     return order, waiting
+
+
+def new_art_paths(kit, base, key):
+    """{imageSet: path} for a word drawn new: the kit's own art folders, the
+    Playful 3D file as the words.csv row's `art`, the others in `moreArt`."""
+    more = kit.get("moreArt") or {}
+    out = {PRIMARY_SET: base / "art" / f"{key}.heic"}
+    for image_set, folder in more.items():
+        out[image_set] = base / folder / f"{key}.heic"
+    return out
 
 
 def estimate(order):
@@ -147,8 +169,16 @@ def estimate(order):
             "minutes": max(1, math.ceil(math.ceil(tiles / WORKERS) * SECONDS_PER_TILE / 60) + 1) if tiles else 0}
 
 
-def plan_markdown(order, waiting, est, max_usd):
+def plan_markdown(order, waiting, est, max_usd, warn_tiles=None):
     lines = ["### Work order", ""]
+    if warn_tiles is not None and est["tiles"] > warn_tiles:
+        pages = {}
+        for o in order:
+            pages[o["reason"]] = pages.get(o["reason"], 0) + 1
+        why = ", ".join(f"{n} {r}" for r, n in sorted(pages.items()))
+        lines += [f"> [!WARNING]", f"> ⚠️ **This draws {est['tiles']} images** (more than {warn_tiles}): "
+                  f"≈ ${est['usd']:.2f}, about {est['minutes']} min ({why}).",
+                  "> To draw them, add **both** labels: `large-draw-ok` and `redraw`.", ""]
     if not order:
         lines.append("Nothing to draw: no picture is flagged or marked for redraw.")
     else:
@@ -156,7 +186,8 @@ def plan_markdown(order, waiting, est, max_usd):
         for o in order:
             by_set.setdefault(o["imageSet"], []).append(o)
         sets = ", ".join(f"{len(v)} {s.replace('_', ' ')}" for s, v in sorted(by_set.items()))
-        lines += [f"**{est['tiles']} picture{'s' if est['tiles'] != 1 else ''} to redraw** ({sets}): "
+        verb = "to draw" if any(o["reason"] == "new" for o in order) else "to redraw"
+        lines += [f"**{est['tiles']} picture{'s' if est['tiles'] != 1 else ''} {verb}** ({sets}): "
                   f"≈ **${est['usd']:.2f}**, about {est['minutes']} min.", "",
                   "| word | look | why | notes |", "|---|---|---|---|"]
         for o in order:
@@ -165,6 +196,8 @@ def plan_markdown(order, waiting, est, max_usd):
         lines.append("")
         if est["usd"] > max_usd:
             lines.append(f"⚠️ Over the ${max_usd:.2f} cap (repo variable `MAX_REDRAW_USD`): raise it to draw these.")
+        elif warn_tiles is not None and est["tiles"] > warn_tiles:
+            lines.append("Add the labels **`large-draw-ok`** and **`redraw`** to draw them.")
         else:
             lines.append("Add the label **`redraw`** to this pull request to draw them. The new pictures are "
                          "committed here, with a fresh preview and what they actually cost.")
@@ -329,7 +362,10 @@ def draw(kits, kit_id, built, order, *, api_key, max_usd, dry_run=False, now=Non
         packs[image_set] = [(p.name, p.read_bytes()) for p in files]
     targets = []
     for o in order:
-        path = art_paths(kit, base, o["key"]).get(o["imageSet"])
+        if o["reason"] == "new":
+            path = new_art_paths(kit, base, o["key"])[o["imageSet"]]
+        else:
+            path = art_paths(kit, base, o["key"]).get(o["imageSet"])
         if path is None:
             raise SystemExit(f"{o['key']}: no {o['imageSet']} picture in the kit's labels.csv to replace")
         targets.append(path)
@@ -356,6 +392,7 @@ def draw(kits, kit_id, built, order, *, api_key, max_usd, dry_run=False, now=Non
             picture = base64.b64decode(r["data"][0]["b64_json"])
             if is_cut(o["imageSet"]):
                 picture = cut(picture)
+            path.parent.mkdir(parents=True, exist_ok=True)
             convert(picture, path, TILE_SIZE, "heic")
         entry = {**o, "prompt": prompt, "file": str(path.relative_to(kits.resolve())), "ok": ok,
                  "usage": (r or {}).get("usage"), "cost": usage_cost((r or {}).get("usage"))}
@@ -369,6 +406,14 @@ def draw(kits, kit_id, built, order, *, api_key, max_usd, dry_run=False, now=Non
         list(pool.map(one, range(len(order))))
     tiles.sort(key=lambda t: (t["key"], t["imageSet"]))
     drawn = [t for t in tiles if t["ok"]]
+    # A word drawn new is in the kit once every look it needs is drawn: its
+    # row in words.csv names the Playful 3D file (moreArt finds the others).
+    new_words = {t["key"] for t in tiles if t["reason"] == "new"}
+    done = {k for k in new_words if all(t["ok"] for t in tiles if t["key"] == k)}
+    for key in sorted(done):
+        kit_review.words_row(kit, base, key, art=f"art/{key}.heic")
+    if done:
+        (base / "kit.json").write_text(json.dumps(kit, indent=2, ensure_ascii=False) + "\n")
     measured = [t["cost"] for t in drawn if t["cost"] is not None]
     cost = round(sum(measured) + (len(drawn) - len(measured)) * cost_per_tile(), 2)
     now = now or datetime.now(timezone.utc).astimezone()
@@ -396,9 +441,11 @@ def draw(kits, kit_id, built, order, *, api_key, max_usd, dry_run=False, now=Non
     slug = f"{now:%Y-%m-%d}-redraw-{kit_id}-round-{n}"
     manifest = {"slug": slug, "kind": "round", "title": f"Redraw round {n}: {names or 'nothing drawn'}",
                 "summary": f"Drawn for review round {kit['version']}: {len(drawn)} of {len(tiles)} pictures "
-                           f"the reviewers flagged or that a changed description marked.",
+                           f"the reviewers flagged, a changed description marked, or the picture scope queued.",
                 "date": run["date"], "model": g.MODEL, "cost": cost, "tiles": len(drawn),
-                "files": sorted({t["file"] for t in drawn} | {str(round_dir.relative_to(kits.resolve()))}),
+                "files": sorted({t["file"] for t in drawn} | {str(round_dir.relative_to(kits.resolve()))}
+                                | ({str((base / kit_review.WORDS_CSV).resolve().relative_to(kits.resolve())),
+                                    str((base / "kit.json").resolve().relative_to(kits.resolve()))} if done else set())),
                 "affects": [f"picture:{t['key']}:{t['imageSet']}" for t in drawn],
                 **({"missing": run["failed"]} if run["failed"] else {})}
     (kits / "changes").mkdir(exist_ok=True)
@@ -416,6 +463,9 @@ def main(argv=None):
     ap.add_argument("--json", action="store_true", help="with --plan: JSON instead of Markdown")
     ap.add_argument("--dry-run", action="store_true", help="print every prompt; draw nothing")
     ap.add_argument("--max-usd", type=float, default=5.0, help="refuse a run estimated above this")
+    ap.add_argument("--warn-tiles", type=int, default=int(os.environ.get("WARN_DRAW_TILES") or 20),
+                    help="a work order drawing more images than this is large: it warns, and drawing "
+                         "it needs the large-draw-ok label too (repo variable WARN_DRAW_TILES)")
     ap.add_argument("--yes", action="store_true", help="draw without asking")
     ap.add_argument("--make-packs", action="store_true", help="rebuild looks/<id>/packs/ from the kit's pictures")
     ap.add_argument("--self-test", action="store_true")
@@ -435,8 +485,9 @@ def main(argv=None):
     order, waiting = work_order(kits, args.kit, built)
     est = estimate(order)
     if args.plan:
-        print(json.dumps({"order": order, "waiting": waiting, "estimate": est}, indent=1) if args.json
-              else plan_markdown(order, waiting, est, args.max_usd), end="")
+        large = est["tiles"] > args.warn_tiles
+        print(json.dumps({"order": order, "waiting": waiting, "estimate": est, "large": large}, indent=1) if args.json
+              else plan_markdown(order, waiting, est, args.max_usd, args.warn_tiles), end="")
         return 0
     if not order:
         print("nothing to draw")
@@ -500,6 +551,9 @@ def self_test():
     md = plan_markdown(order, waiting, est, 5)
     assert "| corn | classic | flagged | the white is too strong |" in md and "`redraw`" in md
     assert "over the" in plan_markdown(order, [], {**est, "usd": 9.0}, 5).lower()
+    big = plan_markdown(order * 25, [], estimate(order * 25), 50, warn_tiles=20)
+    assert "This draws 25 images" in big and "`large-draw-ok`" in big, big
+    assert "large-draw-ok" not in plan_markdown(order, [], est, 5, warn_tiles=20)
 
     def fake_convert(data, out, size, fmt):
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -531,6 +585,26 @@ def self_test():
     assert fields["model"] == g.MODEL and fields["quality"] == "medium" and refs == ["boy.png"]
     assert (base / "ny-demo" / "art-classic" / "corn.heic").read_bytes() == b"heic:512:CUTNEW", "Classic is cut out"
     assert (base / "ny-demo" / "art" / "corn.heic").read_bytes() == b"p3d-corn", "only the flagged look is drawn"
+    # A word queued from the Scope page is drawn new in both looks, into the
+    # kit's own folders, and joins words.csv once both are drawn.
+    state = kit_review.load_state(base)
+    saved = json.loads(json.dumps(state))
+    state.pop("corn", None)
+    state["kit:scope"] = {"draw:mom": {"status": "approved"}, "draw:boy": {"status": "approved"},
+                          "add:dad": {"status": "approved"}}
+    kit_review.save_state(base, state)
+    new, _ = work_order(kits, "ny-MW", built)
+    assert new == [{"key": "mom", "imageSet": s, "reason": "new", "notes": []} for s in DRAW_SETS], new
+    assert "to draw" in plan_markdown(new, [], estimate(new), 5)
+    extra = draw(kits, "ny-MW", built, new, api_key="k", max_usd=5, now=when, post=fake_post, convert=fake_convert,
+         cut=lambda d: b"CUT" + d, subjects_default={"mom": "a mother"}, log=lambda *_: None)
+    assert (base / "art" / "mom.heic").read_bytes() == b"heic:512:NEW"
+    assert (base / "art-classic" / "mom.heic").read_bytes() == b"heic:512:CUTNEW"
+    k2 = json.loads((base / "kit.json").read_text())
+    assert k2["labels"][-1] == "words.csv" and (base / "words.csv").read_text().splitlines()[-1] == "mom,,,art/mom.heic"
+    kit_review.save_state(base, saved)
+    shutil.rmtree(look / "rounds" / f"round-{extra['round']}")          # keep the round numbers below as they were
+    (kits / "changes" / f"{extra['slug']}.json").unlink()
     # The Pillow cut (CI has no macOS cutter): paper reached from the edge is
     # cleared, paper inside the drawing stays, the ink stays.
     from PIL import Image, ImageDraw

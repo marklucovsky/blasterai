@@ -66,7 +66,7 @@ def to_jpeg(data, out, size):
 
 
 def round_data(built, english, state, convert=True, out=None, size=320, look=None, boards=(),
-               changes=(), history=None, base_art=None, extra=None):
+               changes=(), history=None, base_art=None, extra=None, people=(), base_size=256):
     """`round.json` as a dict, writing assets under `out` when given.
 
     `look` is `{"path", "look", "subjects", "state", "redraw"}` for the kit's
@@ -76,7 +76,13 @@ def round_data(built, english, state, convert=True, out=None, size=320, look=Non
     redraw = (look or {}).get("redraw") or {}
     subjects = (look or {}).get("subjects") or {}
     words = []
-    for item in kit_review.items(built, english):
+    jobs = []           # (bytes, path, size): pictures to convert, in parallel at the end
+    on_boards = board_keys(boards)
+    with_art = {i["key"] for i in kit_review.items(built) if i.get("hasLook")}
+    spec = kit.get("pictureScope")
+    # No scope written yet: the words already drawn are the scope.
+    scope = kit_review.picture_scope(kit, on_boards, people) if spec else with_art
+    for item in kit_review.items(built, english, extra_keys=on_boards):
         key = item["key"]
         pictures = []
         for art in item["art"]:
@@ -85,7 +91,7 @@ def round_data(built, english, state, convert=True, out=None, size=320, look=Non
                 (out / "pictures").mkdir(parents=True, exist_ok=True)
                 data = base64.b64decode(art["imageData"])
                 if convert:
-                    to_jpeg(data, out / name, size)
+                    jobs.append((data, out / name, size))
                 else:
                     (out / name).write_bytes(data)
             pictures.append({"set": art["imageSet"], "url": name})
@@ -100,7 +106,7 @@ def round_data(built, english, state, convert=True, out=None, size=320, look=Non
             name = f"pictures/{key}-base-{SET_TAG.get(set_name, set_name)}.jpg"
             if out is not None:
                 (out / "pictures").mkdir(parents=True, exist_ok=True)
-                to_jpeg(src.read_bytes(), out / name, size) if convert else shutil.copy2(src, out / name)
+                jobs.append((src.read_bytes(), out / name, base_size)) if convert else shutil.copy2(src, out / name)
             base.append({"set": set_name, "url": name})
         events = (history or {}).get(key, [])
         held = state.get(key, {})
@@ -109,6 +115,7 @@ def round_data(built, english, state, convert=True, out=None, size=320, look=Non
             "pictures": pictures, "sound": sound,
             "hash": {p: h for p, h in item["hash"].items() if h},
             "parts": kit_review.parts(item), "hasLook": item.get("hasLook", False),
+            "inScope": key in scope, "people": key in people, "onBoard": key in on_boards,
             "status": {p: kit_review.status(state, item, p, redraw) for p in kit_review.parts(item)},
             "notes": {p: held[p].get("notes", []) for p in kit_review.parts(item) if held.get(p, {}).get("notes")},
             **({"subject": subjects[key]} if key in subjects else {}),
@@ -116,10 +123,16 @@ def round_data(built, english, state, convert=True, out=None, size=320, look=Non
             **({"history": events} if events else {}),
             "revisions": revisions(events),
         })
+    if jobs:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(8) as pool:
+            list(pool.map(lambda j: to_jpeg(*j), jobs))
     data = {"kit": kit["id"], "version": kit["version"], "name": kit["name"],
             "language": kit.get("language", ""), "look": kit.get("look", ""), "voice": kit.get("voice", ""),
             "published": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "words": words,
             "boards": list(boards),
+            "pictureScope": spec or {"rule": None, "add": sorted(with_art)},
+            "speech": {**SPEECH_DEFAULT, **(kit.get("speech") or {})},
             **(extra or {}),
             "changes": sorted(({k: c.get(k) for k in ("slug", "kind", "title", "summary", "date", "cost",
                                                       "tiles", "lessons", "missing", "pr") if c.get(k) is not None}
@@ -127,6 +140,20 @@ def round_data(built, english, state, convert=True, out=None, size=320, look=Non
     if look:
         data["lookReview"] = look_data(look, words, out, size, convert)
     return data
+
+
+# How a kit speaks, until its kit.json says (docs/design-malawi-launch.md):
+# no device voice, silent when a word has no clip, every word wanted, no gate.
+SPEECH_DEFAULT = {"runtimeTTS": "none", "fallback": "silent", "required": "all", "gate": False}
+
+
+def board_keys(boards):
+    """Every word on the boards (outlines), system row included; no spacers."""
+    keys = set()
+    for b in boards:
+        cells = [c for p in b.get("pages", []) for c in p.get("cells", [])] + list((b.get("row") or {}).get("cells", []))
+        keys |= {c["key"] for c in cells if c.get("key") and not c["key"].startswith("<")}
+    return keys
 
 
 def look_data(look, words, out, size, convert):
@@ -316,6 +343,8 @@ def main(argv=None):
         kit_items.append({**item, "status": {"text": kit_review.status(state, item, "text")},
                           **({"notes": {"text": held["notes"]}} if held.get("notes") else {})})
     extra = {"goal": kit.get("goal", ""), "kitItems": kit_items, "repo": "marklucovsky/blasterai-kits",
+             # The scope answers already loaded: draw:<word> queued for the next drawing.
+             "scopeState": {p: v.get("status") for p, v in (state.get("kit:scope") or {}).items()},
              # Controls: the app's own screens in this language. None yet for Chichewa.
              "controls": kit.get("controls") or {"status": "not started",
                                                  "note": "The app's caregiver screens in this language."}}
@@ -324,9 +353,14 @@ def main(argv=None):
             shutil.copy2(hero, out / "hero.jpg")
             extra["hero"] = "hero.jpg"
             break
+    # The scope and speech rules are kit.json's (the built kit's manifest carries neither).
+    for field in ("pictureScope", "speech"):
+        if kit.get(field):
+            built["kit"][field] = kit[field]
     data = round_data(built, kit_review.english_names(kit, base), kit_review.load_state(base), out=out,
                       size=args.size, look=look, boards=boards, changes=changes, history=history,
-                      base_art=base_pictures([t["key"] for t in built["tiles"]]), extra=extra)
+                      base_art=base_pictures(sorted({t["key"] for t in built["tiles"]} | board_keys(boards))),
+                      extra=extra, people=kit_review.people_keys(APP))
     (out / "round.json").write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
     counts = {}
     for w in data["words"]:
@@ -364,7 +398,21 @@ def self_test():
     assert d["status"] == {"picture:playful_3d": "approved", "picture:classic": "rejected", "label": "approved",
                            "sound": "open"}, "each look on its own; an approval of a sound since changed is open"
     assert d["notes"] == {"picture:classic": ["A: reads Nigerian"]}
-    assert words["eat"]["status"] == {"label": "open", "needs-look": "open"} and words["eat"]["pictures"] == []
+    assert words["eat"]["status"] == {"label": "open"} and words["eat"]["pictures"] == []
+    # Every word on the boards is reviewed, its Chichewa at least; the scope
+    # is the rule (people) plus add, minus remove; no scope yet = what is drawn.
+    boards = [{"pages": [{"cells": [{"key": "dress"}, {"key": "mom"}, {"key": "<spacer>#1"}, {"key": "cup"}]}],
+               "row": {"cells": [{"key": "home"}]}}]
+    data = round_data(built, {}, {}, boards=boards, people={"mom", "dad"})
+    ws = {w["key"]: w for w in data["words"]}
+    assert {"mom", "cup", "home"} <= set(ws) and "<spacer>#1" not in ws, sorted(ws)
+    assert ws["cup"]["parts"] == ["label"] and ws["cup"]["onBoard"] and not ws["cup"]["inScope"]
+    assert ws["dress"]["inScope"] and not ws["mom"]["inScope"], "no pictureScope yet: the drawn words"
+    assert data["speech"]["gate"] is False and data["pictureScope"]["add"] == ["dress"]
+    built["kit"]["pictureScope"] = {"rule": "people", "add": ["cup"], "remove": ["dad"]}
+    ws = {w["key"]: w for w in round_data(built, {}, {}, boards=boards, people={"mom", "dad"})["words"]}
+    assert ws["mom"]["inScope"] and ws["cup"]["inScope"] and not ws["dress"]["inScope"]
+    del built["kit"]["pictureScope"]
     built["tiles"].append({"key": "cow", "art": [{"imageSet": "classic", "imageData": pic, "look": "MW"}]})
     cow = {w["key"]: w for w in round_data(built, {}, {})["words"]}["cow"]
     assert cow["label"] == "" and cow["status"]["label"] == "open", "a word with no label yet can be given one"

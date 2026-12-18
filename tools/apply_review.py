@@ -87,8 +87,12 @@ def merged(submissions):
         who = sub.get("reviewer", "?")
         for key, parts in (sub.get("items") or {}).items():
             for part, verdict in parts.items():
-                ok = part in kit_review.LOOK_PARTS if kit_review.is_look_key(key) or kit_review.is_kit_key(key) \
-                    else kit_review.is_word_part(part)
+                if key == "kit:scope":
+                    ok = kit_review.scope_part(part) is not None
+                elif kit_review.is_look_key(key) or kit_review.is_kit_key(key):
+                    ok = part in kit_review.LOOK_PARTS
+                else:
+                    ok = kit_review.is_word_part(part)
                 if ok and verdict.get("verdict") in ("approve", "fix", "reject", "flag"):
                     latest[(key, part, who)] = normalized(part, verdict)
     by_part = {}
@@ -142,6 +146,30 @@ def write_fix(sources, language, key, label, says):
             path.write_text("\n".join(lines) + "\n")
             return path
     return None
+
+
+def apply_scope(kit, outcomes):
+    """Approved `kit:scope` answers → kit.json `pictureScope`: `add:<word>`
+    joins the scope, `remove:<word>` leaves it. `draw:<word>` asks for the
+    word to be drawn now; it stays in the review state for the work order.
+    Returns True when the scope changed."""
+    spec = kit.setdefault("pictureScope", {})
+    add, remove = set(spec.get("add") or []), set(spec.get("remove") or [])
+    before = (set(add), set(remove))
+    for part, outcome in outcomes.items():
+        verb, word = kit_review.scope_part(part) or (None, None)
+        if outcome["status"] != "approved" or verb not in ("add", "remove"):
+            continue
+        if verb == "add":
+            add.add(word); remove.discard(word)
+        else:
+            remove.add(word); add.discard(word)
+    spec["add"], spec["remove"] = sorted(add), sorted(remove)
+    if not spec["add"]:
+        spec.pop("add")
+    if not spec["remove"]:
+        spec.pop("remove")
+    return (add, remove) != before
 
 
 def next_version(version, today=None):
@@ -231,7 +259,7 @@ def apply(kits, kit_id, version=None, bump=False, built=None):
     look_report = apply_look(kits, kit, look_outcomes, version, built, conflicts)
     state = kit_review.load_state(base)
     sources = kit_review.label_sources(kit, base)
-    report = {"approved": 0, "rejected": 0, "fixed": 0, "unplaced": []}
+    report = {"approved": 0, "rejected": 0, "fixed": 0, "unplaced": [], "added": []}
     if built:   # the first format's one "picture" means every look's picture
         sets = {i["key"]: [p for p in kit_review.parts(i) if p.startswith("picture:")] for i in kit_review.items(built)}
         for key, parts in outcomes.items():
@@ -239,19 +267,21 @@ def apply(kits, kit_id, version=None, bump=False, built=None):
                 legacy = parts.pop("picture")
                 for p in sets.get(key, []):
                     parts.setdefault(p, dict(legacy))
-    goal_changed = False
+    kit_changed = apply_scope(kit, outcomes["kit:scope"]) if "kit:scope" in outcomes else False
     for key, parts in outcomes.items():
         for part, outcome in parts.items():
             if kit_review.is_kit_key(key) and outcome["status"] == "fixed":   # kit:goal → kit.json
                 kit["goal"] = outcome["text"]
-                goal_changed = True
+                kit_changed = True
             if outcome["status"] == "fixed" and part == "label":
                 if not outcome["label"]:
                     conflicts.append(f"{key} label: a fix with no label")
                     continue
                 if write_fix(sources, kit.get("language", ""), key, outcome["label"], outcome["says"]) is None:
-                    report["unplaced"].append(key)
-                    continue
+                    kit_review.words_row(kit, base, key, label=outcome["label"], says=outcome["says"])
+                    kit_changed = True          # kit.json may list words.csv now
+                    sources = kit_review.label_sources(kit, base)
+                    report["added"].append(key)
             entry = {k: v for k, v in outcome.items() if k in ("status", "value", "notes")}
             entry["round"] = version
             state.setdefault(key, {})[part] = entry
@@ -259,7 +289,7 @@ def apply(kits, kit_id, version=None, bump=False, built=None):
     kit_review.save_state(base, state)
     if bump:
         kit["version"] = next_version(version)
-    if bump or goal_changed:
+    if bump or kit_changed:
         kit_path.write_text(json.dumps(kit, indent=2, ensure_ascii=False) + "\n")
     rejected = sorted({k for k, parts in state.items() for p, v in parts.items()
                        if p.startswith("picture") and v.get("status") == "rejected"})
@@ -289,6 +319,8 @@ def main(argv=None):
         print(f"  conflict, not applied: {c}")
     if r["unplaced"]:
         print(f"  no labels.csv row for: {' '.join(r['unplaced'])}")
+    if r["added"]:
+        print(f"  new words in words.csv: {' '.join(r['added'])}")
     if r["rejected_pictures"]:
         print(f"  pictures to redraw ({len(r['rejected_pictures'])}): {' '.join(r['rejected_pictures'])}")
     if r["look_fixed"]:
@@ -415,6 +447,25 @@ def self_test():
         == "reject", "a label flag that changes nothing is a reject"
     assert normalized("label", {"verdict": "flag", "label": "y", "says": "", "hash": kit_review.digest("x", "")})["verdict"] \
         == "fix"
+    # A word no table holds gets its Chichewa in the kit's own words.csv; the
+    # picture scope's add and remove land in kit.json; a draw is kept for the work order.
+    rv4 = kits / "reviews" / "ny-MW" / "2026.12.10"
+    rv4.mkdir(parents=True)
+    (base / "kit.json").write_text(json.dumps(dict(json.loads((base / "kit.json").read_text()), version="2026.12.10",
+                                                    pictureScope={"rule": "people", "remove": ["sit"]})))
+    (rv4 / "s.json").write_text(json.dumps({"reviewer": "Mark", "submitted": "2026-12-23T09:00:00Z", "items": {
+        "pencil": {"label": {"verdict": "flag", "label": "pensulo", "says": "", "hash": kit_review.digest("", "")}},
+        "kit:scope": {"add:corn": {"verdict": "approve"}, "add:sit": {"verdict": "approve"},
+                      "remove:mom": {"verdict": "approve"}, "draw:aunt": {"verdict": "approve"},
+                      "bogus": {"verdict": "approve"}}}}))
+    r = apply(kits, "ny-MW", built=two)
+    k4 = json.loads((base / "kit.json").read_text())
+    assert r["added"] == ["pencil"] and (base / "words.csv").read_text().splitlines()[-1] == "pencil,pensulo,,", r
+    assert k4["labels"][-1] == "words.csv", k4["labels"]
+    assert k4["pictureScope"] == {"rule": "people", "add": ["corn", "sit"], "remove": ["mom"]}, k4["pictureScope"]
+    s4 = kit_review.load_state(base)["kit:scope"]
+    assert s4["draw:aunt"]["status"] == "approved" and "bogus" not in s4
+    assert kit_review.picture_scope(k4, {"corn", "mom", "dad", "sit", "cup"}, {"mom", "dad", "sit"}) == {"corn", "dad", "sit"}
     print("apply_review self-test: ok")
     return 0
 
