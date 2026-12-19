@@ -68,7 +68,7 @@ def to_jpeg(data, out, size):
 
 
 def round_data(built, english, state, convert=True, out=None, size=320, look=None, boards=(),
-               changes=(), history=None, base_art=None, extra=None, people=(), base_size=256, classes=None):
+               changes=(), history=None, base_art=None, extra=None, people=(), base_size=256, classes=None, machine=None):
     """`round.json` as a dict, writing assets under `out` when given.
 
     `look` is `{"path", "look", "subjects", "state", "redraw"}` for the kit's
@@ -130,6 +130,10 @@ def round_data(built, english, state, convert=True, out=None, size=320, look=Non
             "parts": kit_review.parts(item), "hasLook": item.get("hasLook", False),
             "inScope": key in scope, "people": key in people, "onBoard": key in on_boards, "why": why(key),
             "cls": (classes or {}).get(key, ("kit", ""))[0] or "kit", "pos": (classes or {}).get(key, ("", ""))[1],
+            # The label came from the machine table (a starting point) only when
+            # the kit shows the machine's text: a person's word anywhere wins.
+            **({"labelSource": "machine", "confidence": (machine or {})[key].get("confidence") or "sure"}
+               if (machine or {}).get(key) and item["label"] and (machine or {})[key]["label"] == item["label"] else {}),
             "status": {p: kit_review.status(state, item, p, redraw) for p in kit_review.parts(item)},
             "notes": {p: held[p].get("notes", []) for p in kit_review.parts(item) if held.get(p, {}).get("notes")},
             **({"subject": subjects[key]} if key in subjects else {}),
@@ -438,7 +442,8 @@ def main(argv=None):
     data = round_data(built, kit_review.english_names(kit, base), kit_review.load_state(base), out=out,
                       size=args.size, look=look, boards=boards, changes=changes, history=history,
                       base_art=base_pictures(sorted({t["key"] for t in built["tiles"]} | board_keys(boards))),
-                      extra=extra, people=kit_review.people_keys(APP), classes=word_classes())
+                      extra=extra, people=kit_review.people_keys(APP), classes=word_classes(),
+                      machine=kit_review.machine_rows(kit, base))
     # What the look's pictures cost so far, and what finishing the scope would.
     costs = drawing_costs(look_path)
     per_tile = redraw_kit.cost_per_tile()
@@ -503,6 +508,12 @@ def self_test():
     ws = {w["key"]: w for w in round_data(built, {}, {}, boards=boards, people={"mom"},
                                           classes={"mom": ("people", "noun")})["words"]}
     assert (ws["mom"]["cls"], ws["mom"]["pos"], ws["cup"]["cls"]) == ("people", "noun", "kit")
+    labelled = next(k for k, v in built["labels"].items() if v.get("label"))
+    ws = {w["key"]: w for w in round_data(built, {}, {}, machine={
+        labelled: {"label": built["labels"][labelled]["label"], "confidence": "unsure"},
+        "cup": {"label": "something else", "confidence": "sure"}})["words"]}
+    assert (ws[labelled].get("labelSource"), ws[labelled].get("confidence")) == ("machine", "unsure")
+    assert "labelSource" not in ws.get("cup", {}), "a person's label wins over the machine's"
     del built["kit"]["pictureScope"]
     built["tiles"].append({"key": "cow", "art": [{"imageSet": "classic", "imageData": pic, "look": "MW"}]})
     cow = {w["key"]: w for w in round_data(built, {}, {})["words"]}["cow"]

@@ -130,6 +130,8 @@ def merged(submissions):
 def write_fix(sources, language, key, label, says):
     """Put a corrected label into the row that holds `key`. Returns the file."""
     for path in sources:
+        if kit_review.is_machine(path):     # a person's fix never lands in the machine table
+            continue
         lines = path.read_text().splitlines()
         for i, header, row in kit_review.csv_rows(path):
             if row.get("key", "").startswith("page:"):
@@ -268,6 +270,8 @@ def apply(kits, kit_id, version=None, bump=False, built=None):
                 for p in sets.get(key, []):
                     parts.setdefault(p, dict(legacy))
     kit_changed = apply_scope(kit, outcomes["kit:scope"]) if "kit:scope" in outcomes else False
+    machine = kit_review.machine_rows(kit, base)
+    report["promoted"] = []
     for key, parts in outcomes.items():
         for part, outcome in parts.items():
             if kit_review.is_kit_key(key) and outcome["status"] == "fixed":   # kit:goal → kit.json
@@ -282,6 +286,16 @@ def apply(kits, kit_id, version=None, bump=False, built=None):
                     kit_changed = True          # kit.json may list words.csv now
                     sources = kit_review.label_sources(kit, base)
                     report["added"].append(key)
+                kit_review.drop_machine_row(base, key)
+            elif outcome["status"] == "approved" and part == "label" and key in machine:
+                # A person approved the machine's word: it is theirs now. Same
+                # text, so the same hash, and the approval holds.
+                m = machine[key]
+                kit_review.words_row(kit, base, key, label=m["label"], says=m["says"])
+                kit_review.drop_machine_row(base, key)
+                kit_changed = True
+                sources = kit_review.label_sources(kit, base)
+                report["promoted"].append(key)
             entry = {k: v for k, v in outcome.items() if k in ("status", "value", "notes")}
             entry["round"] = version
             state.setdefault(key, {})[part] = entry
@@ -466,6 +480,28 @@ def self_test():
     s4 = kit_review.load_state(base)["kit:scope"]
     assert s4["draw:aunt"]["status"] == "approved" and "bogus" not in s4
     assert kit_review.picture_scope(k4, {"corn", "mom", "dad", "sit", "cup"}, {"mom", "dad", "sit"}) == {"corn", "dad", "sit"}
+    # Machine labels: a person's approval moves the word to words.csv (before the
+    # machine table in kit.json), and a fix lands there too, never in machine.
+    rv5 = kits / "reviews" / "ny-MW" / "2026.12.11"
+    rv5.mkdir(parents=True)
+    k5 = dict(k4, version="2026.12.11")
+    k5["labels"] = [s for s in k5["labels"] if s != "words.csv"] + [kit_review.MACHINE_CSV]
+    (base / "words.csv").unlink()
+    (base / "kit.json").write_text(json.dumps(k5))
+    (base / "machine").mkdir()
+    (base / kit_review.MACHINE_CSV).write_text(kit_review.MACHINE_HEADER +
+        "cup,kapu,,cup,machine:m:2026-12-19,sure\nspoon,supuni,,spoon,machine:m:2026-12-19,unsure\n")
+    assert set(kit_review.machine_rows(k5, base)) == {"cup", "spoon"}
+    (rv5 / "s.json").write_text(json.dumps({"reviewer": "Mark", "submitted": "2026-12-24T09:00:00Z", "items": {
+        "cup": {"label": {"verdict": "approve", "hash": kit_review.digest("kapu", "")}},
+        "spoon": {"label": {"verdict": "flag", "label": "chipande", "says": "", "hash": kit_review.digest("supuni", "")}}}}))
+    r = apply(kits, "ny-MW", built=two)
+    k6 = json.loads((base / "kit.json").read_text())
+    assert r["promoted"] == ["cup"] and r["added"] == ["spoon"], r
+    assert k6["labels"][-2:] == ["words.csv", kit_review.MACHINE_CSV], k6["labels"]
+    words_csv = (base / "words.csv").read_text()
+    assert "cup,kapu,," in words_csv and "spoon,chipande,," in words_csv, words_csv
+    assert kit_review.machine_rows(k6, base) == {}, "both left the machine table"
     print("apply_review self-test: ok")
     return 0
 
