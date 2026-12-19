@@ -184,6 +184,43 @@ WORDS_HEADER = ("# Words this kit adds in review: their Chichewa, written on the
                 "key,label,says,art\n")
 
 
+# Machine translation: a starting point, in its own table, listed last so any
+# person's label (another table, words.csv) wins. tools/translate_kit.py writes
+# it; a word a person fixes or approves leaves it for words.csv.
+MACHINE_CSV = "machine/labels.csv"
+MACHINE_HEADER = ("# Machine-translated labels: a STARTING POINT, not reviewed by a speaker.\n"
+                  "# Written by tools/translate_kit.py; a word leaves this table when a person\n"
+                  "# approves or fixes it (it moves to words.csv). Listed last in kit.json labels.\n"
+                  "key,label,says,english,source,confidence\n")
+
+
+def is_machine(path):
+    return Path(path).as_posix().endswith(MACHINE_CSV)
+
+
+def machine_rows(kit, base):
+    """key → {label, says, source, confidence} from the kit's machine table."""
+    path = Path(base) / MACHINE_CSV
+    if not path.exists():
+        return {}
+    return {r["key"].strip(): {k: (r.get(k) or "").strip() for k in ("label", "says", "source", "confidence")}
+            for _, _, r in csv_rows(path) if (r.get("key") or "").strip() and (r.get("label") or "").strip()}
+
+
+def drop_machine_row(base, key):
+    """Take `key` out of the machine table (a person has the word now)."""
+    path = Path(base) / MACHINE_CSV
+    if not path.exists():
+        return False
+    lines = path.read_text().splitlines()
+    hit = [i for i, _, r in csv_rows(path) if (r.get("key") or "").strip() == key]
+    for i in reversed(hit):
+        del lines[i]
+    if hit:
+        path.write_text("\n".join(lines) + "\n")
+    return bool(hit)
+
+
 def words_row(kit, base, key, **fields):
     """Set `fields` (label, says, art) on `key`'s row of the kit's words.csv,
     adding the row, the file, and its place (last) in kit.json `labels` as
@@ -195,7 +232,9 @@ def words_row(kit, base, key, **fields):
     listed = kit.get("labels")
     listed = listed if isinstance(listed, list) else ([listed] if listed else [])
     if not any((s if isinstance(s, str) else s.get("csv")) == WORDS_CSV for s in listed):
-        kit["labels"] = listed + [WORDS_CSV]
+        # Before the machine table, so a person's word wins over the machine's.
+        at = next((i for i, s in enumerate(listed) if (s if isinstance(s, str) else s.get("csv")) == MACHINE_CSV), len(listed))
+        kit["labels"] = listed[:at] + [WORDS_CSV] + listed[at:]
     lines = path.read_text().splitlines()
     header = next(l for l in lines if l and not l.startswith("#")).split(",")
     rows = {i: r for i, _, r in csv_rows(path)}
