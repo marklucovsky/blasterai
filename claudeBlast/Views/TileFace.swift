@@ -152,28 +152,33 @@ struct TileFace: View {
             let m = TileLayout.margin
             // A wide tile keeps a square picture, centred, as tall as fits.
             let art = max(1, min(side - band - m, geo.size.height - band - m))
+            let lines = Self.labelLines(label, fontSize: labelFontSize, width: side)
+            let small = Self.plateFontSize(labelFontSize, lines: lines)
+            let plate = CGFloat(lines) * GridLayoutCalculator.squareLabelHeight(forFont: small)
+            // How far a plate rises over the picture's foot: the folder badge
+            // moves up by as much, so the words never cover it.
+            let cover = lines > 1 ? max(0, plate - band) : 0
             ZStack(alignment: .top) {
                 squareGround
                 squarePicture
                     .opacity(pictureOpacity)
                     .frame(width: art, height: art)
                     .overlay(alignment: .bottomTrailing) {
-                        if !isWide { badge(on: squareGround, padding: 2) }
+                        if !isWide { badge(on: squareGround, padding: 2).padding(.bottom, cover) }
                     }
                     .padding(.top, m)
                 // Lifted clear of the way bar; the picture's own margin takes
                 // the overlap.
                 let lift: CGFloat = wayMark == nil ? 0 : WayMark.bar - 1
-                if Self.labelOverflows(label, fontSize: labelFontSize, width: side) {
-                    // A phrase ("Wanna do something different?") that one
-                    // line would shrink past reading: two lines on the tile's
-                    // own ground, rising over the foot of the picture. A size down,
-                    // so the plate covers as little of the picture as it can.
-                    let small = (labelFontSize * 0.8).rounded()
-                    let plate = 2 * GridLayoutCalculator.squareLabelHeight(forFont: small)
+                if lines > 1 {
+                    // A phrase ("Wanna do something different?", "mmene
+                    // ndikumvera") that one line would shrink past reading: two
+                    // lines, or three for a long one, on the tile's own ground,
+                    // rising over the foot of the picture. A size down, so the
+                    // plate covers as little of the picture as it can.
                     Text(label)
                         .font(.system(size: small, weight: .semibold))
-                        .lineLimit(2)
+                        .lineLimit(lines)
                         .minimumScaleFactor(0.6)
                         .multilineTextAlignment(.center)
                         .foregroundStyle(squareInk)
@@ -202,16 +207,69 @@ struct TileFace: View {
         .aspectRatio(tileAspect, contentMode: .fit)
     }
 
-    /// True when one line would clip `label` even at the band's smallest scale
-    /// (0.6), so the square tile gives it two lines instead.
+    /// True when the square tile gives `label` more than one line.
+    static func labelOverflows(_ label: String, fontSize: CGFloat, width: CGFloat) -> Bool {
+        labelLines(label, fontSize: fontSize, width: width) > 1
+    }
+
+    /// How many lines the square tile gives `label`: 1, 2 or 3.
     ///
-    /// Measured at 0.7, not 0.6: SwiftUI stops short of the floor it is given,
+    /// One line shrinks to fit, down to 0.6. That is right for a single word,
+    /// which has nowhere to break ("hamburger" a size down beats "ham-"). A
+    /// phrase gets a second line as soon as one line would shrink past 0.85: a
+    /// translated board is full of two-word labels ("mmene ndikumvera"), and the
+    /// old rule, two lines only past 0.7, drew them at a size nobody reads
+    /// (Mark 2026-12-19, on the Chichewa kit). A third line, a size smaller
+    /// again, only when two lines still don't fit.
+    ///
+    /// Measured with headroom: SwiftUI stops short of the floor it is given,
     /// and "Let's do something else" measured as fitting at 0.6 on an iPad 11"
     /// and still drew as "Let's do something…" (2026-10-29).
-    static func labelOverflows(_ label: String, fontSize: CGFloat, width: CGFloat) -> Bool {
-        let font = UIFont.systemFont(ofSize: fontSize, weight: .medium)
-        let natural = (label as NSString).size(withAttributes: [.font: font]).width
-        return natural * 0.7 > width - 6
+    static func labelLines(_ label: String, fontSize: CGFloat, width: CGFloat) -> Int {
+        let room = width - 6
+        let words = label.split(separator: " ").map(String.init)
+        let one = textWidth(label, size: fontSize, weight: .medium)
+        if words.count < 2 { return one * 0.7 > room ? 2 : 1 }
+        if one * 0.85 <= room { return 1 }
+        for lines in 2...3 {
+            let size = plateFontSize(fontSize, lines: lines)
+            let widest = wrap(words, into: lines, size: size).map { textWidth($0, size: size, weight: .semibold) }.max() ?? 0
+            if widest * 0.8 <= room { return lines }
+        }
+        return 3
+    }
+
+    /// The plate's font: a size down for two lines, two for three.
+    static func plateFontSize(_ fontSize: CGFloat, lines: Int) -> CGFloat {
+        (fontSize * (lines >= 3 ? 0.7 : 0.8)).rounded()
+    }
+
+    private static func textWidth(_ text: String, size: CGFloat, weight: UIFont.Weight) -> CGFloat {
+        (text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size, weight: weight)]).width
+    }
+
+    /// Words into at most `lines` lines as evenly as they go: the split whose
+    /// widest line is narrowest, which is how a centred phrase reads best.
+    private static func wrap(_ words: [String], into lines: Int, size: CGFloat) -> [String] {
+        let n = words.count
+        guard lines > 1, n > 1 else { return [words.joined(separator: " ")] }
+        var best: [String] = [words.joined(separator: " ")]
+        var bestWidth = CGFloat.infinity
+        func search(_ start: Int, _ left: Int, _ acc: [String]) {
+            if left == 1 {
+                let line = words[start...].joined(separator: " ")
+                let all = acc + [line]
+                let w = all.map { textWidth($0, size: size, weight: .semibold) }.max() ?? 0
+                if w < bestWidth { bestWidth = w; best = all }
+                return
+            }
+            guard start < n - 1 else { search(start, 1, acc); return }
+            for end in (start + 1)..<n {
+                search(end, left - 1, acc + [words[start..<end].joined(separator: " ")])
+            }
+        }
+        search(0, min(lines, n), [])
+        return best
     }
 
     /// Wider than tall: a phone on its side (`tileAspect`).
@@ -219,6 +277,19 @@ struct TileFace: View {
 
     @ViewBuilder
     private var squarePicture: some View {
+        if let text = GlyphTile.translatedText(key: imageKey, label: label) {
+            // A text tile on a translated board: its own word, not the English
+            // one in the shipped art. Drawn for the set, so it sits on the tint
+            // in a cut-out set and on the paper in the others.
+            Image(uiImage: GlyphTile.textTile(text, in: resolver.activeSet))
+                .resizable().scaledToFit()
+        } else {
+            squareArt
+        }
+    }
+
+    @ViewBuilder
+    private var squareArt: some View {
         switch layout {
         case .cutOut:
             TileImageView(key: imageKey, wordClass: wordClass, drawsOnTint: true)
@@ -244,7 +315,9 @@ struct TileFace: View {
 
     @ViewBuilder
     private var picture: some View {
-        if let imageData, let ui = UIImage(data: imageData) {
+        if imageData == nil, let text = GlyphTile.translatedText(key: imageKey, label: label) {
+            Image(uiImage: GlyphTile.textTile(text, in: resolver.activeSet)).resizable().scaledToFit()
+        } else if let imageData, let ui = UIImage(data: imageData) {
             Image(uiImage: ui).resizable().scaledToFit().background(Color.white)
         } else {
             TileImageView(key: imageKey, wordClass: wordClass)

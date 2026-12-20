@@ -624,6 +624,18 @@ struct BoardPrintTests {
 
     // MARK: - Label fitting
 
+    /// A translated phrase ("mmene ndikumvera") printed tiny on one line; two
+    /// balanced lines read better. A single word, or a phrase that fits, stays put.
+    @Test("A phrase that would shrink hard prints on two balanced lines")
+    func longPhrasePrintsOnTwoLines() {
+        let lines = BoardPDFRenderer.labelLines("mmene ndikumvera", requested: 12, available: 60)
+        #expect(lines == ["mmene", "ndikumvera"])
+        #expect(BoardPDFRenderer.labelLines("kusonyeza mmene ndikumvera", requested: 12, available: 80).count == 2)
+        #expect(BoardPDFRenderer.labelLines("eat", requested: 12, available: 80) == ["eat"])
+        #expect(BoardPDFRenderer.labelLines("zachilengedwe", requested: 12, available: 40) == ["zachilengedwe"])
+        #expect(BoardPDFRenderer.labelLines("go home", requested: 12, available: 80) == ["go home"])
+    }
+
     @Test("A label that fits is drawn at the size asked for")
     func shortLabelKeepsItsSize() {
         #expect(BoardPDFRenderer.fittedLabelSize("eat", requested: 12, available: 80) == 12)
