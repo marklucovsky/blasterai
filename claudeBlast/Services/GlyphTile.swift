@@ -103,7 +103,47 @@ enum GlyphTile {
     static func image(for key: String, in imageSet: ImageSetID,
                       size: CGFloat = 512) -> UIImage? {
         guard let text = character(for: key) else { return nil }
+        return draw(text, in: imageSet, size: size)
+    }
 
+    // MARK: - Text tiles in another language
+
+    /// The tiles whose shipped art is an English word, drawn by
+    /// `tools/render_word_glyphs.py` (its `WORDS`): key → the word in the art.
+    ///
+    /// The only art in the app that carries a word. On an English board the
+    /// shipped picture is right; on a translated one it says "and" over
+    /// "ndi" (Mark 2026-12-19, the Chichewa kit), so `translatedText` draws the
+    /// tile's own label instead, at display time.
+    static let textTileWords: [String: String] = [
+        "a": "a", "the": "the", "and": "and", "is": "is", "at": "at",
+        "am": "am", "are": "are", "was": "was", "an": "an",
+    ]
+
+    /// The label to draw in place of `key`'s shipped art, or nil to keep the
+    /// art: only for a text tile whose label is not the English word drawn.
+    static func translatedText(key: String, label: String) -> String? {
+        guard let english = textTileWords[key] else { return nil }
+        let shown = label.trimmingCharacters(in: .whitespaces)
+        guard !shown.isEmpty, shown.lowercased() != english else { return nil }
+        return shown
+    }
+
+    private static let drawn = NSCache<NSString, UIImage>()
+
+    /// `text` drawn as a text tile for `imageSet`, sized like the shipped
+    /// words: a short word is no bigger than "and" would be, so "a" in one
+    /// language doesn't fill the tile where "and" in the next half-fills it.
+    static func textTile(_ text: String, in imageSet: ImageSetID, size: CGFloat = 512) -> UIImage {
+        let id = "\(imageSet.rawValue)|\(Int(size))|\(text)" as NSString
+        if let hit = drawn.object(forKey: id) { return hit }
+        let image = draw(text, in: imageSet, size: size, atLeastAsWideAs: "and")
+        drawn.setObject(image, forKey: id)
+        return image
+    }
+
+    private static func draw(_ text: String, in imageSet: ImageSetID, size: CGFloat,
+                             atLeastAsWideAs reference: String? = nil) -> UIImage {
         let isInverted = imageSet == ImageSetID.highContrast
         // No paper at all in a set whose art is cut: its glyph sits on the
         // tile's tint like every other picture in the set, as the shipped word
@@ -127,7 +167,10 @@ enum GlyphTile {
             // of them tiny or clip the other. Measure, then scale to the box.
             let box = bounds.width * 0.66
             let probe = UIFont.systemFont(ofSize: 100, weight: .semibold)
-            let probeSize = (text as NSString).size(withAttributes: [.font: probe])
+            var probeSize = (text as NSString).size(withAttributes: [.font: probe])
+            if let reference {
+                probeSize.width = max(probeSize.width, (reference as NSString).size(withAttributes: [.font: probe]).width)
+            }
             let scale = min(box / probeSize.width, box / probeSize.height)
             let font = UIFont.systemFont(ofSize: 100 * scale, weight: .semibold)
 

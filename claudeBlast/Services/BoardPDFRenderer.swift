@@ -658,6 +658,17 @@ enum BoardPDFRenderer {
             return page
         }
         let inheritedNavBar = inheritedNavBar.map { kitLabels.stamping($0, board: scene) }
+        // A folder's strip names its page as the sheet's own header does: the
+        // kit's title where the board has one, so a Chichewa sheet says
+        // "→ magulu", not "→ Groups".
+        let titles = Dictionary(pages.map { ($0.key, $0.title) }, uniquingKeysWith: { first, _ in first })
+        let linkName: (String) -> String = { link in
+            let bare = TileToken.systemPageKey(link).map(TileToken.bareKey)
+                ?? TileToken.scenePageKey(link)?.page ?? link
+            return titles[link] ?? titles[bare]
+                ?? kitLabels.title(for: bare, kitIDs: scene.kitIDs, language: scene.languageRaw)
+                ?? SystemLinks.pageName(of: link)
+        }
         let layout = SheetLayout.compute(paper: options.paper,
                                          orientation: options.orientation,
                                          columns: options.resolvedColumns,
@@ -709,7 +720,7 @@ enum BoardPDFRenderer {
             for sheet in sheets {
                 ctx.beginPage()
                 draw(sheet: sheet, scene: scene, layout: layout, options: options,
-                     tileLookup: tileLookup, imageSet: imageSet, images: images)
+                     tileLookup: tileLookup, imageSet: imageSet, images: images, linkName: linkName)
             }
         }
     }
@@ -722,7 +733,8 @@ enum BoardPDFRenderer {
                              options: BoardPrintOptions,
                              tileLookup: [String: TileModel],
                              imageSet: ImageSetID,
-                             images: PrintImageCache) {
+                             images: PrintImageCache,
+                             linkName: (String) -> String) {
         drawHeader(sheet: sheet, scene: scene, layout: layout)
 
         for (index, entry) in sheet.tiles.enumerated() {
@@ -733,7 +745,7 @@ enum BoardPDFRenderer {
             draw(entry: entry,
                  in: CGRect(origin: CGPoint(x: x, y: y), size: layout.cellSize),
                  layout: layout, options: options, scene: scene,
-                 tileLookup: tileLookup, imageSet: imageSet, images: images)
+                 tileLookup: tileLookup, imageSet: imageSet, images: images, linkName: linkName)
         }
 
         drawFooter(scene: scene, layout: layout)
@@ -788,7 +800,8 @@ enum BoardPDFRenderer {
                              scene: BlasterScene,
                              tileLookup: [String: TileModel],
                              imageSet: ImageSetID,
-                             images: PrintImageCache) {
+                             images: PrintImageCache,
+                             linkName: (String) -> String) {
         let card = cell
         let tile = tileLookup[entry.key]
         let navigates = !entry.link.isEmpty
@@ -869,18 +882,24 @@ enum BoardPDFRenderer {
         //
         // Below the floor the word is too small to read anyway, so `centered`
         // (which truncates tail) stays the last resort rather than the first.
-        let labelSize = fittedLabelSize(label,
-                                        requested: max(5, layout.labelBand * 0.62),
-                                        available: card.width - 4)
+        let requested = max(5, layout.labelBand * 0.62)
+        let lines = labelLines(label, requested: requested, available: card.width - 4)
+        let labelSize = lines.count > 1
+            ? lines.map { fittedLabelSize($0, requested: requested * 0.7, available: card.width - 4) }.min() ?? requested
+            : fittedLabelSize(label, requested: requested, available: card.width - 4)
         let labelAttrs: [NSAttributedString.Key: Any] = [
             .font: UIFont.systemFont(ofSize: labelSize, weight: .semibold),
             .foregroundColor: UIColor.black,
             .paragraphStyle: centered,
         ]
-        (label as NSString).draw(
-            in: CGRect(x: card.minX + 2, y: card.minY + (layout.labelBand - labelSize * 1.2) / 2,
-                       width: card.width - 4, height: labelSize * 1.25),
-            withAttributes: labelAttrs)
+        let lineHeight = labelSize * 1.15
+        let top = card.minY + (layout.labelBand - lineHeight * CGFloat(lines.count)) / 2
+        for (index, line) in lines.enumerated() {
+            (line as NSString).draw(
+                in: CGRect(x: card.minX + 2, y: top + CGFloat(index) * lineHeight,
+                           width: card.width - 4, height: labelSize * 1.25),
+                withAttributes: labelAttrs)
+        }
 
         // Clip the art to the card so a picture with its own painted background
         // cannot square off the rounded corners.
@@ -905,7 +924,17 @@ enum BoardPDFRenderer {
             UIColor.white.setFill()
             UIBezierPath(roundedRect: artRect, cornerRadius: 1.5).fill()
         }
-        if let cg = images.image(for: artKey, in: imageSet,
+        if let text = GlyphTile.translatedText(key: artKey, label: label),
+           let cg = GlyphTile.textTile(text, in: imageSet).cgImage,
+           let ctx = UIGraphicsGetCurrentContext() {
+            // A function word drawn as a word draws the kit's word ("ndi", not
+            // "and"), as the board does on screen.
+            ctx.saveGState()
+            ctx.translateBy(x: artRect.minX, y: artRect.maxY)
+            ctx.scaleBy(x: 1, y: -1)
+            ctx.draw(cg, in: CGRect(origin: .zero, size: artRect.size))
+            ctx.restoreGState()
+        } else if let cg = images.image(for: artKey, in: imageSet,
                                  look: entry.artLook ?? BoardLanguage.look(scene.languageRaw),
                                  pointSize: layout.imageSide),
            let ctx = UIGraphicsGetCurrentContext() {
@@ -939,7 +968,7 @@ enum BoardPDFRenderer {
                 .withAlphaComponent(0.92).setFill()
             UIBezierPath(rect: strip).fill()
 
-            let text = "→ " + SystemLinks.pageName(of: target)
+            let text = "→ " + linkName(target)
             let size = max(5, stripHeight * 0.55)
             let attrs: [NSAttributedString.Key: Any] = [
                 .font: UIFont.systemFont(ofSize: size, weight: .semibold),
@@ -992,6 +1021,24 @@ enum BoardPDFRenderer {
             size = max(floor, size - 0.25)
         }
         return size
+    }
+
+    /// The label as one line, or two balanced ones when one line would shrink
+    /// a phrase below 85% of the size asked for. Two lines at 70% fill the band
+    /// a single line uses, and read better than one line at the 60% floor.
+    /// A single word stays whole on one line, as on screen.
+    static func labelLines(_ label: String, requested: CGFloat, available: CGFloat) -> [String] {
+        let words = label.split(separator: " ").map(String.init)
+        guard words.count > 1,
+              fittedLabelSize(label, requested: requested, available: available) < requested * 0.85
+        else { return [label] }
+        func width(_ text: String) -> CGFloat {
+            (text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: requested, weight: .semibold)]).width
+        }
+        let splits = (1..<words.count).map { cut in
+            [words[..<cut].joined(separator: " "), words[cut...].joined(separator: " ")]
+        }
+        return splits.min { max(width($0[0]), width($0[1])) < max(width($1[0]), width($1[1])) } ?? [label]
     }
 
     private static let centered: NSParagraphStyle = {

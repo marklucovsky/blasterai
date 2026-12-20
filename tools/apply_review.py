@@ -247,6 +247,78 @@ def apply_look(kits, kit, outcomes, version, built, conflicts, today=None):
     return report
 
 
+def round_order(version):
+    """`2026.12.3` → (2026, 12, 3), for comparing rounds; None if not a round."""
+    bits = str(version).split(".")
+    return tuple(int(b) for b in bits) if all(b.isdigit() for b in bits) else None
+
+
+def current_hashes(kit, built):
+    """key → part → the hash of what a part holds now, or None without a built kit."""
+    if built is None:
+        return None
+    out = {i["key"]: {p: h for p, h in i["hash"].items() if h} for i in kit_review.items(built)}
+    for i in kit_review.kit_items(kit):
+        out[i["key"]] = i["hash"]
+    return out
+
+
+def _entry(outcome, version):
+    entry = {k: v for k, v in outcome.items() if k in ("status", "value", "notes")}
+    entry["round"] = version
+    return entry
+
+
+def late_answers(kits, kit_id, kit, version, state, built):
+    """Answers that reached a round's folder after the round closed (a send
+    from a page still showing the old round, say): `(outcomes, skipped,
+    rounds)`. Every earlier folder is merged again; a part is loaded when its
+    answer is not already in the state, no later round has answered it, and
+    it is still what the reviewer saw (its hash). An answer already loaded in
+    its own round merges to the same entry, so it is passed over quietly."""
+    now = round_order(version)
+    hashes = current_hashes(kit, built)
+    look_path = kit_review.look_dir(kits, kit)
+    look_state = kit_review.load_state(look_path) if look_path else {}
+    outcomes, skipped, rounds, people = {}, [], set(), set()
+    root = kits / "reviews" / kit_id
+    folders = sorted((f for f in root.iterdir() if f.is_dir() and round_order(f.name) and now
+                      and round_order(f.name) < now), key=lambda f: round_order(f.name)) if root.exists() else []
+    for folder in folders:
+        subs = [json.loads(f.read_text()) for f in sorted(folder.glob("*.json"))]
+        found, conflicts = merged(subs)
+        for c in conflicts:
+            key, _, rest = c.partition(" ")
+            if rest.split(":", 1)[0] not in (look_state if kit_review.is_look_key(key) else state).get(key, {}):
+                skipped.append(f"{c} (round {folder.name}, a conflict)")
+        for key, parts in found.items():
+            for part, outcome in parts.items():
+                held = (look_state if kit_review.is_look_key(key) else state).get(key, {}).get(part)
+                if held and (round_order(held.get("round", "")) or ()) > round_order(folder.name):
+                    continue                     # a later round answered it
+                if held and held == _entry(outcome, folder.name):
+                    continue                     # loaded already
+                if kit_review.is_look_key(key):
+                    skipped.append(f"{key} {part}: a look answer from round {folder.name}; send it again")
+                    continue
+                if key != "kit:scope":
+                    if hashes is None:
+                        skipped.append(f"{key} {part}: from round {folder.name}; loading it needs --built")
+                        continue
+                    now_hash = hashes.get(key, {}).get(part)
+                    done = outcome["status"] == "fixed" and now_hash in (
+                        kit_review.digest(outcome.get("label", ""), outcome.get("says", "")) if part == "label"
+                        else kit_review.digest(outcome.get("text", "")),)
+                    if now_hash != outcome.get("value") and not done:
+                        skipped.append(f"{key} {part}: from round {folder.name}, changed since the reviewer looked")
+                        continue
+                outcomes.setdefault(key, {})[part] = dict(outcome, round=folder.name)
+                if folder.name not in rounds:
+                    rounds.add(folder.name)
+                    people.update(s.get("reviewer", "?") for s in subs)
+    return outcomes, skipped, sorted(rounds, key=round_order), people
+
+
 def apply(kits, kit_id, version=None, bump=False, built=None):
     base = kits / "kits" / kit_id
     kit_path = base / "kit.json"
@@ -256,12 +328,16 @@ def apply(kits, kit_id, version=None, bump=False, built=None):
     files = sorted(folder.glob("*.json")) if folder.exists() else []
     submissions = [json.loads(f.read_text()) for f in files]
     outcomes, conflicts = merged(submissions)
+    state = kit_review.load_state(base)
+    late, skipped, late_rounds, late_people = late_answers(kits, kit_id, kit, version, state, built)
+    for key, parts in late.items():           # this round's own answers win
+        for part, outcome in parts.items():
+            outcomes.setdefault(key, {}).setdefault(part, outcome)
     look_outcomes = {k: v for k, v in outcomes.items() if kit_review.is_look_key(k)}
     outcomes = {k: v for k, v in outcomes.items() if not kit_review.is_look_key(k)}
     look_report = apply_look(kits, kit, look_outcomes, version, built, conflicts)
-    state = kit_review.load_state(base)
     sources = kit_review.label_sources(kit, base)
-    report = {"approved": 0, "rejected": 0, "fixed": 0, "unplaced": [], "added": []}
+    report = {"approved": 0, "rejected": 0, "fixed": 0, "late": 0, "unplaced": [], "added": []}
     if built:   # the first format's one "picture" means every look's picture
         sets = {i["key"]: [p for p in kit_review.parts(i) if p.startswith("picture:")] for i in kit_review.items(built)}
         for key, parts in outcomes.items():
@@ -296,10 +372,10 @@ def apply(kits, kit_id, version=None, bump=False, built=None):
                 kit_changed = True
                 sources = kit_review.label_sources(kit, base)
                 report["promoted"].append(key)
-            entry = {k: v for k, v in outcome.items() if k in ("status", "value", "notes")}
-            entry["round"] = version
-            state.setdefault(key, {})[part] = entry
+            state.setdefault(key, {})[part] = _entry(outcome, outcome.get("round", version))
             report[outcome["status"]] += 1
+            if "round" in outcome:
+                report["late"] += 1
     kit_review.save_state(base, state)
     if bump:
         kit["version"] = next_version(version)
@@ -307,9 +383,122 @@ def apply(kits, kit_id, version=None, bump=False, built=None):
         kit_path.write_text(json.dumps(kit, indent=2, ensure_ascii=False) + "\n")
     rejected = sorted({k for k, parts in state.items() for p, v in parts.items()
                        if p.startswith("picture") and v.get("status") == "rejected"})
-    return {"files": len(files), "reviewers": sorted({s.get("reviewer", "?") for s in submissions}),
+    return {"files": len(files), "reviewers": sorted({s.get("reviewer", "?") for s in submissions} | late_people),
             "conflicts": conflicts, "rejected_pictures": rejected, "version": kit["version"], **report,
+            "skipped": skipped, "late_rounds": late_rounds,
             **look_report}
+
+
+STATUS_WORDS = {"approved": "approved", "fixed": "fixed, to check", "rejected": "flagged"}
+
+
+def _kind(key, part):
+    if key == "kit:scope":
+        return ("picture scope change", "picture scope changes")
+    if key == "kit:goal":
+        return ("goal", "goals")
+    if kit_review.is_look_key(key):
+        return ("look line", "look lines")
+    if part == "label":
+        return ("label", "labels")
+    if part == "sound":
+        return ("sound", "sounds")
+    if part.startswith("picture"):
+        return ("picture", "pictures")
+    return (part, part + "s")
+
+
+def _changes(before, after):
+    """[(key, part, entry)] for each part whose standing this run changed."""
+    out = []
+    for key, parts in sorted(after.items()):
+        for part, entry in sorted(parts.items()):
+            if (before.get(key) or {}).get(part) != entry:
+                out.append((key, part, entry))
+    return out
+
+
+def first_pages(board):
+    """key → the name of the first page that shows it (row 1 counts as "Top row")."""
+    pages = {}
+    for page in board.get("pages", []):
+        for cell in page.get("cells", []):
+            pages.setdefault(cell.get("key", ""), page["name"])
+    for cell in (board.get("row") or {}).get("cells", []):
+        pages.setdefault(cell.get("key", ""), "Top row")
+    return pages
+
+
+def _count(n, kind):
+    return f"{n} {kind[0] if n == 1 else kind[1]}"
+
+
+def summarize(kit_id, version, report, before, after, look_before, look_after, built=None, board=None):
+    """The round's answers in words: `(headline, markdown)`. `before` is the
+    standing the PR started from (the base branch's review-state.json), so
+    the summary covers every send on the branch, not just the latest."""
+    changes = _changes(before, after) + _changes(look_before, look_after)
+    who = report.get("reviewers") or []
+    pages = first_pages(board) if board else {}
+    items = {i["key"]: i for i in kit_review.items(built)} if built else {}
+    tally = {}
+    for key, part, entry in changes:
+        tally.setdefault((_kind(key, part), entry["status"]), []).append(key)
+    order = {"approved": 0, "fixed": 1, "rejected": 2}
+    bits = [f"{_count(len(keys), kind)} {STATUS_WORDS.get(status, status)}"
+            for (kind, status), keys in sorted(tally.items(), key=lambda t: (order.get(t[0][1], 9), t[0][0]))]
+    words = sorted({k for k, p, _ in changes if kit_review.is_word_part(p) and not kit_review.is_kit_key(k)
+                    and not kit_review.is_look_key(k)})
+    where = sorted({pages.get(k, "not on the board") for k in words}) if pages else []
+    head = f"{kit_id} {version}"
+    if who:
+        head += f", {' and '.join(who) if len(who) < 3 else f'{len(who)} reviewers'}"
+    if not bits:
+        headline = f"{head}: no new answers"
+    else:
+        headline = f"{head}: " + " · ".join(bits)
+        if len(where) == 1:
+            headline += f", all on {where[0]}"
+        elif where:
+            headline += f", on {len(where)} pages"
+    md = [f"### {headline}", ""]
+    if report.get("sends"):
+        md += [f"From {_count(report['sends'], ('send', 'sends'))} on this branch.", ""]
+    if report.get("late_rounds"):
+        md += [f"Includes answers sent after round {', '.join(report['late_rounds'])} closed; "
+               f"they are loaded into this round when what they answered has not changed since.", ""]
+    if items:
+        def whole(state, item):
+            ps = [p for p in kit_review.parts(item) if p != "needs-look"]
+            return ps and all(kit_review.status(state, item, p) == "approved" for p in ps)
+        done = [k for k in words if k in items and whole(after, items[k]) and not whole(before, items[k])]
+        if done:
+            shown = ", ".join(f"{items[k]['english']} ({items[k]['label']})" if items[k]["label"] else items[k]["english"]
+                              for k in done[:25])
+            more = f" and {len(done) - 25} more" if len(done) > 25 else ""
+            md += [f"**{_count(len(done), ('word', 'words'))} fully approved now:** {shown}{more}.", ""]
+        def standing(prefix):
+            parts = [(i, p) for i in items.values() for p in kit_review.parts(i) if p == prefix or p.startswith(prefix + ":")]
+            ok = sum(1 for i, p in parts if kit_review.status(after, i, p) == "approved")
+            return ok, len(parts)
+        line = []
+        for prefix, name in (("label", "labels"), ("picture", "pictures"), ("sound", "sounds")):
+            ok, total = standing(prefix)
+            if total:
+                line.append(f"{ok:,}/{total:,} {name}")
+        full = sum(1 for i in items.values() if whole(after, i))
+        md += [f"Where the round stands now: {' · '.join(line)} approved; {full:,}/{len(items):,} words fully approved.", ""]
+    if len(where) > 1:
+        md += ["| Page | Approved | Fixed, to check | Flagged |", "|---|---:|---:|---:|"]
+        for page in where:
+            row = [sum(1 for k, p, e in changes if k in words and pages.get(k, "not on the board") == page
+                       and e["status"] == st) for st in ("approved", "fixed", "rejected")]
+            md.append(f"| {page} | " + " | ".join(str(n or "") for n in row) + " |")
+        md.append("")
+    problems = list(report.get("conflicts") or []) + list(report.get("skipped") or [])
+    if problems:
+        md += [f"<details><summary>{len(problems)} not loaded</summary>", ""] + [f"- {p}" for p in problems] + ["", "</details>", ""]
+    return headline, "\n".join(md).rstrip() + "\n"
 
 
 def main(argv=None):
@@ -319,6 +508,9 @@ def main(argv=None):
     ap.add_argument("--version", help="the round (default: kit.json's version)")
     ap.add_argument("--bump", action="store_true", help="move kit.json to the next version")
     ap.add_argument("--built", help="the round's .blasterkit (needed when the look was fixed)")
+    ap.add_argument("--summary", help="write the answers in words here (first line: a one-line headline)")
+    ap.add_argument("--base", help="a checkout of the base branch: the summary counts what changed from it")
+    ap.add_argument("--board", help="the board (or its outline), to say which page each word is on")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args(argv)
     if args.self_test:
@@ -326,11 +518,44 @@ def main(argv=None):
     if not (args.kits and args.kit):
         ap.error("--kits and --kit are required")
     built = json.loads(Path(args.built).read_text()) if args.built else None
-    r = apply(Path(args.kits).expanduser(), args.kit, args.version, args.bump, built)
+    kits = Path(args.kits).expanduser()
+    base_kit = kits / "kits" / args.kit
+    look_path = kit_review.look_dir(kits, json.loads((base_kit / "kit.json").read_text()))
+    look_rel = look_path.relative_to(kits) if look_path else None
+    if args.base:      # what the PR started from
+        b = Path(args.base).expanduser()
+        before = kit_review.load_state(b / "kits" / args.kit)
+        look_before = kit_review.load_state(b / look_rel) if look_rel and (b / look_rel).exists() else {}
+    else:
+        before = kit_review.load_state(base_kit)
+        look_before = kit_review.load_state(look_path) if look_path else {}
+    r = apply(kits, args.kit, args.version, args.bump, built)
+    if args.summary:
+        board = None
+        if args.board:
+            import publish_review
+            board = publish_review.load_board(args.board)
+        if args.base:   # the sends on this branch: files the base does not have
+            rel = Path("reviews") / args.kit
+            new = sorted(set(f.relative_to(kits) for f in (kits / rel).glob("*/*.json"))
+                         - set(f.relative_to(b) for f in (b / rel).glob("*/*.json")))
+            sends = [json.loads((kits / f).read_text()) for f in new]
+            r["reviewers"] = sorted({x.get("reviewer", "?") for x in sends})
+            r["sends"] = len(sends)
+            closed = sorted({f.parent.name for f in new if f.parent.name != r["version"]}, key=round_order)
+            if closed:
+                r["late_rounds"] = closed
+        headline, md = summarize(args.kit, args.version or r["version"], r, before, kit_review.load_state(base_kit),
+                                 look_before, kit_review.load_state(look_path) if look_path else {}, built, board)
+        Path(args.summary).write_text(headline + "\n\n" + md)
     print(f"{r['files']} submissions from {', '.join(r['reviewers']) or 'nobody'}: "
           f"{r['approved']} approved, {r['fixed']} fixed, {r['rejected']} rejected")
     for c in r["conflicts"]:
         print(f"  conflict, not applied: {c}")
+    if r["late"]:
+        print(f"  {r['late']} late answers loaded, from round {', '.join(r['late_rounds'])}")
+    for c in r["skipped"]:
+        print(f"  not loaded: {c}")
     if r["unplaced"]:
         print(f"  no labels.csv row for: {' '.join(r['unplaced'])}")
     if r["added"]:
@@ -502,6 +727,24 @@ def self_test():
     words_csv = (base / "words.csv").read_text()
     assert "cup,kapu,," in words_csv and "spoon,chipande,," in words_csv, words_csv
     assert kit_review.machine_rows(k6, base) == {}, "both left the machine table"
+    # Late answers: sent to round 2026.12.11's folder after kit.json moved on.
+    (base / "kit.json").write_text(json.dumps(dict(k6, version="2026.12.12")))
+    before = kit_review.load_state(base)
+    eat = {i["key"]: i for i in kit_review.items(two)}["eat"]
+    (rv5 / "late.json").write_text(json.dumps({"reviewer": "Mark", "submitted": "2026-12-25T09:00:00Z", "items": {
+        "eat": {"picture:classic": {"verdict": "approve", "hash": eat["hash"]["picture:classic"]},
+                "picture:playful_3d": {"verdict": "approve", "hash": "drawn again since"}}}}))
+    r = apply(kits, "ny-MW", built=two)
+    st = kit_review.load_state(base)
+    assert r["late"] == 1 and st["eat"]["picture:classic"] == {"status": "approved", "round": "2026.12.11",
+                                                              "value": eat["hash"]["picture:classic"]}, r
+    assert any("eat picture:playful_3d" in x and "changed since" in x for x in r["skipped"]), r["skipped"]
+    again = apply(kits, "ny-MW", built=two)
+    assert again["late"] == 0, "a late answer loads once"
+    headline, md = summarize("ny-MW", "2026.12.12", dict(r, reviewers=["Mark"]), before, st, {}, {}, two,
+                             {"pages": [{"name": "Food", "cells": [{"key": "eat"}, {"key": "corn"}]}]})
+    assert headline == "ny-MW 2026.12.12, Mark: 1 picture approved, all on Food", headline
+    assert "/" in md and "fully approved" in md
     print("apply_review self-test: ok")
     return 0
 

@@ -250,6 +250,19 @@ struct GridLayoutCalculatorTests {
         #expect(!overflows("I love it"))
     }
 
+    /// A translated board's two-word labels get two lines before one line
+    /// shrinks them out of reading; a long phrase gets three; a single word
+    /// never wraps on its own (Mark 2026-12-19, the Chichewa kit).
+    @Test func translatedPhrasesGetTwoLinesAndLongOnesThree() {
+        let board = landscapeBoard(iPad11, look: .square)
+        let lines = { TileFace.labelLines($0, fontSize: board.labelFontSize, width: board.tileSize) }
+        #expect(lines("mmene ndikumvera") == 2)
+        #expect(lines("mawu ang'onoang'ono") >= 2)
+        #expect(lines("zimenezo ndi zabwino kwambiri ndithu") == 3)
+        #expect(lines("pamwamba") == 1)
+        #expect(lines("ine") == 1)
+    }
+
     /// No label hangs under a square tile, so a height-bound board can only
     /// get bigger tiles from the change, never smaller ones.
     @Test func squareTilesAreNeverSmallerThanClassic() {

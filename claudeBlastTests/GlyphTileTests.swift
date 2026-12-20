@@ -17,6 +17,21 @@ extension SerialTests {
 @Suite(.serialized)
 struct GlyphTileTests {
 
+    // MARK: - Text tiles on a translated board
+
+    /// "and" over "ndi" is English art on a Chichewa board: the tile draws its
+    /// own label. An English label, or any other word, keeps the shipped art.
+    @Test func textTilesDrawTheirTranslatedLabel() {
+        #expect(GlyphTile.translatedText(key: "and", label: "ndi") == "ndi")
+        #expect(GlyphTile.translatedText(key: "the", label: "-yo") == "-yo")
+        #expect(GlyphTile.translatedText(key: "and", label: "and") == nil)
+        #expect(GlyphTile.translatedText(key: "and", label: "And") == nil)
+        #expect(GlyphTile.translatedText(key: "and", label: " ") == nil)
+        #expect(GlyphTile.translatedText(key: "cow", label: "ng'ombe") == nil)
+        let tile = GlyphTile.textTile("ndi", in: .playful3D, size: 64)
+        #expect(tile.size == CGSize(width: 64, height: 64))
+    }
+
     // MARK: - Keys
 
     @Test("Letters and numbers resolve to their character")
