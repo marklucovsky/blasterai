@@ -494,6 +494,9 @@ def summarize(kit_id, version, report, before, after, look_before, look_after, b
         md += [f"From {_count(report['sends'], ('send', 'sends'))} on this branch.", ""]
     if bullets:
         md += bullets + [""]
+    elif report.get("sends"):
+        md += ["Nothing changed: every answer sent was already in effect. (A send repeats every answer the "
+               "browser holds, sent before or not; ↺ on a part takes an answer back.)", ""]
     if report.get("late_rounds"):
         md += [f"Includes answers sent after round {', '.join(report['late_rounds'])} closed; "
                f"they are loaded into this round when what they answered has not changed since.", ""]
@@ -796,6 +799,8 @@ def self_test():
     out, _ = merged([{"reviewer": "A", "items": {"x": {"label": {"verdict": "reopen", "hash": "h"}}}},
                      {"reviewer": "B", "items": {"x": {"label": {"verdict": "approve", "hash": "h"}}}}])
     assert out["x"]["label"]["status"] == "approved", out
+    _, md = summarize("ny-MW", "2026.12.12", dict(r, reviewers=["Mark"], sends=1), st, st, {}, {}, two, None)
+    assert "Nothing changed: every answer sent was already in effect" in md, md
     print("apply_review self-test: ok")
     return 0
 
