@@ -429,6 +429,9 @@ def first_pages(board):
     return pages
 
 
+OFF_BOARD = "not on the board"
+
+
 def _count(n, kind):
     return f"{n} {kind[0] if n == 1 else kind[1]}"
 
@@ -445,25 +448,44 @@ def summarize(kit_id, version, report, before, after, look_before, look_after, b
     for key, part, entry in changes:
         tally.setdefault((_kind(key, part), entry["status"]), []).append(key)
     order = {"approved": 0, "fixed": 1, "rejected": 2}
-    bits = [f"{_count(len(keys), kind)} {STATUS_WORDS.get(status, status)}"
-            for (kind, status), keys in sorted(tally.items(), key=lambda t: (order.get(t[0][1], 9), t[0][0]))]
+    groups = sorted(tally.items(), key=lambda t: (order.get(t[0][1], 9), t[0][0]))
     words = sorted({k for k, p, _ in changes if kit_review.is_word_part(p) and not kit_review.is_kit_key(k)
                     and not kit_review.is_look_key(k)})
-    where = sorted({pages.get(k, "not on the board") for k in words}) if pages else []
+    where = sorted({pages.get(k, OFF_BOARD) for k in words}) if pages else []
     head = f"{kit_id} {version}"
     if who:
         head += f", {' and '.join(who) if len(who) < 3 else f'{len(who)} reviewers'}"
-    if not bits:
-        headline = f"{head}: no new answers"
-    else:
-        headline = f"{head}: " + " · ".join(bits)
-        if len(where) == 1:
-            headline += f", all on {where[0]}"
-        elif where:
-            headline += f", on {len(where)} pages"
+    # The headline is the gist, the same length for 3 answers or 300; the
+    # bullets under it say what each answer was.
+    per_status = {}
+    for (kind, status), keys in groups:
+        per_status[status] = per_status.get(status, 0) + len(keys)
+    gist = ", ".join(f"{n:,} {STATUS_WORDS.get(st, st).split(',')[0]}"
+                     for st, n in sorted(per_status.items(), key=lambda t: order.get(t[0], 9)))
+    headline = f"{head}: {gist}" if gist else f"{head}: no new answers"
+    pictures = sum(1 for i in kit_review.items(built) for p in kit_review.parts(i)
+                   if p.startswith("picture")) if built else 0
+    bullets = []
+    for (kind, status), keys in groups:
+        line = f"- {_count(len(keys), kind)} {STATUS_WORDS.get(status, status)}"
+        if status in ("rejected", "fixed") and any(k.startswith("look:") for k in keys) and pictures:
+            line += f": it shapes every picture in the look (up to {pictures:,}), so fixing it can mean redrawing them"
+        elif status in ("rejected", "fixed") and any(k.startswith("subject:") for k in keys):
+            line += ": fixing a subject line means redrawing that word's pictures"
+        bullets.append(line)
+    on_board = [w for w in where if w != OFF_BOARD]
+    if len(on_board) == 1:
+        bullets.append(f"- All on the {on_board[0]} page" if on_board[0] != "Top row" else "- All in the top row")
+    elif len(on_board) > 1:
+        shown = ", ".join(on_board[:6]) + (f" and {len(on_board) - 6} more" if len(on_board) > 6 else "")
+        bullets.append(f"- On {len(on_board)} pages: {shown}")
+    if OFF_BOARD in where:
+        bullets.append("- Some words are not on the board")
     md = [f"### {headline}", ""]
     if report.get("sends"):
         md += [f"From {_count(report['sends'], ('send', 'sends'))} on this branch.", ""]
+    if bullets:
+        md += bullets + [""]
     if report.get("late_rounds"):
         md += [f"Includes answers sent after round {', '.join(report['late_rounds'])} closed; "
                f"they are loaded into this round when what they answered has not changed since.", ""]
@@ -491,7 +513,7 @@ def summarize(kit_id, version, report, before, after, look_before, look_after, b
     if len(where) > 1:
         md += ["| Page | Approved | Fixed, to check | Flagged |", "|---|---:|---:|---:|"]
         for page in where:
-            row = [sum(1 for k, p, e in changes if k in words and pages.get(k, "not on the board") == page
+            row = [sum(1 for k, p, e in changes if k in words and pages.get(k, OFF_BOARD) == page
                        and e["status"] == st) for st in ("approved", "fixed", "rejected")]
             md.append(f"| {page} | " + " | ".join(str(n or "") for n in row) + " |")
         md.append("")
@@ -743,7 +765,8 @@ def self_test():
     assert again["late"] == 0, "a late answer loads once"
     headline, md = summarize("ny-MW", "2026.12.12", dict(r, reviewers=["Mark"]), before, st, {}, {}, two,
                              {"pages": [{"name": "Food", "cells": [{"key": "eat"}, {"key": "corn"}]}]})
-    assert headline == "ny-MW 2026.12.12, Mark: 1 picture approved, all on Food", headline
+    assert headline == "ny-MW 2026.12.12, Mark: 1 approved", headline
+    assert "- 1 picture approved\n- All on the Food page\n" in md, md
     assert "/" in md and "fully approved" in md
     print("apply_review self-test: ok")
     return 0
