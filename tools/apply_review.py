@@ -21,7 +21,9 @@ The review page commits one file per submission to the round's PR,
 A reviewer's later submission replaces their earlier one, part by part.
 Across reviewers a part is **rejected** if anyone rejected it, else **fixed**
 if anyone corrected it (two different corrections are a conflict, reported
-and not applied), else **approved**. Then:
+and not applied), else **approved**. A `reopen` takes back an answer
+already loaded: the part is **open** again, unless someone else answered it
+in the same round. Then:
 
 - a label fix is written into the labels.csv row that holds the word (only
   that line changes; comments and order stay);
@@ -93,13 +95,19 @@ def merged(submissions):
                     ok = part in kit_review.LOOK_PARTS
                 else:
                     ok = kit_review.is_word_part(part)
-                if ok and verdict.get("verdict") in ("approve", "fix", "reject", "flag"):
+                if ok and verdict.get("verdict") in ("approve", "fix", "reject", "flag", "reopen"):
                     latest[(key, part, who)] = normalized(part, verdict)
     by_part = {}
     for (key, part, who), verdict in latest.items():
         by_part.setdefault((key, part), []).append((who, verdict))
     outcomes, conflicts = {}, []
     for (key, part), votes in sorted(by_part.items()):
+        # "reopen" takes back an answer already loaded: the part is open
+        # again, as if never answered. Anyone else's answer outweighs it.
+        if all(v["verdict"] == "reopen" for _, v in votes):
+            outcomes.setdefault(key, {})[part] = {"status": "open", "value": votes[-1][1].get("hash")}
+            continue
+        votes = [(who, v) for who, v in votes if v["verdict"] != "reopen"]
         notes = [f"{who}: {v['note'].strip()}" for who, v in votes if (v.get("note") or "").strip()]
         rejects = [v for _, v in votes if v["verdict"] == "reject"]
         fixes = [v for _, v in votes if v["verdict"] == "fix"]
@@ -337,7 +345,7 @@ def apply(kits, kit_id, version=None, bump=False, built=None):
     outcomes = {k: v for k, v in outcomes.items() if not kit_review.is_look_key(k)}
     look_report = apply_look(kits, kit, look_outcomes, version, built, conflicts)
     sources = kit_review.label_sources(kit, base)
-    report = {"approved": 0, "rejected": 0, "fixed": 0, "late": 0, "unplaced": [], "added": []}
+    report = {"approved": 0, "rejected": 0, "fixed": 0, "open": 0, "late": 0, "unplaced": [], "added": []}
     if built:   # the first format's one "picture" means every look's picture
         sets = {i["key"]: [p for p in kit_review.parts(i) if p.startswith("picture:")] for i in kit_review.items(built)}
         for key, parts in outcomes.items():
@@ -389,7 +397,7 @@ def apply(kits, kit_id, version=None, bump=False, built=None):
             **look_report}
 
 
-STATUS_WORDS = {"approved": "approved", "fixed": "fixed, to check", "rejected": "flagged"}
+STATUS_WORDS = {"approved": "approved", "fixed": "fixed, to check", "rejected": "flagged", "open": "reopened"}
 
 
 def _kind(key, part):
@@ -447,7 +455,7 @@ def summarize(kit_id, version, report, before, after, look_before, look_after, b
     tally = {}
     for key, part, entry in changes:
         tally.setdefault((_kind(key, part), entry["status"]), []).append(key)
-    order = {"approved": 0, "fixed": 1, "rejected": 2}
+    order = {"approved": 0, "fixed": 1, "rejected": 2, "open": 3}
     groups = sorted(tally.items(), key=lambda t: (order.get(t[0][1], 9), t[0][0]))
     words = sorted({k for k, p, _ in changes if kit_review.is_word_part(p) and not kit_review.is_kit_key(k)
                     and not kit_review.is_look_key(k)})
@@ -768,6 +776,26 @@ def self_test():
     assert headline == "ny-MW 2026.12.12, Mark: 1 approved", headline
     assert "- 1 picture approved\n- All on the Food page\n" in md, md
     assert "/" in md and "fully approved" in md
+    # Reopen: take back the approval just loaded. The part is open again, and
+    # the old round's approval is not loaded a second time as a late answer.
+    rv6 = kits / "reviews" / "ny-MW" / "2026.12.12"
+    rv6.mkdir(parents=True)
+    (rv6 / "undo.json").write_text(json.dumps({"reviewer": "Mark", "submitted": "2026-12-26T09:00:00Z", "items": {
+        "eat": {"picture:classic": {"verdict": "reopen", "hash": eat["hash"]["picture:classic"]}}}}))
+    before = kit_review.load_state(base)
+    r = apply(kits, "ny-MW", built=two)
+    st = kit_review.load_state(base)
+    assert st["eat"]["picture:classic"]["status"] == "open" and r["open"] == 1, (st["eat"], r)
+    assert kit_review.status(st, eat, "picture:classic") == "open"
+    again = apply(kits, "ny-MW", built=two)
+    assert kit_review.load_state(base)["eat"]["picture:classic"]["status"] == "open" and again["late"] == 0, \
+        "a reopen holds against the earlier round's approval"
+    headline, md = summarize("ny-MW", "2026.12.12", dict(r, reviewers=["Mark"]), before, st, {}, {}, two, None)
+    assert headline == "ny-MW 2026.12.12, Mark: 1 reopened" and "- 1 picture reopened" in md, (headline, md)
+    # Someone else's answer outweighs a reopen.
+    out, _ = merged([{"reviewer": "A", "items": {"x": {"label": {"verdict": "reopen", "hash": "h"}}}},
+                     {"reviewer": "B", "items": {"x": {"label": {"verdict": "approve", "hash": "h"}}}}])
+    assert out["x"]["label"]["status"] == "approved", out
     print("apply_review self-test: ok")
     return 0
 
