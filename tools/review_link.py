@@ -9,11 +9,14 @@
     python3 tools/review_link.py revoke "Amara"
     python3 tools/review_link.py check "Amara"              # does the live site know the link?
     python3 tools/review_link.py link "Amara" [--copy]      # check, then the link (or to the clipboard)
+    python3 tools/review_link.py link "Amara" --kits-site ny-MW   # the same key, to the kit's own site
     python3 tools/review_link.py import < tokens.json       # once: the links given so far
     python3 tools/review_link.py push                       # send the list again
     python3 tools/review_link.py --self-test
 
-A link is https://review.blasterai.app/<kit>/#t=<token>. The site maps a token
+A link is https://review.blasterai.app/<kit>/#t=<token>. The same key opens a
+released kit's own site, https://kits.blasterai.app/<kit>/#t=<token> (Talk and
+Print): `--kits-site <kit>` on `add` and `link` gives that link instead. The site maps a token
 to a person through the Cloudflare Pages secret REVIEW_TOKENS on the project
 blasterai-review: {"<token>": "Mark"} opens every kit, {"<token>": {"name":
 "Amara", "kits": ["ny-MW"]}} only those kits (review/functions/api/submit.js).
@@ -46,6 +49,7 @@ from datetime import date
 from pathlib import Path
 
 SITE = "https://review.blasterai.app"
+KITS_SITE = "https://kits.blasterai.app"
 PROJECT = "blasterai-review"
 KITS_REPO = "marklucovsky/blasterai-kits"
 WRANGLER = ["npx", "--yes", "wrangler@4.131.1"]
@@ -95,7 +99,12 @@ def by_name(links, name):
     return [t for t, v in links.items() if v["name"].casefold() == name.casefold()]
 
 
-def link(token, kits):
+def link(token, kits, kits_site=None):
+    """The review link; with `kits_site`, the link to that kit's own site."""
+    if kits_site:
+        if kits and kits_site not in kits:
+            raise SystemExit(f"This link is for {', '.join(kits)}, not {kits_site}.")
+        return f"{KITS_SITE}/{kits_site}/#t={token}"
     path = f"/{kits[0]}/" if kits and len(kits) == 1 else "/"
     return f"{SITE}{path}#t={token}"
 
@@ -152,7 +161,7 @@ def cmd_add(args, links, store, runner):
     save(store, links)
     push(links, runner, deploy=not args.no_deploy)
     print(f"\nThe link for {args.name} ({', '.join(kits) if kits else 'every kit'}), to send once:\n\n"
-          f"    {link(token, kits)}\n")
+          f"    {link(token, kits, args.kits_site)}\n")
 
 
 def cmd_list(args, links):
@@ -205,10 +214,10 @@ def cmd_link(args, links, runner):
         who = check(t, runner)
         state = "live" if who else "NOT live yet (wait a minute after a deploy, or it was revoked)"
         if args.copy:
-            runner(["pbcopy"], stdin=link(t, kits))
+            runner(["pbcopy"], stdin=link(t, kits, args.kits_site))
             print(f"{args.name} ({', '.join(kits or []) or 'every kit'}): {state}. The link is on the clipboard.")
         else:
-            print(f"{args.name} ({', '.join(kits or []) or 'every kit'}): {state}\n    {link(t, kits)}")
+            print(f"{args.name} ({', '.join(kits or []) or 'every kit'}): {state}\n    {link(t, kits, args.kits_site)}")
 
 
 def cmd_check(args, links, runner):
@@ -230,6 +239,7 @@ def main(argv=None, runner=run):
     a.add_argument("--kits", help="comma-separated kit ids; default every kit")
     a.add_argument("--another", action="store_true", help="a second link for someone who has one")
     a.add_argument("--no-deploy", action="store_true")
+    a.add_argument("--kits-site", metavar="KIT", help="print the link to this kit's own site (kits.blasterai.app)")
     l = sub.add_parser("list", help="who has a link")
     l.add_argument("--links", action="store_true", help="print the links too (they are the keys)")
     r = sub.add_parser("revoke", help="take someone's link back")
@@ -244,6 +254,7 @@ def main(argv=None, runner=run):
     k = sub.add_parser("link", help="check, then show the person's link")
     k.add_argument("name")
     k.add_argument("--copy", action="store_true", help="to the clipboard instead of the screen")
+    k.add_argument("--kits-site", metavar="KIT", help="the link to this kit's own site (kits.blasterai.app)")
     args = ap.parse_args(argv)
     if args.self_test:
         return self_test()
@@ -348,6 +359,17 @@ def self_test():
         with contextlib.redirect_stdout(out):
             main(["--store", str(store), "link", "Nika", "--copy"], runner=site_and_clip)
         assert nika not in out.getvalue() and seen[-1] == (["pbcopy"], f"{SITE}/ny-MW/#t={nika}"), "copied, not shown"
+        # --kits-site: the same key, to the kit's own site; never to a kit the link isn't for.
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            main(["--store", str(store), "link", "Nika", "--kits-site", "ny-MW"], runner=site_and_clip)
+        assert f"{KITS_SITE}/ny-MW/#t={nika}" in out.getvalue(), out.getvalue()
+        try:
+            main(["--store", str(store), "link", "Nika", "--kits-site", "ja-JP"], runner=site_and_clip)
+            raise AssertionError("a ny-MW link is not a ja-JP one")
+        except SystemExit as e:
+            assert "not ja-JP" in str(e)
+        assert link("t", None, "ja-JP") == f"{KITS_SITE}/ja-JP/#t=t", "an every-kit link opens any kit's site"
     print("review_link self-test: ok")
     return 0
 

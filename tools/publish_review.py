@@ -43,7 +43,11 @@ SET_TAG = {"playful_3d": "p3d", "classic": "classic"}
 
 def to_jpeg(data, out, size):
     """Picture bytes (HEIC or PNG) → a JPEG at most `size` px: with sips on a
-    Mac, else with Pillow and pillow-heif (the kit repo's CI, on Linux)."""
+    Mac, else with Pillow and pillow-heif (the kit repo's CI, on Linux).
+    An `out` ending .webp keeps the picture's transparency instead (the
+    Classic set's cut-outs, drawn straight onto a tile's colour)."""
+    if str(out).endswith(".webp"):
+        return to_webp(data, out, size)
     if not shutil.which("sips"):
         import io
         from PIL import Image
@@ -67,13 +71,38 @@ def to_jpeg(data, out, size):
         Path(tmp.name).unlink(missing_ok=True)
 
 
+def to_webp(data, out, size):
+    """Picture bytes → a WebP at most `size` px, its alpha kept: a fifth of a
+    PNG's size. Pillow writes it; on a Mac sips decodes the HEIC first."""
+    import io
+    from PIL import Image
+    if shutil.which("sips"):
+        with tempfile.TemporaryDirectory() as d:
+            src, png = Path(d) / "in.img", Path(d) / "out.png"
+            src.write_bytes(data)
+            subprocess.run(["sips", "-s", "format", "png", "-Z", str(size), str(src), "--out", str(png)],
+                           check=True, capture_output=True)
+            img = Image.open(png)
+            img.load()
+    else:
+        import pillow_heif
+        pillow_heif.register_heif_opener()
+        img = Image.open(io.BytesIO(data))
+        img.thumbnail((size, size))
+    img.save(out, "WEBP", quality=82, method=6)
+
+
 def round_data(built, english, state, convert=True, out=None, size=320, look=None, boards=(),
-               changes=(), history=None, base_art=None, extra=None, people=(), base_size=256, classes=None, machine=None):
+               changes=(), history=None, base_art=None, extra=None, people=(), base_size=256, classes=None, machine=None,
+               alpha_sets=()):
     """`round.json` as a dict, writing assets under `out` when given.
 
     `look` is `{"path", "look", "subjects", "state", "redraw"}` for the kit's
     look (kit_review.look_dir), `boards` are board outlines
-    (kit_review.board_outline) and `changes` the kit repo's change manifests."""
+    (kit_review.board_outline) and `changes` the kit repo's change manifests.
+    Pictures in `alpha_sets` are written as WebPs, their transparency kept;
+    the rest as JPEGs."""
+    ext = lambda set_name: "webp" if convert and set_name in alpha_sets else "jpg"
     kit = built["kit"]
     redraw = (look or {}).get("redraw") or {}
     subjects = (look or {}).get("subjects") or {}
@@ -99,7 +128,7 @@ def round_data(built, english, state, convert=True, out=None, size=320, look=Non
         key = item["key"]
         pictures = []
         for art in item["art"]:
-            name = f"pictures/{key}-{SET_TAG.get(art['imageSet'], art['imageSet'])}.jpg"
+            name = f"pictures/{key}-{SET_TAG.get(art['imageSet'], art['imageSet'])}.{ext(art['imageSet'])}"
             if out is not None:
                 (out / "pictures").mkdir(parents=True, exist_ok=True)
                 data = base64.b64decode(art["imageData"])
@@ -116,7 +145,7 @@ def round_data(built, english, state, convert=True, out=None, size=320, look=Non
                 (out / sound).write_bytes(base64.b64decode(item["clip"]["audioData"]))
         base = []
         for set_name, src in (base_art or {}).get(key, []):
-            name = f"pictures/{key}-base-{SET_TAG.get(set_name, set_name)}.jpg"
+            name = f"pictures/{key}-base-{SET_TAG.get(set_name, set_name)}.{ext(set_name)}"
             if out is not None:
                 (out / "pictures").mkdir(parents=True, exist_ok=True)
                 jobs.append((src.read_bytes(), out / name, base_size)) if convert else shutil.copy2(src, out / name)
