@@ -211,7 +211,7 @@ def look_data(look, words, out, size, convert):
     items = []
     for item in kit_review.look_items(spec, look.get("subjects") or {}):
         held = state.get(item["key"], {})
-        entry = {k: item[k] for k in ("key", "kind", "title", "base", "text", "tile") if k in item}
+        entry = {k: item[k] for k in ("key", "kind", "title", "base", "text", "tile", "empty", "prompt") if k in item}
         entry["hash"] = item["hash"]
         entry["status"] = {"text": kit_review.status(state, item, "text")}
         if held.get("text", {}).get("notes"):
@@ -403,6 +403,40 @@ def load_board(path):
     return kit_review.board_outline(data, row)
 
 
+def kit_boards(kits, kit, built):
+    """The boards a kit's round shows. `reviewBoards` in kit.json names outlines
+    in boards/ by slug; an empty list means the kit's own boards, as built; a
+    kit without the field shows every outline there."""
+    named = kit.get("reviewBoards")
+    if named is None:
+        return [load_board(f) for f in sorted((kits / "boards").glob("*.json"))]
+    if named:
+        return [load_board(kits / "boards" / f"{slug}.json") for slug in named]
+    return [kit_review.board_outline(b) for b in built.get("boards") or []]
+
+
+def kit_changes(changes, kit):
+    """The changes that concern this kit: those to its folder or its look's,
+    and changes to the site made since the first of them."""
+    look = kit.get("look")
+    mine = (f"kits/{kit['id']}/", *([f"looks/{look}/"] if look else []))
+    others = lambda f: f.startswith(("kits/", "looks/")) and not f.startswith(mine)
+    own = [c for c in changes if any(f.startswith(mine) for f in c.get("files") or [])]
+    if not own:
+        return []
+    instant = lambda c: datetime.fromisoformat(c["date"].replace("Z", "+00:00")).timestamp()
+    born = min(instant(c) for c in own)
+    return [c for c in changes if c in own
+            or (instant(c) >= born and not any(others(f) for f in c.get("files") or []))]
+
+
+def names_of(kit, look):
+    """What the pages call the kit's language and look."""
+    language = kit.get("languageName") or kit.get("language", "")
+    return {"languageName": language, "nativeName": kit.get("nativeName") or language,
+            "lookName": ((look or {}).get("look") or {}).get("name") or kit.get("look", "")}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("kit", nargs="?", help="the kit's kit.json, in the kit repo")
@@ -411,7 +445,7 @@ def main(argv=None):
     ap.add_argument("--size", type=int, default=320)
     ap.add_argument("--board", action="append", default=[],
                     help="a board to navigate by: an outline JSON or a .blasterboard "
-                         "(default: every boards/*.json in the kit repo)")
+                         "(default: the kit's reviewBoards, or every boards/*.json in the kit repo)")
     ap.add_argument("--prs", help="gh pr list --state all --json number,headRefName output, to link history to PRs")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args(argv)
@@ -439,13 +473,13 @@ def main(argv=None):
         look = {"path": look_path, "look": json.loads((look_path / "look.json").read_text()),
                 "subjects": json.loads(subjects_file.read_text()) if subjects_file.exists() else {},
                 "state": kit_review.load_state(look_path), "redraw": kit_review.load_redraw(look_path)}
-    board_files = [Path(b) for b in args.board] or sorted((kits / "boards").glob("*.json"))
-    boards = [load_board(f) for f in board_files]
+    boards = [load_board(Path(b)) for b in args.board] or kit_boards(kits, kit, built)
     prs = load_prs(args.prs)
     changes = [json.loads(f.read_text()) for f in sorted((kits / "changes").glob("*.json"))]
     for c in changes:
         if prs.get(f"change/{c.get('slug', '')}"):
             c["pr"] = prs[f"change/{c['slug']}"]
+    changes = kit_changes(changes, kit)
     history = word_history(kits, kit, look_path, changes, prs)
     state = kit_review.load_state(base)
     kit_items = []
@@ -453,10 +487,10 @@ def main(argv=None):
         held = state.get(item["key"], {}).get("text", {})
         kit_items.append({**item, "status": {"text": kit_review.status(state, item, "text")},
                           **({"notes": {"text": held["notes"]}} if held.get("notes") else {})})
-    extra = {"goal": kit.get("goal", ""), "kitItems": kit_items, "repo": "marklucovsky/blasterai-kits",
+    extra = {"goal": kit.get("goal", ""), "kitItems": kit_items, "repo": "marklucovsky/blasterai-kits", **names_of(kit, look),
              # The scope answers already loaded: draw:<word> queued for the next drawing.
              "scopeState": {p: v.get("status") for p, v in (state.get("kit:scope") or {}).items()},
-             # Controls: the app's own screens in this language. None yet for Chichewa.
+             # Controls: the app's own screens in this language. None yet for any kit.
              "controls": kit.get("controls") or {"status": "not started",
                                                  "note": "The app's caregiver screens in this language."}}
     for hero in [p / "hero.jpg" for p in (look_path, base) if p]:
@@ -470,7 +504,7 @@ def main(argv=None):
             built["kit"][field] = kit[field]
     data = round_data(built, kit_review.english_names(kit, base), kit_review.load_state(base), out=out,
                       size=args.size, look=look, boards=boards, changes=changes, history=history,
-                      base_art=base_pictures(sorted({t["key"] for t in built["tiles"]} | board_keys(boards))),
+                      base_art=base_pictures(sorted({t["key"] for t in built.get("tiles") or []} | board_keys(boards))),
                       extra=extra, people=kit_review.people_keys(APP), classes=word_classes(),
                       machine=kit_review.machine_rows(kit, base))
     # What the look's pictures cost so far, and what finishing the scope would.
@@ -590,6 +624,28 @@ def self_test():
         assert (c["classic"]["estimated"], c["classic"]["measured"], c["classic"]["pictures"]) == (11.52, 0.06, 4), c
     assert word_classes()["eat"][0] == "actions" and word_classes()["and"][1] == "conjunction"
     assert base_pictures(["corn"])["corn"][0][0] == "classic", "the app's own Classic corn"
+    # Two kits: each shows its own boards and changes, and its own names.
+    with tempfile.TemporaryDirectory() as d:
+        kits = Path(d)
+        (kits / "boards").mkdir()
+        for slug in ("one", "two"):
+            (kits / "boards" / f"{slug}.json").write_text(json.dumps({"slug": slug, "pages": [{"key": "home", "cells": []}]}))
+        own = {"boards": [{"slug": "core", "pages": [{"key": "home", "tiles": [{"key": "eat"}]}]}]}
+        assert [b["slug"] for b in kit_boards(kits, {}, own)] == ["one", "two"]
+        assert [b["slug"] for b in kit_boards(kits, {"reviewBoards": ["two"]}, own)] == ["two"]
+        assert [b["slug"] for b in kit_boards(kits, {"reviewBoards": []}, own)] == ["core"]
+    log = [{"slug": "a", "date": "2026-12-01T00:00:00Z", "files": ["kits/ny-MW/kit.json"]},
+           {"slug": "b", "date": "2026-12-02T00:00:00Z", "files": ["review/app.js"]},
+           {"slug": "c", "date": "2026-12-24T00:00:00Z", "files": ["kits/ja-JP/kit.json", "looks/JP/look.json"]},
+           {"slug": "d", "date": "2026-12-25T00:00:00Z", "files": ["review/app.js"]}]
+    assert [c["slug"] for c in kit_changes(log, {"id": "ny-MW", "look": "MW"})] == ["a", "b", "d"]
+    assert [c["slug"] for c in kit_changes(log, {"id": "ja-JP", "look": "JP"})] == ["c", "d"]
+    assert names_of({"language": "ja-JP", "languageName": "Japanese", "nativeName": "日本語", "look": "JP"},
+                    {"look": {"name": "Japan"}}) == {"languageName": "Japanese", "nativeName": "日本語", "lookName": "Japan"}
+    assert names_of({"language": "xx"}, None) == {"languageName": "xx", "nativeName": "xx", "lookName": ""}
+    # A look nobody has described: each part is an item, empty, with what to write.
+    blank = look_data({"look": {"id": "JP", "dimensions": [{"key": "food", "title": "Food", "text": "", "prompt": "Meals."}]}}, [], None, 0, False)
+    assert blank["items"][0]["empty"] and blank["items"][0]["prompt"] == "Meals." and blank["items"][0]["status"] == {"text": "open"}
     print("publish_review self-test: ok")
     return 0
 

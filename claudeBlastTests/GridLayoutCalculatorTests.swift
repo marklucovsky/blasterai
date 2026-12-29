@@ -263,6 +263,35 @@ struct GridLayoutCalculatorTests {
         #expect(lines("ine") == 1)
     }
 
+    /// Japanese has no spaces to break at: a long label wraps between
+    /// characters instead of shrinking.
+    @Test func japaneseLabelsWrapBetweenCharacters() {
+        let board = landscapeBoard(iPad11, look: .square)
+        let lines = { TileFace.labelLines($0, fontSize: board.labelFontSize, width: board.tileSize) }
+        #expect(lines("みず") == 1)
+        #expect(lines("ありがとうございます") == 2)
+        #expect(TileFace.plateText("ありがとうございます", lines: 2, fontSize: 12) == "ありがとう\nございます")
+        #expect(TileFace.plateText("mmene ndikumvera", lines: 2, fontSize: 12) == "mmene ndikumvera")
+    }
+
+    @Test func aLineNeverStartsWithASmallKanaOrLongVowel() {
+        #expect(LabelBreaks.units("きょうしつ").units == ["きょ", "う", "し", "つ"])
+        #expect(LabelBreaks.units("ハンバーガー").units == ["ハ", "ン", "バー", "ガー"])
+        #expect(LabelBreaks.units("こんにちは・バイバイ").units.contains("は・"))
+        #expect(LabelBreaks.units("（あか）").units == ["（あ", "か）"])
+        #expect(LabelBreaks.units("go home") == .init(units: ["go", "home"], joiner: " "))
+        #expect(LabelBreaks.units("hamburger").units == ["hamburger"])
+        #expect(LabelBreaks.units("Tシャツ").units == ["Tシャツ"])
+        for label in ["しょうぼうしゃ", "チョコレートケーキ", "こんにちは・バイバイ"] {
+            for count in 2...3 {
+                let starts = TileFace.plateText(label, lines: count, fontSize: 12)
+                    .split(separator: "\n").dropFirst().compactMap(\.first)
+                #expect(starts.count == count - 1)
+                #expect(starts.allSatisfy { !"ゃゅょョー・".contains($0) }, "\(label): \(starts)")
+            }
+        }
+    }
+
     /// No label hangs under a square tile, so a height-bound board can only
     /// get bigger tiles from the change, never smaller ones.
     @Test func squareTilesAreNeverSmallerThanClassic() {

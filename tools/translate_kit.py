@@ -37,7 +37,20 @@ import models  # noqa: E402  (tools/eval/models.py: per-model request rules and 
 MODEL = "gpt-6.1-sol"     # authoring quality; Luna was weaker at writing (ModelID.sceneAuthoring)
 EFFORT = "low"
 BATCH = 80
-LANGUAGES = {"ny": "Chichewa (Chinyanja) as spoken in Malawi"}
+# What the model is told about a language: its name, who speaks it to the child,
+# and any rules of its own. A kit's `languageName` and `audience` (kit.json) win,
+# so a language that is not here still gets a proper prompt.
+SAYS_RULE = "Leave `says` empty unless the label is an abbreviation whose spoken form differs. "
+LANGUAGES = {
+    "ny": {"name": "Chichewa (Chinyanja) as spoken in Malawi", "audience": "a Malawian parent or teacher"},
+    "ja": {"name": "Japanese", "audience": "a Japanese parent or teacher",
+           "rules": "Write in hiragana, never kanji; keep a loanword that is normally written in katakana in "
+                    "katakana (ジュース). Give verbs in the dictionary form (たべる), and put no spaces inside a label. "
+                    "Where English has a small word that Japanese says with a particle, give the particle alone; "
+                    "where Japanese has nothing for it (a, the), give the nearest short word and mark it unsure. ",
+           "says": "`says` is what the device's voice reads when it differs from the label: a particle on its own is "
+                   "written は, へ or を but said わ, え or お, so put that in `says`. Otherwise leave `says` empty. "},
+}
 CHAT_URL = "https://api.openai.com/v1/chat/completions"
 
 
@@ -82,18 +95,28 @@ def wanted(round_data, kit, base, keys=None):
     return out, words
 
 
-def prompt(language, batch, examples):
-    lang = LANGUAGES.get(language.split("-")[0], language)
+def about(kit):
+    """A kit's language as the prompt describes it: {name, audience, rules, says}."""
+    tag = kit.get("language", "")
+    known = LANGUAGES.get(tag.split("-")[0], {})
+    name = known.get("name") or kit.get("languageName") or tag
+    return {"name": name, "audience": kit.get("audience") or known.get("audience") or f"a parent or teacher who speaks {name}",
+            "rules": known.get("rules", ""), "says": known.get("says", SAYS_RULE)}
+
+
+def prompt(kit, batch, examples):
+    lang = about(kit)
     shown = "\n".join(f"- {e} → {l}" for e, l in examples[:60])
     return [
         {"role": "system", "content":
-            f"You translate the word labels of an AAC (picture communication) board for children into {lang}. "
+            f"You translate the word labels of an AAC (picture communication) board for children into {lang['name']}. "
             "Each label sits under a picture and is spoken when a child taps it, so it must be the short, "
-            "everyday word a Malawian parent or teacher would say to a child, in standard spelling. "
+            f"everyday word {lang['audience']} would say to a child, in standard spelling. "
             "Translate the MEANING given by the word type, page and picture, not just the English spelling. "
             "Follow the style of the team's existing labels (verb forms, capitalisation). "
-            "Keep names of people, brands and letters as they are. Leave `says` empty unless the label "
-            "is an abbreviation whose spoken form differs. Mark `confidence` \"unsure\" whenever a speaker "
+            f"{lang['rules']}"
+            f"Keep names of people, brands and letters as they are. {lang['says']}"
+            "Mark `confidence` \"unsure\" whenever a speaker "
             "should look twice: a loanword, no common word for it, several plausible forms, or a guess."},
         {"role": "user", "content":
             ("The team's labels so far (English → label):\n" + shown + "\n\n" if shown else "") +
@@ -169,7 +192,7 @@ def translate(kits, kit_id, round_data, keys=None, dry_run=False, call=None, tod
         call = lambda msgs: openai_call(msgs, key)  # noqa: E731
     out = []
     for n, batch in enumerate(batches, 1):
-        labels, usage = call(prompt(kit.get("language", ""), batch, examples))
+        labels, usage = call(prompt(kit, batch, examples))
         report["cost"] += models.cost(MODEL, usage) if usage else 0.0
         got = {l["key"]: l for l in labels if l.get("label", "").strip()}
         for item in batch:
@@ -258,6 +281,14 @@ def self_test():
     assert [b["key"] for b in seen] == ["orange"]
     assert set(kit_review.machine_rows(kit, base)) == {"orange", "cup", "page:colors"}
     assert wanted(rnd, kit, base)[0] == [] or all(w["key"] != "cup" for w in wanted(rnd, kit, base)[0])
+    # Each language gets its own prompt; ny's reads as it always has.
+    ny = prompt({"language": "ny-MW"}, [], [])[0]["content"]
+    assert "into Chichewa (Chinyanja) as spoken in Malawi. " in ny and "a Malawian parent or teacher would say" in ny
+    assert "Leave `says` empty unless the label is an abbreviation whose spoken form differs. Mark `confidence`" in ny
+    ja = prompt({"language": "ja-JP", "languageName": "Japanese"}, [], [])[0]["content"]
+    assert "hiragana, never kanji" in ja and "said わ, え or お" in ja and "Malawi" not in ja and "abbreviation" not in ja
+    other = prompt({"language": "sw-KE", "languageName": "Swahili", "audience": "a Kenyan teacher"}, [], [])[0]["content"]
+    assert "into Swahili. " in other and "a Kenyan teacher would say" in other
     print("translate_kit self-test: ok")
     return 0
 

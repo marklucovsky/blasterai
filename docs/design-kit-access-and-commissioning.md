@@ -73,6 +73,8 @@ Same site, same mechanism. Mark's contact in Japan gets a link limited to `ja-JP
 
 ### Gaps a second kit will hit
 
+*Closed by L4′ (below), except the script choice, which is a question for each kit.*
+
 - **The site says "Chichewa" and "Malawi" in its own words:** 28 and 25 places in `review/app.js`. These must come from the kit (its language name, its look's name, or "BlasterAI's pictures" when it has no look).
 - **`translate_kit.py`:** its language table has only `ny`, and the prompt asks for "a word a Malawian parent or teacher would say". It needs a per-language entry: name, audience, script rules.
 - **A kit with no look.** ja-JP may start with BlasterAI's own pictures. The Look tab, picture scope and "Malawi pictures" card all assume a look. With no look they should go, not show zeros.
@@ -112,13 +114,13 @@ The answers become `kits/<id>/kit.json` plus an `intake.md` kept beside it, so a
 14. What "ready" means to them: every word approved, or the core pages first?
 15. Machine translation as the starting point: OK? (It costs about $0.50 a language on Mark's key and is marked "machine" until a person approves each word.)
 
-## Proposed next stage
+## The stage that did this (L4′, December 2026)
 
-Before inviting the Japan contact, make the kit flow language-neutral and give it the two missing tools. Run it in plan mode, as its own stage:
+1. `tools/new_kit.py`: the intake answers → a kit change PR, with `intake.md` and, for a new look, a description to write on the site.
+2. `tools/review_link.py`: links, given and taken back.
+3. The site's words come from the kit (`languageName`, `nativeName`, the look's name). A look nobody has described yet is a normal state.
+4. `translate_kit.py` per language, with a ja entry: hiragana, loanwords in katakana.
+5. Labels in scripts without spaces wrap between characters, in the app, in its PDF, and on the kit site (`LabelBreaks.swift`).
+6. A kit whose `speech.runtimeTTS` is `"device"` speaks in the browser's own voice on the kit site, and says so when the device has none.
 
-1. `tools/new_kit.py`: the intake answers → a kit change PR.
-2. (Done: `tools/review_link.py`.)
-3. Site copy from the kit, not hard-coded; a kit with no look.
-4. `translate_kit.py` per language, with a ja-JP entry (script rules from question 2).
-5. Character-based wrapping for labels in languages without spaces, on screen and on paper.
-6. Then: intake with the contact, start ja-JP, machine translation, link, first send.
+Then: intake with the contact, their review link, the first send.

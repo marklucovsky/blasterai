@@ -111,7 +111,7 @@ def site_data(built, kit_json, released, out, english=None, classes=None, base_a
             continue
         label = w["label"] or labels.get(w["key"], "")
         words[w["key"]] = {
-            "label": label, "english": w["english"], "pos": w.get("pos", ""),
+            "label": label, **({"says": w["says"]} if w.get("says") and w["says"] != label else {}), "english": w["english"], "pos": w.get("pos", ""),
             "pictures": w["pictures"], "base": w.get("base", []), "sound": w["sound"],
             **({"glyph": True} if w["key"] in TEXT_TILE_WORDS or not (w["pictures"] or w.get("base")) else {}),
         }
@@ -119,6 +119,8 @@ def site_data(built, kit_json, released, out, english=None, classes=None, base_a
         "kit": {"id": kit["id"], "name": kit_json.get("name") or kit["name"], "language": kit.get("language", ""),
                 "version": kit["version"], "released": released, "goal": kit_json.get("goal", ""),
                 "authorName": kit.get("authorName", ""), "voice": kit.get("voice", ""), "look": kit.get("look", ""),
+                "languageName": kit_json.get("languageName") or kit.get("language", ""),
+                "nativeName": kit_json.get("nativeName") or kit_json.get("languageName") or kit.get("language", ""),
                 "speech": {**publish_review.SPEECH_DEFAULT, **(kit_json.get("speech") or {})}},
         "colors": {**{p: list(c) for p, c in FITZGERALD.items()}, "none": list(NONE_COLOR), "folder": list(FOLDER)},
         "boards": boards,
@@ -173,7 +175,7 @@ def self_test():
     built = {
         "kit": {"id": "xx-YY", "name": "Test", "version": "1.2", "language": "xx-YY", "voice": "xx:a",
                 "authorName": "Team", "look": "YY"},
-        "labels": {"eat": {"label": "kudya"}, "a": {"label": "ka"}, "food": {"label": "chakudya"}},
+        "labels": {"eat": {"label": "kudya"}, "a": {"label": "ka", "says": "kha"}, "food": {"label": "chakudya"}},
         "pageTitles": {"food": "Chakudya"},
         "tiles": [{"key": "eat", "art": [{"imageSet": "playful_3d", "imageData": pixel}]}],
         "boards": [{"slug": "core", "name": "Core", "homePageKey": "home", "designedFor": "ipad-10x6", "revealLevel": 4,
@@ -187,10 +189,12 @@ def self_test():
     # The round_data item reader needs the kit's tiles shaped as items; use the real reader.
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "data"
-        data = site_data(built, {"goal": "Talkers.", "name": "Test kit"}, "2026-12-19", out,
+        data = site_data(built, {"goal": "Talkers.", "name": "Test kit", "languageName": "Testish"}, "2026-12-19", out,
                          classes={"eat": ("actions", "verb"), "a": ("small", "determiner")},
                          base_art={}, convert=False)
         assert data["kit"]["goal"] == "Talkers." and data["kit"]["name"] == "Test kit" and data["kit"]["released"] == "2026-12-19"
+        assert data["kit"]["languageName"] == data["kit"]["nativeName"] == "Testish"
+        assert data["words"]["a"]["says"] == "kha" and "says" not in data["words"]["eat"]
         b = data["boards"][0]
         assert (b["cols"], b["rows"], b["home"]) == (10, 6, "home")
         assert b["row"]["cells"][0] == {"key": "food", "link": "food", "linkColor": "noun"}, b["row"]

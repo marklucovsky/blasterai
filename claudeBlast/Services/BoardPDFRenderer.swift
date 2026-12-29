@@ -1026,9 +1026,11 @@ enum BoardPDFRenderer {
     /// The label as one line, or two balanced ones when one line would shrink
     /// a phrase below 85% of the size asked for. Two lines at 70% fill the band
     /// a single line uses, and read better than one line at the 60% floor.
-    /// A single word stays whole on one line, as on screen.
+    /// A single word stays whole on one line, as on screen; one written without
+    /// spaces breaks where `LabelBreaks` allows.
     static func labelLines(_ label: String, requested: CGFloat, available: CGFloat) -> [String] {
-        let words = label.split(separator: " ").map(String.init)
+        let breaks = LabelBreaks.units(label)
+        let words = breaks.units, joiner = breaks.joiner
         guard words.count > 1,
               fittedLabelSize(label, requested: requested, available: available) < requested * 0.85
         else { return [label] }
@@ -1036,7 +1038,7 @@ enum BoardPDFRenderer {
             (text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: requested, weight: .semibold)]).width
         }
         let splits = (1..<words.count).map { cut in
-            [words[..<cut].joined(separator: " "), words[cut...].joined(separator: " ")]
+            [words[..<cut].joined(separator: joiner), words[cut...].joined(separator: joiner)]
         }
         return splits.min { max(width($0[0]), width($0[1])) < max(width($1[0]), width($1[1])) } ?? [label]
     }
