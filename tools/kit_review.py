@@ -177,6 +177,15 @@ def all_approved(built, state):
 
 # ---- The kit's own words.csv: words no other table of the kit holds ----
 
+# The most one run may spend on a kit's key, unless its kit.json says otherwise
+# (`"maxUsd": {"redraw": 10}`). Whoever pays for the kit sets it.
+MAX_USD = {"redraw": 5.0, "translate": 2.0}
+
+
+def max_usd(kit, what):
+    return float((kit.get("maxUsd") or {}).get(what, MAX_USD[what]))
+
+
 WORDS_CSV = "words.csv"
 WORDS_HEADER = ("# Words this kit adds in review: their labels, written on the review site, and\n"
                 "# the pictures drawn for them when they join the picture scope. A word another\n"

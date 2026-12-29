@@ -121,6 +121,7 @@ def kit_json(intake, version):
         "pictureScope": {"rule": "none", "add": []},     # BlasterAI's pictures until someone chooses words
         "speech": {"runtimeTTS": "none", "fallback": "silent", "required": "all", "gate": False,
                    **(intake.get("speech") or {})},
+        "maxUsd": {**kit_review.MAX_USD, **(intake.get("maxUsd") or {})},   # the most one run may spend
         "goal": intake.get("goal") or ""})
     return kit
 
@@ -222,7 +223,7 @@ def self_test():
     import send_kit_change
     import translate_kit
     asked = questions()
-    assert [n for _, items in asked for n, _ in items] == [str(i) for i in range(1, 16)], "the 15 questions, in order"
+    assert [n for _, items in asked for n, _ in items] == [str(i) for i in range(1, 18)], "the 17 questions, in order"
     intake = {"id": "ja-JP", "language": "ja-JP", "languageName": "Japanese", "nativeName": "日本語",
               "boardName": "BlasterAI 60 — 日本語", "speech": {"runtimeTTS": "device", "required": "none"},
               "look": {"id": "JP", "name": "Japan"}, "answers": {"2": "Hiragana for now."}}
@@ -242,7 +243,7 @@ def self_test():
             (kits / c["to"]).write_bytes(Path(c["from"]).read_bytes())
         base = kits / "kits" / "ja-JP"
         notes = (base / "intake.md").read_text()
-        assert "Hiragana for now." in notes and "ja-JP: Japanese (日本語)." in notes and notes.count("_Not asked yet._") == 13
+        assert "Hiragana for now." in notes and "ja-JP: Japanese (日本語)." in notes and notes.count("_Not asked yet._") == 15
         # It builds, with no label and no picture yet.
         kit = json.loads((base / "kit.json").read_text())
         assert kit["version"] == "2026.12.1" and kit["speech"]["runtimeTTS"] == "device" and kit["speech"]["gate"] is False

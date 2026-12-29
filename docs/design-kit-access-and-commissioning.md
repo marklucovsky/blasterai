@@ -112,7 +112,11 @@ The answers become `kits/<id>/kit.json` plus an `intake.md` kept beside it, so a
 **The goal and the release**
 13. One or two sentences: what this kit is for and who it serves. This becomes the kit's goal, the first thing reviewers approve.
 14. What "ready" means to them: every word approved, or the core pages first?
-15. Machine translation as the starting point: OK? (It costs about $0.50 a language on Mark's key and is marked "machine" until a person approves each word.)
+15. Machine translation as the starting point: OK? (It costs about $0.70 a language on the kit's key and is marked "machine" until a person approves each word.)
+
+**Who pays**
+16. Who pays for this kit's translation and drawing: BlasterAI, or an OpenAI account of theirs? (Each kit has its own key. An account of theirs can replace it at any time.)
+17. The most one run may spend, for drawing and for translation. ($5 and $2 unless they say otherwise; `maxUsd` in `kit.json`.)
 
 ## The stage that did this (L4′, December 2026)
 
