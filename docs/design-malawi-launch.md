@@ -142,9 +142,9 @@ A review pull request is a work order. When CI loads the answers it comments wha
 
 Mark approves by adding the label **`redraw`**. `redraw.yml` then:
 
-1. draws the order on the kit repo's own OpenAI key (Actions secret `OPENAI_API_KEY`, a separate
-   key with its own budget), refusing anything estimated above `MAX_REDRAW_USD` (repo variable,
-   default $5);
+1. draws the order on that kit's own OpenAI key (Actions secret `OPENAI_API_KEY_<KIT>`, e.g.
+   `OPENAI_API_KEY_NY_MW`), refusing anything estimated above the kit's `maxUsd.redraw`
+   (default $5);
 2. commits the pictures, the round's record and a change manifest to the same branch;
 3. refreshes the preview and comments what it actually cost;
 4. takes the label off, so adding it again draws whatever is still flagged.
@@ -255,8 +255,8 @@ Pages project `blasterai-review` at `review.blasterai.app`.
     write.
   - `REVIEW_TOKENS`: one token per reviewer. Removing one closes that link.
 - **Secrets in the kit repo's Actions:** `CLOUDFLARE_API_TOKEN` (Cloudflare Pages edit) and
-  `CLOUDFLARE_ACCOUNT_ID`, for previews and deploys; `OPENAI_API_KEY`, a key of its own with a
-  budget, for redraws.
+  `CLOUDFLARE_ACCOUNT_ID`, for previews and deploys; one `OPENAI_API_KEY_<KIT>` per kit, for
+  redraws and machine translation. There is no shared key: a kit without one draws nothing.
 - **What the function keeps.** It keeps only what the loader reads: verdict, hash, note, label,
   says and a description's text, with length caps, for word keys and `look:` and `subject:` keys.
   It refuses anything without a valid token.

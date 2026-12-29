@@ -14,7 +14,8 @@ The answers land in `kits/<id>/machine/labels.csv` (kit_review.MACHINE_CSV),
 listed last in kit.json `labels`, so a person's label anywhere wins. The
 review site tags these words "machine" (and "unsure" where the model said so);
 a word leaves the table when a person approves or fixes it
-(tools/apply_review.py). Runs on OPENAI_API_KEY; prints what it cost.
+(tools/apply_review.py). Runs on OPENAI_API_KEY
+(in CI, the kit's own key), never above the kit's maxUsd.translate; prints what it cost.
 """
 import argparse
 import csv
@@ -182,16 +183,24 @@ def translate(kits, kit_id, round_data, keys=None, dry_run=False, call=None, tod
     examples = sorted((english.get(k, k), l) for k, l in words.items())
     batches = [todo[i:i + BATCH] for i in range(0, len(todo), BATCH)]
     report = {"words": len(todo), "batches": len(batches), "cost": 0.0, "unsure": 0, "missing": []}
+    # About 60 tokens a word in, 40 out with low reasoning, plus the prompt.
+    m = models.get(MODEL)
+    report["estimate"] = round((len(batches) * 1500 + len(todo) * 60) * m.input / 1e6 + len(todo) * 40 * m.output / 1e6, 4)
     if dry_run or not todo:
-        # About 60 tokens a word in, 40 out with low reasoning, plus the prompt.
-        m = models.get(MODEL)
-        report["estimate"] = round((len(batches) * 1500 + len(todo) * 60) * m.input / 1e6 + len(todo) * 40 * m.output / 1e6, 4)
         return report
+    limit = kit_review.max_usd(kit, "translate")
+    over = f"the ${limit:.2f} limit (maxUsd.translate in kits/{kit_id}/kit.json)"
+    if report["estimate"] > limit:
+        raise SystemExit(f"translate_kit: about ${report['estimate']:.2f} is over {over}; nothing sent")
     if call is None:
         key = os.environ.get("OPENAI_API_KEY") or sys.exit("translate_kit: set OPENAI_API_KEY")
         call = lambda msgs: openai_call(msgs, key)  # noqa: E731
     out = []
     for n, batch in enumerate(batches, 1):
+        if report["cost"] >= limit:   # dearer than estimated: keep what is paid for, ask for no more
+            print(f"  stopped at {over}", file=sys.stderr)
+            report["missing"] += [item["key"] for rest in batches[n - 1:] for item in rest]
+            break
         labels, usage = call(prompt(kit, batch, examples))
         report["cost"] += models.cost(MODEL, usage) if usage else 0.0
         got = {l["key"]: l for l in labels if l.get("label", "").strip()}
@@ -276,6 +285,14 @@ def self_test():
     # Run again: the words a person has since labelled are not asked again, and
     # the machine's rows merge by key.
     (base / "labels.csv").write_text((base / "labels.csv").read_text() + "cup,kapu yachitsulo,,cup,,\n")
+    (base / "kit.json").write_text(json.dumps({**kit, "maxUsd": {"translate": 0.000001}}))
+    seen.clear()
+    try:
+        translate(kits, "ny-MW", rnd, keys={"orange"}, call=fake)
+        raise AssertionError("over the kit's limit")
+    except SystemExit as e:
+        assert "nothing sent" in str(e) and not seen
+    (base / "kit.json").write_text(json.dumps(kit))
     seen.clear()
     translate(kits, "ny-MW", rnd, keys={"orange"}, call=fake, today=date(2026, 12, 20))
     assert [b["key"] for b in seen] == ["orange"]

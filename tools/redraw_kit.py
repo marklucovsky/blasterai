@@ -13,11 +13,11 @@ stands and:
     (default)   draws them, after asking, and writes them into the kit
 
 The kit repo's `redraw.yml` runs it when Mark adds the label `redraw` to a review
-pull request: it spends his capped OpenAI key, so `--max-usd` is a hard stop.
+pull request: it spends the kit's own OpenAI key, so the kit's limit is a hard stop.
 
     python3 tools/redraw_kit.py --kits ~/src/blasterai-kits --kit ny-MW --built ny-MW.blasterkit --plan
     python3 tools/redraw_kit.py --kits K --kit ny-MW --built B --dry-run
-    python3 tools/redraw_kit.py --kits K --kit ny-MW --built B --max-usd 5 --yes
+    python3 tools/redraw_kit.py --kits K --kit ny-MW --built B --yes
     python3 tools/redraw_kit.py --kits K --kit ny-MW --make-packs     # rebuild looks/<id>/packs/
     python3 tools/redraw_kit.py --self-test
 
@@ -174,7 +174,7 @@ def estimate(order):
             "minutes": max(1, math.ceil(math.ceil(tiles / WORKERS) * SECONDS_PER_TILE / 60) + 1) if tiles else 0}
 
 
-def plan_markdown(order, waiting, est, max_usd, warn_tiles=None):
+def plan_markdown(order, waiting, est, max_usd, warn_tiles=None, kit_id="<kit>"):
     lines = ["### Work order", ""]
     if warn_tiles is not None and est["tiles"] > warn_tiles:
         pages = {}
@@ -200,7 +200,7 @@ def plan_markdown(order, waiting, est, max_usd, warn_tiles=None):
             lines.append(f"| {o['key']} | {o['imageSet'].replace('_', ' ')} | {o['reason']} | {notes} |")
         lines.append("")
         if est["usd"] > max_usd:
-            lines.append(f"⚠️ Over the ${max_usd:.2f} cap (repo variable `MAX_REDRAW_USD`): raise it to draw these.")
+            lines.append(f"⚠️ Over the ${max_usd:.2f} cap (`maxUsd.redraw` in `kits/{kit_id}/kit.json`): raise it to draw these.")
         elif warn_tiles is not None and est["tiles"] > warn_tiles:
             lines.append("Add the labels **`large-draw-ok`** and **`redraw`** to draw them.")
         else:
@@ -467,7 +467,8 @@ def main(argv=None):
     ap.add_argument("--plan", action="store_true", help="print the work order (Markdown) and stop")
     ap.add_argument("--json", action="store_true", help="with --plan: JSON instead of Markdown")
     ap.add_argument("--dry-run", action="store_true", help="print every prompt; draw nothing")
-    ap.add_argument("--max-usd", type=float, default=5.0, help="refuse a run estimated above this")
+    ap.add_argument("--max-usd", type=float,
+                    help="refuse a run estimated above this (default: the kit's own maxUsd.redraw)")
     ap.add_argument("--warn-tiles", type=int, default=int(os.environ.get("WARN_DRAW_TILES") or 20),
                     help="a work order drawing more images than this is large: it warns, and drawing "
                          "it needs the large-draw-ok label too (repo variable WARN_DRAW_TILES)")
@@ -489,10 +490,13 @@ def main(argv=None):
     built = json.loads(args.built.read_text())
     order, waiting = work_order(kits, args.kit, built)
     est = estimate(order)
+    max_usd = args.max_usd
+    if max_usd is None:
+        max_usd = kit_review.max_usd(json.loads((kits / "kits" / args.kit / "kit.json").read_text()), "redraw")
     if args.plan:
         large = est["tiles"] > args.warn_tiles
         print(json.dumps({"order": order, "waiting": waiting, "estimate": est, "large": large}, indent=1) if args.json
-              else plan_markdown(order, waiting, est, args.max_usd, args.warn_tiles), end="")
+              else plan_markdown(order, waiting, est, max_usd, args.warn_tiles, args.kit), end="")
         return 0
     if not order:
         print("nothing to draw")
@@ -503,7 +507,7 @@ def main(argv=None):
         return 1
     api_key = "" if args.dry_run else (os.environ.get("OPENAI_API_KEY", "").strip()
                                       or sys.exit("OPENAI_API_KEY is not set"))
-    run = draw(kits, args.kit, built, order, api_key=api_key, max_usd=args.max_usd, dry_run=args.dry_run)
+    run = draw(kits, args.kit, built, order, api_key=api_key, max_usd=max_usd, dry_run=args.dry_run)
     if run:
         print(f"drew {run['drawn']} of {len(run['tiles'])}, ${run['cost']:.2f}"
               f"{'' if run['costMeasured'] else ' (partly estimated)'}; round {run['round']}, change {run['slug']}")
