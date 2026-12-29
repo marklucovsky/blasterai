@@ -178,7 +178,7 @@ def all_approved(built, state):
 # ---- The kit's own words.csv: words no other table of the kit holds ----
 
 WORDS_CSV = "words.csv"
-WORDS_HEADER = ("# Words this kit adds in review: their Chichewa, written on the review site, and\n"
+WORDS_HEADER = ("# Words this kit adds in review: their labels, written on the review site, and\n"
                 "# the pictures drawn for them when they join the picture scope. A word another\n"
                 "# table holds is corrected there; only its new picture may land here.\n"
                 "key,label,says,art\n")
@@ -269,8 +269,8 @@ def people_keys(app):
 
 def picture_scope(kit, board_keys, people):
     """The words that get the look's pictures, as the boards are now: the
-    scope's rule ("people": every board word whose picture shows people), plus
-    its `add`, minus its `remove`. A kit with no `pictureScope` keeps the words
+    scope's rule ("people": every board word whose picture shows people; "none":
+    only the words in `add`), plus its `add`, minus its `remove`. A kit with no `pictureScope` keeps the words
     that already have the look's art (the caller passes those as `add`)."""
     spec = kit.get("pictureScope") or {}
     board_keys = set(board_keys)
@@ -316,8 +316,10 @@ def look_items(look, subjects):
     out = []
     for dim in look.get("dimensions", []):
         out.append({"key": f"look:{dim['key']}", "kind": "dimension", "title": dim.get("title", dim["key"]),
-                    "base": dim.get("base", ""), "text": dim["text"],
-                    "hash": {"text": digest(dim["text"])}})
+                    "base": dim.get("base", ""), "text": dim.get("text", ""),
+                    "hash": {"text": digest(dim.get("text", ""))},
+                    # Not written yet: the site offers Write, with what to say in it.
+                    **({} if dim.get("text") else {"empty": True, "prompt": dim.get("prompt", "")})})
     for tile in sorted(subjects):
         out.append({"key": f"subject:{tile}", "kind": "subject", "tile": tile, "text": subjects[tile],
                     "hash": {"text": digest(subjects[tile])}})
@@ -327,8 +329,14 @@ def look_items(look, subjects):
 def style_text(look, base):
     """The style description a drawing round sends for one base: the
     look's dimensions (those for every base, then this base's own)."""
-    dims = [d["text"] for d in look.get("dimensions", []) if d.get("base", "") in ("", base)]
-    return " ".join(dims)
+    dims = [d.get("text", "") for d in look.get("dimensions", []) if d.get("base", "") in ("", base)]
+    return " ".join(t for t in dims if t)
+
+
+def described(look):
+    """True once any part of the look's description is written: nothing can be
+    drawn from an empty one."""
+    return any(d.get("text") for d in look.get("dimensions", []))
 
 
 def load_redraw(look_path):

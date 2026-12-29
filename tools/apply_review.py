@@ -675,6 +675,16 @@ def self_test():
     assert spec["dimensions"][0]["text"] == "Women wear a chitenje over a blouse." and spec["version"] == 3
     assert spec["history"][-1]["change"].endswith("look:dress")
     assert json.loads((look / "subjects.json").read_text())["house"].endswith("iron-sheet roof")
+    # A part nobody had written yet: its first text lands like any other rewrite.
+    empty_spec = {"id": "JP", "version": 1, "dimensions": [{"key": "food", "title": "Food", "text": "", "prompt": "Meals."}]}
+    jp = kits / "looks" / "JP"
+    jp.mkdir()
+    (jp / "look.json").write_text(json.dumps(empty_spec))
+    first = apply_look(kits, {"id": "ja-JP", "look": "JP"}, {"look:food": {"text": {"status": "fixed", "text": "Rice and miso soup.",
+                       "value": "x"}}}, "2026.12.1", {"kit": {"id": "ja-JP", "look": "JP"}, "labels": {}}, [])
+    written = json.loads((jp / "look.json").read_text())
+    assert first["look_fixed"] == ["look:food"] and written["dimensions"][0]["text"] == "Rice and miso soup." and written["version"] == 2
+    assert not (jp / "redraw.json").exists(), "nothing drawn yet, nothing to redraw"
     lstate = json.loads((look / "review-state.json").read_text())
     assert lstate["look:food"]["text"]["status"] == "approved" and lstate["look:dress"]["text"]["status"] == "fixed"
     assert "look:dress-bad" not in lstate, "a look key with a word part is ignored"

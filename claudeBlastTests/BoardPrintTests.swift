@@ -636,6 +636,13 @@ struct BoardPrintTests {
         #expect(BoardPDFRenderer.labelLines("go home", requested: 12, available: 80) == ["go home"])
     }
 
+    @Test("A long Japanese label prints on two lines, broken as on screen")
+    func japaneseLabelPrintsOnTwoLines() {
+        #expect(BoardPDFRenderer.labelLines("ありがとうございます", requested: 12, available: 80) == ["ありがとう", "ございます"])
+        #expect(BoardPDFRenderer.labelLines("ハンバーガー", requested: 12, available: 50) == ["ハン", "バーガー"])
+        #expect(BoardPDFRenderer.labelLines("みず", requested: 12, available: 80) == ["みず"])
+    }
+
     @Test("A label that fits is drawn at the size asked for")
     func shortLabelKeepsItsSize() {
         #expect(BoardPDFRenderer.fittedLabelSize("eat", requested: 12, available: 80) == 12)

@@ -148,7 +148,12 @@ def work_order(kits, kit_id, built):
         for image_set in DRAW_SETS:
             if image_set not in has.get(word, set()):
                 order.append({"key": word, "imageSet": image_set, "reason": "new", "notes": []})
-    waiting = [{"key": k, "notes": v["text"].get("notes", [])} for k, v in sorted(lstate.items())
+    # A look nobody has described yet has nothing to draw from.
+    undrawable = []
+    if order and look_path and not kit_review.described(json.loads((look_path / "look.json").read_text())):
+        undrawable = [{"key": f"{kit['look']} description", "notes": [f"{len(order)} pictures wait for it: write it on the Look tab"]}]
+        order = []
+    waiting = undrawable + [{"key": k, "notes": v["text"].get("notes", [])} for k, v in sorted(lstate.items())
                if v.get("text", {}).get("status") == "rejected"]
     return order, waiting
 

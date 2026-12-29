@@ -176,7 +176,7 @@ struct TileFace: View {
                     // lines, or three for a long one, on the tile's own ground,
                     // rising over the foot of the picture. A size down, so the
                     // plate covers as little of the picture as it can.
-                    Text(label)
+                    Text(Self.plateText(label, lines: lines, fontSize: small))
                         .font(.system(size: small, weight: .semibold))
                         .lineLimit(lines)
                         .minimumScaleFactor(0.6)
@@ -227,16 +227,25 @@ struct TileFace: View {
     /// and still drew as "Let's do something…" (2026-10-29).
     static func labelLines(_ label: String, fontSize: CGFloat, width: CGFloat) -> Int {
         let room = width - 6
-        let words = label.split(separator: " ").map(String.init)
+        let breaks = LabelBreaks.units(label)
         let one = textWidth(label, size: fontSize, weight: .medium)
-        if words.count < 2 { return one * 0.7 > room ? 2 : 1 }
+        if breaks.units.count < 2 { return one * 0.7 > room ? 2 : 1 }
         if one * 0.85 <= room { return 1 }
         for lines in 2...3 {
             let size = plateFontSize(fontSize, lines: lines)
-            let widest = wrap(words, into: lines, size: size).map { textWidth($0, size: size, weight: .semibold) }.max() ?? 0
+            let widest = wrap(breaks, into: lines, size: size).map { textWidth($0, size: size, weight: .semibold) }.max() ?? 0
             if widest * 0.8 <= room { return lines }
         }
         return 3
+    }
+
+    /// What the plate draws. The text system finds the breaks in a label with
+    /// spaces; one written without them (`LabelBreaks`) gets the lines it was
+    /// measured with, so no line starts with a small kana or a 「ー」.
+    static func plateText(_ label: String, lines: Int, fontSize: CGFloat) -> String {
+        let breaks = LabelBreaks.units(label)
+        guard breaks.isUnspaced else { return label }
+        return wrap(breaks, into: lines, size: fontSize).joined(separator: "\n")
     }
 
     /// The plate's font: a size down for two lines, two for three.
@@ -250,14 +259,15 @@ struct TileFace: View {
 
     /// Words into at most `lines` lines as evenly as they go: the split whose
     /// widest line is narrowest, which is how a centred phrase reads best.
-    private static func wrap(_ words: [String], into lines: Int, size: CGFloat) -> [String] {
+    private static func wrap(_ breaks: LabelBreaks.Units, into lines: Int, size: CGFloat) -> [String] {
+        let words = breaks.units, joiner = breaks.joiner
         let n = words.count
-        guard lines > 1, n > 1 else { return [words.joined(separator: " ")] }
-        var best: [String] = [words.joined(separator: " ")]
+        guard lines > 1, n > 1 else { return [words.joined(separator: joiner)] }
+        var best: [String] = [words.joined(separator: joiner)]
         var bestWidth = CGFloat.infinity
         func search(_ start: Int, _ left: Int, _ acc: [String]) {
             if left == 1 {
-                let line = words[start...].joined(separator: " ")
+                let line = words[start...].joined(separator: joiner)
                 let all = acc + [line]
                 let w = all.map { textWidth($0, size: size, weight: .semibold) }.max() ?? 0
                 if w < bestWidth { bestWidth = w; best = all }
@@ -265,7 +275,7 @@ struct TileFace: View {
             }
             guard start < n - 1 else { search(start, 1, acc); return }
             for end in (start + 1)..<n {
-                search(end, left - 1, acc + [words[start..<end].joined(separator: " ")])
+                search(end, left - 1, acc + [words[start..<end].joined(separator: joiner)])
             }
         }
         search(0, min(lines, n), [])
