@@ -76,7 +76,8 @@ struct BoardImportSheet: View {
     private var fileTypes: [UTType] {
         let sheets: [UTType] = [UTType(filenameExtension: "xlsx") ?? .spreadsheet,
                                 .commaSeparatedText, .tabSeparatedText, .plainText]
-        return isScene ? [.blasterScene, .blasterPack, .blasterKit, .blasterColorway, .blasterKey, .json] + sheets : sheets
+        let kits: [UTType] = KitsFeature.isOn ? [.blasterKit] : []
+        return isScene ? [.blasterScene, .blasterPack] + kits + [.blasterColorway, .blasterKey, .json] + sheets : sheets
     }
 
     var body: some View {

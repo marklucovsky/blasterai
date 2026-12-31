@@ -33,6 +33,11 @@ labels and pictures for words the earlier ones left out, so a board's own
 spreadsheet can grow the kit. Its swaps stay its board's. Clip folders
 likewise add only words the earlier folders lack in that voice.
 
+`goal` says what the kit is for and `notice` gives the credits and terms that
+travel with it (its sounds' licence); the app and the kit directory show both.
+A build for people also says which it is: `--channel release --released
+2026-12-30`, or `--channel test`. Those are the build's, not kit.json's.
+
 `voice` names the recorded voice the kit's sounds are in: a board on the
 kit that names no voice of its own speaks in it.
 
@@ -63,6 +68,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import datetime
 import json
 import sys
 from pathlib import Path
@@ -81,9 +87,20 @@ KINDS = ("language", "look")
 
 def manifest_of(kit):
     out = {"id": kit["id"], "kind": kit["kind"], "version": str(kit["version"]), "name": kit["name"]}
-    for field in ("language", "look", "extends", "reviewed", "authorName", "voice"):
+    for field in ("language", "look", "extends", "reviewed", "authorName", "voice", "goal", "notice"):
         if kit.get(field) not in (None, ""):
             out[field] = kit[field]
+    return out
+
+
+def stamp(out, channel, released=None):
+    """Say in the file what this build is. A test build has no release date."""
+    if released and channel != "release":
+        raise SystemExit("kit: --released goes with --channel release")
+    if channel:
+        out["kit"]["channel"] = channel
+    if released:
+        out["kit"]["released"] = datetime.date.fromisoformat(released).isoformat()
     return out
 
 
@@ -309,6 +326,8 @@ def main(argv=None):
     ap.add_argument("--kits", help="the kit repo checkout (~/src/blasterai-kits): KIT is then an id")
     ap.add_argument("--board", help="BlasterAI 60 exported whole, for the kit's boards")
     ap.add_argument("-o", "--out")
+    ap.add_argument("--channel", choices=("release", "test"), help="stamp what this build is")
+    ap.add_argument("--released", help="the release's date, YYYY-MM-DD (with --channel release)")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args(argv)
     if args.self_test:
@@ -319,6 +338,7 @@ def main(argv=None):
     kit = json.loads(kit_path.read_text())
     source = json.loads(Path(args.board).read_text()) if args.board else None
     out, report = build(kit, kit_path.parent, source, context_for(source))
+    stamp(out, args.channel, args.released)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(out, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
     size = Path(args.out).stat().st_size
@@ -359,8 +379,17 @@ def self_test():
            "boards": [{"key": "core_first", "name": "BlasterAI 60 — Chichewa", "voice": "ny:test-1"}]}
     context = {"templates": {"systemRow": []}, "word_classes": {"eat": "actions", "dress": "clothing"},
                "names": {"eat": "eat", "dress": "dress"}, "parts": {}, "known": {"eat", "dress", "pizza"}}
-    out, _ = build(kit, tmp, source, context)
+    out, _ = build({**kit, "goal": "Talkers.", "notice": "Credit."}, tmp, source, context)
 
+    assert (out["kit"]["goal"], out["kit"]["notice"]) == ("Talkers.", "Credit.")
+    assert "channel" not in out["kit"], "an unstamped build doesn't claim to be a release"
+    assert stamp({"kit": {}}, "release", "2026-12-30")["kit"] == {"channel": "release", "released": "2026-12-30"}
+    assert stamp({"kit": {}}, "test")["kit"] == {"channel": "test"}
+    try:
+        stamp({"kit": {}}, "test", "2026-12-30")
+        raise AssertionError("a test build has no release date")
+    except SystemExit:
+        pass
     assert out["@type"] == KIT_MEDIA_TYPE and out["kit"]["id"] == "ny-MW"
     assert out["kit"]["voice"] == "ny:test-1", "the kit names its voice"
     assert out["labels"]["eat"] == {"label": "kudya"}

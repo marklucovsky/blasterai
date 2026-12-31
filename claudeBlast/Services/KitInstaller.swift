@@ -109,15 +109,21 @@ enum KitInstaller {
         guard let installed = Kit.find(file.kit.id, context: context) else { return .new }
         if Kit.isNewer(file.kit.version, than: installed.version) { return .update(from: installed.version) }
         if Kit.isNewer(installed.version, than: file.kit.version) { return .older(installed: installed.version) }
+        // The release of a version replaces a test build of it.
+        if installed.channel == Kit.testChannel, file.kit.channel != Kit.testChannel {
+            return .update(from: installed.versionLine)
+        }
         return .same
     }
 
     // MARK: - Install / update
 
     /// Install the kit, or update the installed one in place. Re-installing
-    /// the same version repairs it; an older version is refused.
+    /// the same version repairs it; an older version is refused. `data` is the
+    /// file itself, kept as it arrived so the kit can be passed on.
     @discardableResult
-    static func install(_ file: ExportableKit, context: ModelContext) throws -> Result {
+    static func install(_ file: ExportableKit, data: Data? = nil, store: KitFileStore = .shared,
+                        context: ModelContext) throws -> Result {
         try validate(file)
         let manifest = file.kit
         let kitID = manifest.id
@@ -146,6 +152,10 @@ enum KitInstaller {
         kit.reviewed = manifest.reviewed ?? false
         kit.authorName = manifest.authorName ?? ""
         kit.voice = manifest.voice ?? ""
+        kit.released = manifest.released ?? ""
+        kit.channel = manifest.channel ?? ""
+        kit.goal = manifest.goal ?? ""
+        kit.notice = manifest.notice ?? ""
         kit.installed = .now
         kit.labels = labels
 
@@ -217,12 +227,14 @@ enum KitInstaller {
         // board still places stays, with its pictures and sounds.
         var removed = FootprintPlan(owner: owner)
         if existing != nil {
-            for scene in dropped { context.delete(scene) }
+            try delete(dropped, context: context)
             removed = leftovers(owner: owner, removing: dropped, keepingWords: providedWords,
                                 keepingArt: providedArt, keepingClips: providedClips, context: context)
             Footprint.apply(removed, context: context)
         }
         try context.save()
+        // A file that can't be kept costs only sharing it from here offline.
+        if let data { try? store.save(data, kitID: kitID, version: kit.version, channel: kit.channel) }
 
         return Result(kit: kit, boards: boards, newWords: newWords, pictures: pictures,
                       sounds: sounds, wasUpdate: existing != nil, removed: removed)
@@ -278,13 +290,23 @@ enum KitInstaller {
     /// Remove the kit. Boards that depend on it keep working: their labels
     /// fall back to each word's name, pictures to universal, sound to speech.
     @discardableResult
-    static func uninstall(_ kitID: String, context: ModelContext) throws -> FootprintPlan {
+    static func uninstall(_ kitID: String, store: KitFileStore = .shared, context: ModelContext) throws -> FootprintPlan {
         let (boards, rows) = uninstallPlan(kitID, context: context)
-        for scene in boards { context.delete(scene) }
+        try delete(boards, context: context)
         Footprint.apply(rows, context: context)
         if let kit = Kit.find(kitID, context: context) { context.delete(kit) }
         try context.save()
+        store.remove(kitID)
         return rows
+    }
+
+    /// Delete a kit's boards. When one is the board in use, BlasterAI's own
+    /// takes over, so the device is never left without one.
+    private static func delete(_ boards: [BlasterScene], context: ModelContext) throws {
+        for scene in boards {
+            if scene.isActive { try scene.deactivateAndRestoreDefault(context: context) }
+            context.delete(scene)
+        }
     }
 
     /// The rows stamped `owner` that go: not provided by the version being
@@ -329,6 +351,7 @@ enum KitInstaller {
     /// Setup and when a spreadsheet's `Language:` line sets it, so a board
     /// written in English reads the kit's labels from the moment it lands.
     static func adoptLanguageKit(for scene: BlasterScene, context: ModelContext) {
+        guard KitsFeature.isOn else { return }
         let raw = scene.languageRaw
         let base = BoardLanguage.base(raw)
         guard !base.isEmpty, !BoardLanguage.isEnglish(raw), !scene.isDefault, !scene.isSystemOwned else { return }

@@ -493,6 +493,7 @@ extension AdminView {
             } footer: {
                 Text("Talk Mode always uses the board\u{2019}s language. Turn this on and Settings and the editors do too \u{2014} for a household that sets up in the board\u{2019}s language. Off, they follow the device.")
             }
+            KitsSwitchSection()
         }
         .navigationTitle("Advanced")
     }

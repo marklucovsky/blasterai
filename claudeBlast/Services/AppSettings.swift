@@ -37,6 +37,8 @@ nonisolated enum AppSettingsKey {
     // so a newer bundled board is applied silently at launch — there is nothing
     // of the caregiver's inside one to save a copy of first.
     static let icloudEnabled     = "icloud_enabled"
+    /// Kits, all of them (`KitsFeature`). Absent means on.
+    static let kitsEnabled       = "kits_enabled"
 
     // Activity log view options. Persisted because a caregiver who turns on
     // hour grouping and comes back to find it off will just turn it on again.

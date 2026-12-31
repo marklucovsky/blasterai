@@ -278,6 +278,7 @@ struct claudeBlastApp: App {
                     // silently dropped by this guard — the app opened, nothing
                     // happened, and there was nothing to tell the caregiver why.
                     // `ImportRouteSheet` is what decides which importer handles it.
+                    // A blasterai://kits/<id> link takes the same road.
                     guard BlasterFileFormat.canOpen(url) else { return }
                     importCoordinator.pendingURL = url
                 }
