@@ -128,3 +128,18 @@ The answers become `kits/<id>/kit.json` plus an `intake.md` kept beside it, so a
 6. A kit whose `speech.runtimeTTS` is `"device"` speaks in the browser's own voice on the kit site, and says so when the device has none.
 
 Then: intake with the contact, their review link, the first send.
+
+## Who can open what (L6, December 2026)
+
+The server checks every file, so knowing an address is not enough:
+
+| | Opens for |
+|---|---|
+| A round: its words, notes, names, pictures | a link for that kit |
+| A released kit's site (Talk, Print) | anyone, unless the kit says `"access": {"player": "link"}` |
+| A kit's site before its first release | a link for that kit, unless it says `"public"` |
+| The kit directory (L7): the released file of each listed kit | anyone |
+
+A kit is built from the review site: its Start page has **Build a test kit** and **Release**, only for a link that opens every kit. They start the kit repo's `build-kit.yml`.
+
+A kit is in the directory only when its `kit.json` says `"access": {"app": "listed"}`. The setting is apart from the player's, and a test build is never listed. See "The directory" in [design-localization-packs.md](design-localization-packs.md).

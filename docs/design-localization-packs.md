@@ -124,6 +124,38 @@ All three live in `Services/KitInstaller.swift`.
   Then the kit's rows are deleted. A word another board still places stays, with its pictures
   and sounds. Dependent boards keep naming the kit, so reinstalling it restores them.
 
+## The directory
+
+`https://kits.blasterai.app/blaster-kits/` holds the latest release of every listed kit: a page to
+browse (`#<id>` goes to one kit, and is the link people share), `index.json` for the app, and
+`<id>.blasterkit`. The kit repo publishes it on every merge to main and every release
+(`.github/scripts/kit-directory.py`). A kit is listed only when its `kit.json` says
+`"access": {"app": "listed"}`, and a test build never is.
+
+- **In the app** (`Services/KitDirectory.swift`, `KitsView`). Settings → Boards and Vocabulary → Kits
+  shows the installed kits with their status and, below, the listed kits this device doesn't have,
+  with how much of each has been approved. Get and Update download the file, check its size and
+  SHA-256 against the index, and open the same `KitImportSheet` a file does. Nothing updates by itself.
+- **When the app contacts the site:** when the Kits page opens, when a kit link opens, and when
+  sharing a kit whose file isn't on the device. Never at launch or in Talk mode. No cookies, no
+  identifiers.
+- **Status:** up to date; an update is available; newer than the release; needs a newer app; or
+  nothing, for a kit that isn't listed. When the site can't be reached, no kit claims to be up to date.
+- **Identity.** A release stamps `released`, `channel` (`release` or `test`), `goal` and `notice` into
+  the file, and `Kit` keeps them. The channel is how a release replaces a test build of the same
+  number. A file made before the stamp has none; the page fills those in from the index when it lists
+  that same version.
+- **Sharing.** The device keeps the installed file's exact bytes (`KitFileStore`), so Share sends what
+  was released. It can also send the kit's link.
+- **Links.** `blasterai://kits/<id>` finds the kit in our directory, behind `AdminGate`. A link can
+  only name a kit, so it can't point the app at another site's file.
+- **The switch.** Settings → Advanced → Kits (`KitsFeature.isOn`, per device, on by default). Off, there
+  is no Kits row in Settings or Board Setup, a board's language adopts no kit, kit files and links
+  say kits are turned off, and the app doesn't contact the site. Installed kits stay, and their
+  boards keep working.
+
+A DEBUG build can use another directory: set `KIT_DIRECTORY_URL` in its environment.
+
 ## Label resolution
 
 A word's label resolves in this order:
@@ -215,7 +247,7 @@ each version on the web. See `docs/design-malawi-launch.md`.
 
 ## Tests
 
-`KitTests` (15) cover:
+`KitTests` cover:
 
 - install stamps and the system-owned board;
 - universal kit clips;
@@ -223,7 +255,7 @@ each version on the web. See `docs/design-malawi-launch.md`.
 - the flavor rules;
 - a look kit layered on a language kit;
 - an update that drops rows;
-- uninstall with dependents and placed words;
+- uninstall with dependents and placed words, and the board in use giving way to BlasterAI's;
 - the order cell → kit → name;
 - language gating and first-kit-wins;
 - a mounted topic labelled by its own kits;
@@ -232,5 +264,8 @@ each version on the web. See `docs/design-malawi-launch.md`.
 - a board file carrying its kits through export, import and copy;
 - dedup of two devices' installs;
 - the kit board surviving `updateSystemScene`.
+
+`KitDirectoryTests` (9) cover the directory: status, the index, a file that doesn't match it, kit
+links, the kept file, and the switch.
 
 `build_kit.py --self-test` covers the tool.

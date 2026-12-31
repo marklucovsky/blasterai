@@ -258,6 +258,7 @@ enum CloudKitSchemaExerciser {
             let kit = Kit(kitID: marker, kind: .look, version: "1.0.0", name: marker,
                           language: "ny", look: "MW", extends: marker, reviewed: true,
                           authorName: marker, voice: marker,
+                          released: marker, channel: marker, goal: marker, notice: marker,
                           labels: KitLabelTable(words: [marker: KitWordLabel(label: marker, says: marker)]))
             context.insert(kit)
             try context.save()

@@ -70,6 +70,15 @@ final class Kit {
     /// this kit and names no voice of its own speaks in it
     /// (`BlasterScene.speakingVoice`). Empty: universal clips, or none.
     var voice: String = ""
+    /// The day it was released, `2026-12-30`. Empty for a test build, or a
+    /// kit made before files said.
+    var released: String = ""
+    /// `release`, or `Kit.testChannel`. Empty in a kit made before files said.
+    var channel: String = ""
+    /// What the kit is for, in its makers' words.
+    var goal: String = ""
+    /// Credits and terms that travel with what it carries (its sounds' licence).
+    var notice: String = ""
     var installed: Date = Date.now
 
     /// `KitLabelTable` as JSON. External storage: a full vocabulary's table
@@ -77,6 +86,11 @@ final class Kit {
     @Attribute(.externalStorage) var labelsData: Data = Data()
 
     var kind: KitKind { KitKind(rawValue: kindRaw) ?? .language }
+
+    /// False once it has been deleted, here or by another device. Reading any
+    /// stored property after that is a crash, so a view that can outlive its
+    /// kit asks this first.
+    var isInstalled: Bool { !isDeleted && modelContext != nil }
 
     /// The owner stamp on everything this kit brings.
     var owner: String { Kit.owner(kitID) }
@@ -89,6 +103,7 @@ final class Kit {
     init(kitID: String, kind: KitKind, version: String, name: String,
          language: String = "", look: String = "", extends: String = "",
          reviewed: Bool = false, authorName: String = "", voice: String = "",
+         released: String = "", channel: String = "", goal: String = "", notice: String = "",
          labels: KitLabelTable = KitLabelTable()) {
         self.kitID = kitID
         self.kindRaw = kind.rawValue
@@ -100,6 +115,10 @@ final class Kit {
         self.reviewed = reviewed
         self.authorName = authorName
         self.voice = voice
+        self.released = released
+        self.channel = channel
+        self.goal = goal
+        self.notice = notice
         self.installed = .now
         self.labels = labels
     }
@@ -107,6 +126,13 @@ final class Kit {
 
 extension Kit {
     static let ownerPrefix = "kit:"
+    nonisolated static let testChannel = "test"
+
+    /// `2026.12.1`, or `2026.12.1 (test build)`.
+    var versionLine: String { Kit.versionLine(version, channel: channel) }
+    static func versionLine(_ version: String, channel: String) -> String {
+        channel == testChannel ? "\(version) (test build)" : version
+    }
 
     /// `kit:<id>`, the `sourceID` of every row a kit brings.
     static func owner(_ kitID: String) -> String { ownerPrefix + kitID }
@@ -127,7 +153,7 @@ extension Kit {
 
     /// True when `a` is a later version than `b`, compared segment by segment
     /// as numbers where they are numbers (`2026.12.10` > `2026.12.9`).
-    static func isNewer(_ a: String, than b: String) -> Bool {
+    nonisolated static func isNewer(_ a: String, than b: String) -> Bool {
         let x = a.split(whereSeparator: { ".-".contains($0) })
         let y = b.split(whereSeparator: { ".-".contains($0) })
         for i in 0..<max(x.count, y.count) {

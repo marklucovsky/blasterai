@@ -30,9 +30,12 @@ struct ImportRouteSheet: View {
     /// and reports a parse error about a file that is perfectly fine.
     enum Route: Equatable {
         case scene, pack, kit, colorway, giftedKey
+        /// `blasterai://kits/<id>`: a kit in our directory, not a file.
+        case kitLink(String)
     }
 
     static func route(for url: URL) -> Route {
+        if let kitID = KitLink.kitID(in: url) { return .kitLink(kitID) }
         switch url.pathExtension.lowercased() {
         case BlasterSceneFormat.fileExtension, BlasterSceneFormat.legacyFileExtension: return .scene
         case BlasterPackFormat.fileExtension:     return .pack
@@ -48,7 +51,18 @@ struct ImportRouteSheet: View {
         case .pack:      PackImportSheet(url: url, onDismiss: onDismiss)
         // A kit adds boards and changes what words say on every board that
         // depends on it, so it takes the same proof as opening Admin.
-        case .kit:       AdminGate { KitImportSheet(url: url, onDismiss: onDismiss) }
+        case .kit:
+            if KitsFeature.isOn {
+                AdminGate { KitImportSheet(url: url, onDismiss: onDismiss) }
+            } else {
+                KitsOffSheet(onDismiss: onDismiss)
+            }
+        case .kitLink(let kitID):
+            if KitsFeature.isOn {
+                AdminGate { KitLinkSheet(kitID: kitID, onDismiss: onDismiss) }
+            } else {
+                KitsOffSheet(onDismiss: onDismiss)
+            }
         case .colorway:  ColorwayImportSheet(url: url, onDismiss: onDismiss)
         case .giftedKey:
             // A key costs someone money. On a Patient device a child could tap

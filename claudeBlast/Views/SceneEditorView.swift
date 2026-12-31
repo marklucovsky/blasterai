@@ -209,7 +209,7 @@ struct SceneEditorView: View {
     /// board lists that is not installed stays listed, marked missing.
     @ViewBuilder
     private var kitsRows: some View {
-        if !installedKits.isEmpty || !scene.kitIDs.isEmpty {
+        if KitsFeature.isOn, !installedKits.isEmpty || !scene.kitIDs.isEmpty {
             NavigationLink {
                 List {
                     Section {

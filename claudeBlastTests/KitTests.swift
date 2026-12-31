@@ -191,6 +191,39 @@ struct KitTests {
         #expect(try context.fetch(FetchDescriptor<Kit>()).first?.version == "2")
     }
 
+    /// The kit's page is still drawn while it slides away after an uninstall:
+    /// it reads the kit only while this says so.
+    @Test func anUninstalledKitSaysItIsGone() throws {
+        let context = TestStore.freshContainer().mainContext
+        try KitInstaller.install(try kitFile(), context: context)
+        let kit = try #require(Kit.find("ny-MW", context: context))
+        #expect(kit.isInstalled)
+
+        try KitInstaller.uninstall("ny-MW", context: context)
+        #expect(!kit.isInstalled)
+    }
+
+    @Test func removingTheBoardInUseBringsBackBlasterAIs() throws {
+        let context = TestStore.freshContainer().mainContext
+        word("dress", in: context)
+        let home = board("BlasterAI 60", language: "", kits: [], keys: ["dress"], in: context)
+        home.isDefault = true
+        let active = { try context.fetch(FetchDescriptor<BlasterScene>()).filter(\.isActive).map(\.name) }
+
+        // Uninstalled while its board is in use.
+        try KitInstaller.install(try kitFile(boards: [kitBoard(["dress"])]), context: context)
+        try #require(KitInstaller.kitBoards("ny-MW", context: context).first).activate(context: context)
+        #expect(try active() != ["BlasterAI 60"])
+        try KitInstaller.uninstall("ny-MW", context: context)
+        #expect(try active() == ["BlasterAI 60"])
+
+        // Updated to a version without that board.
+        try KitInstaller.install(try kitFile(boards: [kitBoard(["dress"])]), context: context)
+        try #require(KitInstaller.kitBoards("ny-MW", context: context).first).activate(context: context)
+        try KitInstaller.install(try kitFile(version: "2099.1.1"), context: context)
+        #expect(try active() == ["BlasterAI 60"])
+    }
+
     @Test func uninstallingWarnsOfDependentsAndKeepsWordsTheyPlace() throws {
         let context = TestStore.freshContainer().mainContext
         word("dress", in: context)

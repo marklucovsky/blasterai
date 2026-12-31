@@ -104,8 +104,10 @@ enum BlasterFileFormat {
         BlasterKeyFormat.fileExtension,
     ]
 
+    /// A file of ours, or a link to a kit in our directory.
     static func canOpen(_ url: URL) -> Bool {
-        openableExtensions.contains(url.pathExtension.lowercased())
+        guard url.isFileURL else { return KitLink.kitID(in: url) != nil }
+        return openableExtensions.contains(url.pathExtension.lowercased())
     }
 }
 
@@ -352,6 +354,11 @@ struct ExportableKitManifest: Codable, Equatable {
     /// The recorded voice the kit's sounds are in; a board on the kit with
     /// no voice of its own speaks in it.
     var voice: String? = nil
+    /// Stamped by the release (`tools/build_kit.py`); absent in older files.
+    var released: String? = nil
+    var channel: String? = nil
+    var goal: String? = nil
+    var notice: String? = nil
 }
 
 /// A `.blasterkit` file.
