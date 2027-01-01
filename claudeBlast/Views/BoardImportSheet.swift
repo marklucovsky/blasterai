@@ -77,7 +77,7 @@ struct BoardImportSheet: View {
         let sheets: [UTType] = [UTType(filenameExtension: "xlsx") ?? .spreadsheet,
                                 .commaSeparatedText, .tabSeparatedText, .plainText]
         let kits: [UTType] = KitsFeature.isOn ? [.blasterKit] : []
-        return isScene ? [.blasterScene, .blasterPack] + kits + [.blasterColorway, .blasterKey, .json] + sheets : sheets
+        return isScene ? [.blasterScene, .blasterPack] + kits + [.blasterColorway, .blasterKey, .blasterSounds, .json] + sheets : sheets
     }
 
     var body: some View {
@@ -728,7 +728,9 @@ enum ImportSource {
         let ext = fileExtension.lowercased()
         if BlasterFileFormat.openableExtensions.contains(ext) { return .blaster(ext) }
         if Spreadsheet.extensions.contains(ext) { return .spreadsheet(ext) }
-        if data.starts(with: [0x50, 0x4B]) { return .spreadsheet("xlsx") }
+        if data.starts(with: [0x50, 0x4B]) {
+            return RecordingsFile.isRecordings(data) ? .blaster(BlasterSoundsFormat.fileExtension) : .spreadsheet("xlsx")
+        }
         let head = String(decoding: data.prefix(512), as: UTF8.self)
             .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}")))
         if head.hasPrefix("{") {

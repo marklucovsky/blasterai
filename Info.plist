@@ -64,6 +64,18 @@
 				<string>com.claudeblast.giftedkey</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Blaster Recordings</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.claudeblast.sounds</string>
+			</array>
+		</dict>
 	</array>
 	<key>CFBundleURLTypes</key>
 	<array>
@@ -199,6 +211,30 @@
 				<key>public.mime-type</key>
 				<array>
 					<string>application/vnd.claudeblast.giftedkey+json</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.archive</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Blaster Recordings</string>
+			<key>UTTypeIconFiles</key>
+			<array/>
+			<key>UTTypeIdentifier</key>
+			<string>com.claudeblast.sounds</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>blastersounds</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>application/vnd.claudeblast.sounds+zip</string>
 				</array>
 			</dict>
 		</dict>

@@ -29,7 +29,7 @@ struct ImportRouteSheet: View {
     /// but a format that reaches here without a case falls through to `.scene`
     /// and reports a parse error about a file that is perfectly fine.
     enum Route: Equatable {
-        case scene, pack, kit, colorway, giftedKey
+        case scene, pack, kit, colorway, giftedKey, recordings
         /// `blasterai://kits/<id>`: a kit in our directory, not a file.
         case kitLink(String)
     }
@@ -42,6 +42,7 @@ struct ImportRouteSheet: View {
         case BlasterKitFormat.fileExtension:      return .kit
         case BlasterColorwayFormat.fileExtension: return .colorway
         case BlasterKeyFormat.fileExtension:      return .giftedKey
+        case BlasterSoundsFormat.fileExtension:   return .recordings
         default:                                  return .scene
         }
     }
@@ -71,6 +72,8 @@ struct ImportRouteSheet: View {
             // device with no gate — every Caregiver device, and any device
             // still in onboarding.
             AdminGate { GiftedKeyImportSheet(url: url, onDismiss: onDismiss) }
+        // Recordings change what words say, on every board that plays them.
+        case .recordings: AdminGate { RecordingsImportSheet(url: url, onDismiss: onDismiss) }
         case .scene:     SceneImportSheet(url: url, onDismiss: onDismiss)
         }
     }

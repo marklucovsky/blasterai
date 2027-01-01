@@ -447,3 +447,30 @@ Tests: `RecordingTests.swift` (`ClipAudioTests`, `TakeTests`).
 - A keyboard page can't be recorded.
 
 Code: `PageRecording` (order and count), `RecordPageView`, `RecordSteps` in `RecordClipSheet`. Tests: `RecordPageTests.swift`.
+
+## 15. A4: Save Recordings (2027-01-01)
+
+Recordings on their own, in a file: for an SLP to keep somewhere safe, to hand to another family, and later to send to a kit. Sharing doesn't do this. A shared page carries words and pictures; a shared board carries only the take in use, filed under that board.
+
+**Saving.** The file holds every take (not just the one in use) with its id, date, author and voice. Only takes: a kit's or a board's own sounds have their own files and licences.
+
+| From | What goes in |
+|---|---|
+| Record This Page, or a selection | those words |
+| The same menu, or Record… on a board | everything recorded for the board |
+| Settings › Boards and Vocabulary | every take on the device |
+
+**A board's recordings** (`BoardPages`) are those on its own pages, on the BlasterAI 60 pages it opens (row 1, the folders, and what those open), and on boards mounted on it. A copied board stores little more than Home, so its own pages are not the board. Each word is looked for in the voices `TileAudioVariant.playing` would try: the board's (a mounted board's for its own pages), the child's Recorded Voice, then universal. Hidden words and words above the level are included. Record… on a board lists the same pages, with how many words on each are recorded.
+
+**Opening** is behind the lock. Takes return to their words under their original ids, so a take already here is recognised and left alone, a deleted one returns, and iCloud never doubles one. No board is changed. A word with no take in use plays the file's pick; one already playing another take, or put back to its original, keeps that unless **Use the recordings in this file** is on. Words the device lacks are named and left out; they stay in the file.
+
+**The file**, `.blastersounds`, is a zip, so the clips can be played without BlasterAI. Its type is declared as both `public.data`, or Files never offers the app, and `public.archive`, or Messages has no preview and ignores a tap:
+
+- `manifest.json`: `@type` (`application/vnd.claudeblast.sounds+zip`), `version`, `title`, `saved`, and `words`, one entry per take: `key`, `label`, `page`, `language` (`en`, `ny`), `voice`, `take`, `recorded`, `recordedBy`, `inUse`, `ms`, `file`, `provenance`, `license`. `key`, `label`, `page`, `ms`, `language` and `voice` mean what they do in a kit's `audio/*/manifest.json`.
+- `audio/<key>-<n>.m4a`.
+
+A newer major version is refused. Clips that are missing, over 200 KB or not playable are skipped and counted. Take ids and paths are checked, since the id becomes part of a stored key.
+
+**Next, in the kit repo:** the review tool takes this file the way it takes a spreadsheet. A person's recordings become a new voice with their name and licence; `ny:mms-1` is the synthetic one. The app runs on iPhone and iPad only, so a team with Android phones needs recording in the review site itself, writing this same file.
+
+Code: `RecordingsFile`, `RecordingsImport`, `BoardPages`, `RecordingsSaver`, `RecordingsImportSheet`. Tests: `RecordingsFileTests.swift`.

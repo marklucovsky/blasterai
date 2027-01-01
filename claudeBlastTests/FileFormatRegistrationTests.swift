@@ -9,6 +9,8 @@
 
 import Testing
 import Foundation
+import QuickLook
+import UniformTypeIdentifiers
 @testable import claudeBlast
 
 extension SerialTests {
@@ -58,9 +60,34 @@ struct FileFormatRegistrationTests {
         let declared = declaredExtensions
         for ext in [BlasterSceneFormat.fileExtension, BlasterSceneFormat.legacyFileExtension,
                     BlasterPackFormat.fileExtension, BlasterKitFormat.fileExtension,
-                    BlasterColorwayFormat.fileExtension, BlasterKeyFormat.fileExtension] {
+                    BlasterColorwayFormat.fileExtension, BlasterKeyFormat.fileExtension,
+                    BlasterSoundsFormat.fileExtension] {
             #expect(declared.contains(ext), "Info.plist does not declare .\(ext)")
             #expect(BlasterFileFormat.openableExtensions.contains(ext))
+        }
+    }
+
+    /// A type that is not plain data is never offered to the app: Files shows
+    /// a blank preview and no "BlasterAI". `public.archive` is not.
+    @Test("Every declared type is a plain file to the system")
+    func declaredTypesAreData() throws {
+        for ext in declaredExtensions {
+            let type = try #require(UTType(filenameExtension: ext))
+            #expect(type.identifier.hasPrefix("com.claudeblast."), ".\(ext) is \(type.identifier)")
+            #expect(type.conforms(to: .data), ".\(ext) does not conform to public.data")
+        }
+    }
+
+    /// Messages opens an attachment only if the system can preview it; one it
+    /// can't is a bubble that ignores taps, with no way on to the app. JSON and
+    /// archives preview, `public.data` alone does not.
+    @Test("Every declared type can be tapped in Messages")
+    func declaredTypesCanBePreviewed() throws {
+        for ext in declaredExtensions {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("preview-test.\(ext)")
+            try Data("{}".utf8).write(to: url)
+            defer { try? FileManager.default.removeItem(at: url) }
+            #expect(QLPreviewController.canPreview(url as NSURL), ".\(ext) has no preview")
         }
     }
 
@@ -81,6 +108,7 @@ struct FileFormatRegistrationTests {
             BlasterKitFormat.fileExtension: .kit,
             BlasterColorwayFormat.fileExtension: .colorway,
             BlasterKeyFormat.fileExtension: .giftedKey,
+            BlasterSoundsFormat.fileExtension: .recordings,
         ]
         for ext in BlasterFileFormat.openableExtensions {
             let route = ImportRouteSheet.route(for: URL(fileURLWithPath: "/tmp/example.\(ext)"))

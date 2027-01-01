@@ -43,37 +43,110 @@ struct RailPageRecorder: View {
     }
 }
 
-/// A board's pages, to record one: Record… on a board in the board list. For
-/// BlasterAI 60 it is the way in that needs no copy and no change of board.
+/// Every page a board opens, to record one: Record… on a board in the board
+/// list. For BlasterAI 60 it is the way in that needs no copy and no change
+/// of board.
 struct RecordBoardView: View {
     let scene: BlasterScene
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+    @Environment(ChildProfileResolver.self) private var profileResolver
+    @Query private var kits: [Kit]
+    @Query private var takes: [TileAudioVariant]
     @State private var search = ""
+    @State private var pages: [BoardPages.Page] = []
+    @State private var saver = RecordingsSaver()
+
+    init(scene: BlasterScene) {
+        self.scene = scene
+        let prefix = TileAudioVariant.takePrefix
+        _takes = Query(filter: #Predicate { $0.voiceKey.starts(with: prefix) })
+    }
 
     var body: some View {
         NavigationStack {
-            List(pages, id: \.key) { page in
-                NavigationLink(page.title) {
-                    RecordPageView(scene: scene, page: page, look: BoardLanguage.look(scene.languageRaw),
-                                   isPushed: true)
-                }
+            let recorded = recordedKeys
+            List {
+                section("This Board\u{2019}s Pages", shown.filter(\.isOwn), recorded)
+                section("Pages It Opens", shown.filter { !$0.isOwn }, recorded)
             }
             .searchable(text: $search, prompt: "Find a page")
-            .navigationTitle("Record \(scene.isDefault ? BlasterScene.copyRoot(of: scene.name) : scene.name)")
+            .navigationTitle("Record \(name)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if !takes.isEmpty {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { saver.saveBoard(scene, kits: kits, recordedVoice: profileResolver.recordedVoiceKey,
+                                                 context: modelContext) } label: {
+                            if saver.isWorking { ProgressView() } else { Image(systemName: "square.and.arrow.up") }
+                        }
+                        .disabled(saver.isWorking)
+                        .accessibilityLabel("Save This Board\u{2019}s Recordings…")
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .savesRecordings(saver)
+        }
+        .task {
+            guard pages.isEmpty else { return }
+            let scenes = (try? modelContext.fetch(FetchDescriptor<BlasterScene>())) ?? []
+            pages = BoardPages(scene, scenes: scenes).pages.filter { page in
+                !page.isKeyboard && page.page.tiles.contains { !$0.isSpacer }
             }
         }
     }
 
-    /// Not BlasterAI 60's keyboards, whose keys are not cells.
-    private var pages: [PageSpec] {
-        scene.visiblePages.filter { page in
-            page.tiles.contains { !$0.isSpacer }
-                && !(scene.isDefault && KeyboardLayout.forPage(page.key) != nil)
-                && (search.isEmpty || page.title.localizedStandardContains(search))
+    private var name: String { scene.isDefault ? BlasterScene.copyRoot(of: scene.name) : scene.name }
+
+    private var shown: [BoardPages.Page] {
+        search.isEmpty ? pages : pages.filter { $0.page.title.localizedStandardContains(search) }
+    }
+
+    /// Words playing a take, by where it was recorded for.
+    private var recordedKeys: [String: Set<String>] {
+        Dictionary(grouping: takes.filter(\.isInUse)) { "\($0.languageRaw)\u{1}\($0.voice)" }
+            .mapValues { Set($0.map(\.tileKey)) }
+    }
+
+    @ViewBuilder
+    private func section(_ title: LocalizedStringKey, _ pages: [BoardPages.Page],
+                         _ recorded: [String: Set<String>]) -> some View {
+        if !pages.isEmpty {
+            Section(title) {
+                ForEach(pages) { page in
+                    NavigationLink {
+                        RecordPageView(scene: page.owner, page: page.page, look: look(page), isPushed: true)
+                    } label: {
+                        LabeledContent(page.page.title) {
+                            let count = count(page, recorded)
+                            if count > 0 { Text("\(count) recorded") }
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    private func count(_ page: BoardPages.Page, _ recorded: [String: Set<String>]) -> Int {
+        guard !recorded.isEmpty else { return 0 }
+        let home = RecordingVoice.on(page.owner, kits: kits, recordedVoice: profileResolver.recordedVoiceKey,
+                                     context: modelContext)
+        guard let keys = recorded["\(home.language)\u{1}\(home.voice)"] else { return 0 }
+        return Set(page.page.tiles.map(\.key)).intersection(keys).count
+    }
+
+    private func look(_ page: BoardPages.Page) -> String? {
+        page.owner === scene ? BoardLanguage.look(scene.languageRaw) : BoardLanguage.mountedLook(page.owner.languageRaw)
+    }
+}
+
+extension RecordingsSaver {
+    /// Everything recorded for a board, on every page it opens.
+    func saveBoard(_ board: BlasterScene, kits: [Kit], recordedVoice: String, context: ModelContext) {
+        let scenes = (try? context.fetch(FetchDescriptor<BlasterScene>())) ?? []
+        save(BoardPages(board, scenes: scenes).recordings(kits: kits, recordedVoice: recordedVoice, context: context),
+             title: "\(BlasterScene.copyRoot(of: board.name)) recordings")
     }
 }
 
@@ -102,6 +175,7 @@ struct RecordPageView: View {
     /// The word whose takes are open.
     @State private var opened: String?
     @State private var isRestoring = false
+    @State private var saver = RecordingsSaver()
 
     private struct Start: Identifiable {
         let id = UUID()
@@ -204,10 +278,14 @@ struct RecordPageView: View {
         .navigationTitle(isSelection ? "Record Selected Words" : "Record \(page.title)")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if !takes.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) { saveMenu(title: page.title) }
+            }
             if !isPushed {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
+        .savesRecordings(saver)
         .navigationDestination(item: $opened) { key in
             if let tile = words.lookup[key], let entry = words.entry(key) {
                 WordSoundsView(tile: tile, word: words.shown(entry), spoken: words.spoken(entry), scene: scene)
@@ -216,6 +294,30 @@ struct RecordPageView: View {
         .sheet(item: $start) { start in
             PageRecordingSheet(scene: scene, words: words, home: home, takes: here, key: start.key)
         }
+    }
+
+    private func saveMenu(title: String) -> some View {
+        Menu {
+            let here = Set(page.tiles.map(\.key))
+            if takes.contains(where: { here.contains($0.tileKey) }) {
+                Button(isSelection ? "Save These Recordings…" : "Save This Page\u{2019}s Recordings…") {
+                    let only = BoardPages.Page(id: page.key, page: page, owner: scene, isOwn: true)
+                    saver.save(BoardPages.recordings(on: [only], board: scene, kits: kits,
+                                                     recordedVoice: profileResolver.recordedVoiceKey,
+                                                     context: modelContext),
+                               title: "\(title) recordings")
+                }
+            }
+            Button("Save This Board\u{2019}s Recordings…") {
+                saver.saveBoard(scene, kits: kits, recordedVoice: profileResolver.recordedVoiceKey, context: modelContext)
+            }
+        } label: {
+            if saver.isWorking { ProgressView() } else {
+                Image(systemName: "square.and.arrow.up").accessibilityLabel("Save Recordings…")
+            }
+        }
+        .menuOrder(.fixed)
+        .disabled(saver.isWorking)
     }
 
     private func row(_ entry: TileEntry, _ words: PageWords, _ recorded: Set<String>, _ kept: Set<String>,

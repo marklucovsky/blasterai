@@ -18,7 +18,7 @@ import UIKit
 /// third-party library here would add a dependency to produce a file format the
 /// OS already produces — and this same writer is what OBZ export will need,
 /// since an `.obz` is a zip with a manifest.
-private extension Data {
+nonisolated private extension Data {
     /// Little-endian, which is what every field in a zip container is.
     mutating func append(uint16 value: UInt16) {
         append(contentsOf: [UInt8(value & 0xFF), UInt8((value >> 8) & 0xFF)])
@@ -29,7 +29,7 @@ private extension Data {
     }
 }
 
-enum ZipWriter {
+nonisolated enum ZipWriter {
 
     enum ZipError: LocalizedError {
         case coordinationFailed(String)

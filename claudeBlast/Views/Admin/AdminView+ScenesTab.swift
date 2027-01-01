@@ -20,6 +20,7 @@ extension AdminView {
             Section {
                 NavigationLink("Vocabulary", value: AdminPage.vocabulary)
                 if KitsFeature.isOn { NavigationLink("Kits") { KitsView() } }
+                SaveAllRecordingsRow()
             }
             Section {
                 Picker("Show", selection: $boardFilter) {
