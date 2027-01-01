@@ -57,6 +57,7 @@ struct SceneEditorView: View {
     /// The page being shared, if any. Keyed rather than held by value so the
     /// sheet always reads the page as it currently is.
     @State private var pageToShare: PageLinkTarget? = nil
+    @State private var pageToRecord: PageLinkTarget? = nil
 
     private var tileLookup: [String: TileModel] {
         let state = PerfSignposts.signposter.beginInterval(
@@ -436,6 +437,7 @@ struct SceneEditorView: View {
                     .swipeActions(edge: .leading, allowsFullSwipe: false) {
                         duplicatePageButton(page)
                         linkPageButton(page)
+                        recordPageButton(page)
                     }
                     // Share used to be reachable only by opening the page, while
                     // delete and duplicate were a swipe away — so the two ways of
@@ -454,6 +456,7 @@ struct SceneEditorView: View {
                         sharePageButton(page)
                     }
                     .contextMenu {
+                        recordPageButton(page)
                         linkPageButton(page)
                         sharePageButton(page)
                         duplicatePageButton(page)
@@ -558,6 +561,11 @@ struct SceneEditorView: View {
                 // As Add Page does: offer a folder to each new page, one at a time.
                 pendingLinks = Array(unlinked.dropFirst())
                 pageToLink = unlinked.first.map { PageLinkTarget(pageKey: $0) }
+            }
+        }
+        .sheet(item: $pageToRecord) { target in
+            if let page = scene.visiblePages.first(where: { $0.key == target.pageKey }) {
+                RecordPageView(scene: scene, page: page, look: BoardLanguage.look(scene.languageRaw))
             }
         }
         .fullScreenCover(isPresented: $showPreview) {
@@ -741,6 +749,16 @@ struct SceneEditorView: View {
     /// a page that needed a second way in later had no way to get one short of
     /// finding its `page_link` tile by hand in the picker. Only offered when
     /// there is somewhere else to link from.
+    @ViewBuilder
+    private func recordPageButton(_ page: PageSpec) -> some View {
+        if page.tiles.contains(where: { !$0.isSpacer }) {
+            Button { pageToRecord = PageLinkTarget(pageKey: page.key) } label: {
+                Label("Record…", systemImage: "mic")
+            }
+            .tint(.orange)
+        }
+    }
+
     @ViewBuilder
     private func linkPageButton(_ page: PageSpec) -> some View {
         if scene.pages.contains(where: { $0.key != page.key }) {

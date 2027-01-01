@@ -49,6 +49,8 @@ struct ContentView: View {
         case admin, tileScript
         /// The caregiver rail's Edit: one page of the active scene.
         case editPage(String)
+        /// The Tools menu's Record This Page.
+        case recordPage(String)
         /// The Edit menu's Edit Scene: the active scene in the scene editor.
         case editScene
         /// Child mode off again: the gate, then nothing else to show.
@@ -141,6 +143,7 @@ struct ContentView: View {
                 switch requested {
                 case .admin: activeDestination = .admin
                 case .editPage(let key): activeDestination = .editPage(key)
+                case .recordPage(let key): activeDestination = .recordPage(key)
                 case .editScene: activeDestination = .editScene
                 case .unlockCaregiverRail: activeDestination = .unlockCaregiverRail
                 }
@@ -216,6 +219,8 @@ struct ContentView: View {
             TileScriptView()
         case .editPage(let key):
             AdminGate { RailPageEditor(pageKey: key) }
+        case .recordPage(let key):
+            AdminGate { RailPageRecorder(pageKey: key) }
         case .editScene:
             AdminGate { RailSceneEditor() }
         case .unlockCaregiverRail:

@@ -68,6 +68,7 @@ extension AdminView {
         .navigationSplitViewStyle(.balanced)
         // Where a board opens when it is chosen, made, copied or imported:
         // full screen, so the editor has the whole width.
+        .sheet(item: $sceneToRecord) { RecordBoardView(scene: $0) }
         .fullScreenCover(item: $navigateToNewScene) { scene in
             SettingsBoardEditor(scene: scene)
         }
