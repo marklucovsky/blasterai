@@ -238,6 +238,21 @@ extension TileAudioVariant {
         }
     }
 
+    /// Put a set of words back to their original sounds. Every take is kept.
+    static func useOriginals(for keys: Set<String>, language: String, voice: String, context: ModelContext) {
+        for key in keys { useOriginal(for: key, language: language, voice: voice, context: context) }
+    }
+
+    /// Play recordings for a set of words: the newest take of each word that
+    /// is at its original. A word already playing a take keeps that one.
+    static func useTakes(for keys: Set<String>, language: String, voice: String, context: ModelContext) {
+        for key in keys {
+            let takes = takes(for: key, language: language, voice: voice, context: context)
+            guard let newest = takes.last, !takes.contains(where: \.isInUse) else { continue }
+            choose(newest, context: context)
+        }
+    }
+
     /// Delete every take of `keys`: for words that are themselves going.
     /// Clips have no relationship to the word, so they would outlive it and
     /// attach to a later word with the same key.
@@ -286,7 +301,7 @@ struct RecordingVoice: Equatable {
             String(localized: "Heard wherever the Recorded Voice \(voice) plays, this board included.",
                    comment: "Under a word's recordings: where they play.")
         case .universal:
-            String(localized: "Heard on every \(BoardLanguage.displayName(language.isEmpty ? "en" : language)) board that has no recording of its own for this word.",
+            String(localized: "Heard on every \(BoardLanguage.displayName(language.isEmpty ? "en" : language)) board that has no recording of its own for the word.",
                    comment: "Under a word's recordings: where they play. The placeholder is a language.")
         }
     }

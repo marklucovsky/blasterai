@@ -225,6 +225,7 @@ extension AdminView {
         .swipeActions(edge: .leading) {
             activateButton(scene)
             topicButton(scene)
+            recordButton(scene)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             deleteButton(scene)
@@ -236,6 +237,7 @@ extension AdminView {
         .contextMenu {
             activateButton(scene)
             topicButton(scene)
+            recordButton(scene)
             shareButton(scene)
             duplicateButton(scene)
             if isDeletable(scene) {
@@ -295,6 +297,15 @@ extension AdminView {
                 .tint(.pink)
             }
         }
+    }
+
+    /// Any board, ours included: a recording belongs to the word, so nothing
+    /// on the board changes.
+    func recordButton(_ scene: BlasterScene) -> some View {
+        Button { sceneToRecord = scene } label: {
+            Label("Record…", systemImage: "mic")
+        }
+        .tint(.orange)
     }
 
     @ViewBuilder

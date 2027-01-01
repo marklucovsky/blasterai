@@ -427,6 +427,23 @@ On between Record and Stop, 20 s at most. A call or another app ends the take an
 - **Removal:** a kit update or uninstall leaves takes alone. A word that came with a deleted board stays if it has a recording, as it does for a picture made here. A word that is itself deleted takes its recordings along.
 
 ### Not yet
-Recording down a page (A3, next); sending a recording into a kit's review; clips in OBF files; a page of a child's own phrases; naming a new voice; using a take for another word.
+Sending a recording into a kit's review; clips in OBF files; a page of a child's own phrases; naming a new voice; using a take for another word.
 
 Tests: `RecordingTests.swift` (`ClipAudioTests`, `TakeTests`).
+
+## 14. A3: recording down a page (2026-12-31)
+
+**Record This Page** goes through a page's words one after another. Its first user is the SLP who sings each phrase on Small words › Phrases.
+
+- **Where:** the board's Tools menu (beside Edit This Page, behind the lock), and the microphone in the page editor (beside Share; with the page's settings on a phone), a menu: the selected words when any are, this page, or another page of the board. Also **Record…** on a page in the board editor and on a board in the board list (swipe, or touch and hold). A board's opens its pages to choose from, BlasterAI 60's included.
+- **No copy of the board.** A recording belongs to the word, so BlasterAI 60's pages are recorded as they are. A page of a mounted topic files its recordings where that topic's board speaks from (`RecordingVoice`).
+- **The list** is in board order, with a count ("12 of 29 recorded") and Start / Continue Recording, which opens the first word with no recording. Tap any word to start there instead. "Recorded" means a take is in use; a take saved without using leaves the word at Original.
+- **The sheet** is the one from §13 with Save and Next, Skip and Back. Next and Skip pass over recorded words; Back does not. After the last word with nothing recorded, Save closes the sheet. Moving on with an unsaved take asks first, as closing does.
+- **Recording always starts with a tap on Record.** Try Again goes back to that screen with the microphone off.
+- **Selected words:** select several words in the page editor and **Record…** in the option bar (or a selected cell's menu) opens the same list with only those, in board order. Picking a word is asking for it: folders and hidden words count, and Next doesn't pass over recorded ones. When all are recorded the button is Record Again.
+- **The whole set at once:** Use Original Sound for All puts every word in the list (a selection or a page) back to its original; Use Recordings for All brings back the newest take of each word at its original. Every take is kept either way. Deleting is one take at a time.
+- **Counted:** the words the board shows now. Folders, concealed words, words above the board's level and words hidden in the vocabulary are listed below, and can be recorded one at a time. A word in two cells is one row.
+- **Takes of a word** open from its ⋯ button: the Sound section of Tile Settings. It is the only way to them on a BlasterAI 60 page, which has no Tile Settings without a copy.
+- A keyboard page can't be recorded.
+
+Code: `PageRecording` (order and count), `RecordPageView`, `RecordSteps` in `RecordClipSheet`. Tests: `RecordPageTests.swift`.

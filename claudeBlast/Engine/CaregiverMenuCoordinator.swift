@@ -28,6 +28,8 @@ final class CaregiverMenuCoordinator {
         /// The page editor on one of the active scene's pages: the caregiver
         /// rail's Edit. Behind AdminGate, like Admin.
         case editPage(String)
+        /// Record This Page, on the page showing. Behind AdminGate.
+        case recordPage(String)
         /// The scene editor on the active scene: the Edit menu's Edit Scene.
         case editScene
         /// Back to the caregiver rail from Child mode, behind AdminGate.

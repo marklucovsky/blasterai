@@ -100,6 +100,10 @@ struct PageSpreadsheetView: View {
     var onAddWords: (Int) -> Void = { _ in }
     var onKeepReview: (TileModel) -> Void = { _ in }
     var onRemoveReviewed: (TileModel) -> Void = { _ in }
+    /// Record these words, one after another.
+    var onRecord: (Set<String>) -> Void = { _ in }
+    /// Told what is selected, for the page editor's Record menu.
+    var picked: PickedWords? = nil
     /// Bumped by Tile Settings' Edit: type the selected cell's text, keyboard up.
     var editRequest: Int = 0
     /// A sheet is over the editor: the formula bar lets go of focus, or the
@@ -284,6 +288,7 @@ struct PageSpreadsheetView: View {
                 }
             }
         }
+        .onChange(of: recordable(targets), initial: true) { _, keys in picked?.keys = keys }
         .onChange(of: editRequest) { editFromSettings() }
         // A new word's class is the caregiver's choice: none is highlighted,
         // so Return cannot pick one for them. The arrows still walk to one.
@@ -493,6 +498,8 @@ struct PageSpreadsheetView: View {
                 .font(.subheadline.monospacedDigit().weight(.semibold))
         }
         .accessibilityLabel("Clear the selection of \(selection.count) cells")
+        Button { onRecord(recordable(filled)) } label: { barLabel("Record…", "mic", labelled) }
+            .disabled(recordable(filled).isEmpty)
         Menu { visibilityItems(filled) } label: { barLabel("Visibility", "eye", labelled) }
             .disabled(filled.isEmpty)
         Button { cut(selection) } label: { barLabel("Cut", "scissors", labelled) }
@@ -514,6 +521,11 @@ struct PageSpreadsheetView: View {
         }
     }
 
+    /// The words at `indices` this device has.
+    private func recordable(_ indices: Set<Int>) -> Set<String> {
+        Set(indices.compactMap { cells.entry(at: $0, in: tiles)?.key }.filter { lookup[$0] != nil })
+    }
+
     /// Visibility, clipboard and clear, for `indices`: each cell's own menu.
     @ViewBuilder
     private func selectionActions(_ indices: Set<Int>) -> some View {
@@ -521,6 +533,12 @@ struct PageSpreadsheetView: View {
         if !filled.isEmpty {
             Menu { visibilityItems(filled) } label: {
                 Label("Visibility", systemImage: "eye")
+            }
+            // One word records from its Tile Settings, with its takes.
+            if filled.count > 1, !recordable(filled).isEmpty {
+                Button { onRecord(recordable(filled)) } label: {
+                    Label("Record \(recordable(filled).count) Words…", systemImage: "mic")
+                }
             }
             if filled.count == 1, let entry = cells.entry(at: filled.first!, in: tiles),
                let wordClass = lookup[entry.key]?.wordClass, !wordClass.isEmpty {
@@ -2298,4 +2316,12 @@ enum KeyboardMotion {
         guard value.wrappedValue != new else { return }
         withAnimation(animation(note)) { value.wrappedValue = new }
     }
+}
+
+/// The words selected in the grid. An object, so that moving the cursor
+/// redraws the Record menu and not the whole editor.
+@MainActor
+@Observable
+final class PickedWords {
+    var keys: Set<String> = []
 }

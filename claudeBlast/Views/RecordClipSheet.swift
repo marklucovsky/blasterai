@@ -12,6 +12,18 @@
 import SwiftUI
 import UIKit
 
+/// Where the sheet is in a page being recorded word by word, and how it moves.
+struct RecordSteps {
+    let position: Int
+    let total: Int
+    /// Nil at the first word.
+    let back: (() -> Void)?
+    /// Nil when nothing after this is left to record: Save closes the sheet.
+    let next: (() -> Void)?
+    /// The recording the word already has; nil when it has none.
+    let playCurrent: (() -> Void)?
+}
+
 struct RecordClipSheet<Picture: View>: View {
     /// The word as the board shows it.
     let word: String
@@ -21,6 +33,8 @@ struct RecordClipSheet<Picture: View>: View {
     var existing: Data? = nil
     /// Offers "Save Without Using": pointless for a word not made yet.
     var canKeepUnused = true
+    /// Set when this is one word of a page (`RecordPageView`).
+    var steps: RecordSteps? = nil
     /// The clip, and whether it is the one to play.
     let onSave: (Data, Bool) -> Void
     @ViewBuilder let picture: Picture
@@ -37,7 +51,9 @@ struct RecordClipSheet<Picture: View>: View {
     @State private var isPlaying = false
     /// Something here that closing would lose.
     @State private var isUnsaved = false
-    @State private var isClosing = false
+    @State private var isAsking = false
+    /// Where to go once an unsaved take is settled; nil closes.
+    @State private var leaving: (() -> Void)?
     @State private var isRefused = false
     @State private var message: String?
 
@@ -56,6 +72,14 @@ struct RecordClipSheet<Picture: View>: View {
                         editor(take)
                     } else if existing == nil {
                         recordControls
+                        if let play = steps?.playCurrent, !recorder.isRecording {
+                            VStack(spacing: 8) {
+                                Button(action: play) { Label("Play Current Recording", systemImage: "play.fill") }
+                                    .buttonStyle(.bordered)
+                                Text("A new take plays instead. This one is kept.")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
                     }
                     if let message {
                         Text(message).font(.callout).foregroundStyle(.red)
@@ -71,28 +95,37 @@ struct RecordClipSheet<Picture: View>: View {
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
             }
-            .navigationTitle(existing == nil ? "Record" : "Trim")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        if isUnsaved || recorder.isRecording { isClosing = true } else { dismiss() }
-                    }
-                    .confirmationDialog("Keep this recording?", isPresented: $isClosing, titleVisibility: .visible) {
-                        if take != nil {
-                            Button("Save") { save(use: true) }
-                            if canKeepUnused, existing == nil {
-                                Button("Save Without Using") { save(use: false) }
-                            }
-                        }
-                        Button("Discard", role: .destructive) { dismiss() }
-                    }
+                    Button(steps == nil ? "Cancel" : "Done") { leave(nil) }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save(use: true) }
+                    Button(steps?.next == nil ? "Save" : "Save and Next") { save(use: true, then: steps?.next) }
                         .disabled(take == nil || recorder.isRecording || (existing != nil && !isUnsaved))
                 }
+                if let steps {
+                    ToolbarItemGroup(placement: .bottomBar) {
+                        Button("Back") { leave(steps.back) }
+                            .disabled(steps.back == nil)
+                        Spacer()
+                        Button("Skip") { leave(steps.next) }
+                            .disabled(steps.next == nil)
+                    }
+                }
             }
+        }
+        // An alert, not a dialog on a button: Back and Skip ask it too.
+        .alert("Keep this recording?", isPresented: $isAsking) {
+            if take != nil {
+                Button("Save") { save(use: true, then: leaving) }
+                if canKeepUnused, existing == nil {
+                    Button("Save Without Using") { save(use: false, then: leaving) }
+                }
+            }
+            Button("Discard", role: .destructive) { go(leaving) }
+            Button("Cancel", role: .cancel) {}
         }
         .interactiveDismissDisabled(isUnsaved || recorder.isRecording)
         .onAppear(perform: loadExisting)
@@ -100,6 +133,11 @@ struct RecordClipSheet<Picture: View>: View {
             recording?.cancel()
             stopPlaying()
         }
+    }
+
+    private var title: LocalizedStringKey {
+        if let steps { return "\(steps.position) of \(steps.total)" }
+        return existing == nil ? "Record" : "Trim"
     }
 
     // MARK: - Recording
@@ -211,9 +249,11 @@ struct RecordClipSheet<Picture: View>: View {
                 .buttonStyle(.borderedProminent)
                 if existing == nil {
                     Button {
+                        // Back to the first screen, microphone off: recording
+                        // always starts with a tap on Record.
+                        stopPlaying()
                         self.take = nil
                         isUnsaved = false
-                        record()
                     } label: {
                         Label("Try Again", systemImage: "arrow.counterclockwise")
                     }
@@ -222,7 +262,7 @@ struct RecordClipSheet<Picture: View>: View {
             }
             .controlSize(.large)
             if canKeepUnused, existing == nil {
-                Button("Save Without Using") { save(use: false) }
+                Button("Save Without Using") { save(use: false, then: steps?.next) }
                     .font(.callout)
             }
         }
@@ -254,11 +294,22 @@ struct RecordClipSheet<Picture: View>: View {
         isPlaying = false
     }
 
-    private func save(use: Bool) {
+    /// Go to another word, or close (nil), asking first about an unsaved take.
+    private func leave(_ step: (() -> Void)?) {
+        guard isUnsaved || recorder.isRecording else { return go(step) }
+        leaving = step
+        isAsking = true
+    }
+
+    private func go(_ step: (() -> Void)?) {
+        if let step { step() } else { dismiss() }
+    }
+
+    private func save(use: Bool, then step: (() -> Void)?) {
         guard let take else { return }
         do {
             onSave(try ClipAudio.clip(from: take, range: trim.range), use)
-            dismiss()
+            go(step)
         } catch {
             message = String(localized: "This recording couldn't be saved.")
         }

@@ -1374,6 +1374,16 @@ struct TileGridView: View {
                 if let key = editablePageKey { caregiverMenu.requested = .editPage(key) }
             }
             Divider()
+            // Any page, BlasterAI 60's included: a recording belongs to the
+            // word, so nothing on the board changes. Not a keyboard, whose
+            // keys are not cells.
+            caregiverMenuRow("Record This Page…", systemImage: "mic",
+                             enabled: keyboardLayout == nil
+                                && currentPage?.tiles.contains { !$0.isSpacer } == true) {
+                showEditMenu = false
+                caregiverMenu.requested = .recordPage(identityPageKey)
+            }
+            Divider()
             caregiverMenuRow("Edit This Board", systemImage: "square.grid.3x3",
                              enabled: activeScene != nil) {
                 showEditMenu = false

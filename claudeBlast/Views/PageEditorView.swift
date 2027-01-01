@@ -91,6 +91,25 @@ struct PageEditorView: View {
     @State private var isRenaming = false
     @State private var isChoosingCover = false
     @State private var isLinkingPage = false
+    @State private var recording: RecordingScope?
+
+    /// What the recording list is opened on.
+    private struct RecordingScope: Identifiable {
+        let id = UUID()
+        /// The words selected in the grid; nil is the whole page.
+        var keys: Set<String>? = nil
+        /// Choose from the board's pages instead.
+        var isBoard = false
+    }
+    @State private var picked = PickedWords()
+
+    private func recordMenu<L: View>(@ViewBuilder label: () -> L) -> some View {
+        RecordMenu(picked: picked,
+                   onSelection: { recording = RecordingScope(keys: $0) },
+                   onPage: { recording = RecordingScope() },
+                   onBoard: scene.pages.count > 1 ? { recording = RecordingScope(isBoard: true) } : nil,
+                   label: label)
+    }
     /// The level the editor previews: cells above it dim, as concealed cells
     /// do, so a caregiver sees what a child at that level gets without leaving
     /// the editor. 0 shows every level at full strength.
@@ -119,6 +138,17 @@ struct PageEditorView: View {
     /// Not observed: filled from the body, so writing it never re-renders.
     @State private var tileLookupMemo = TileLookupMemo()
     private var page: PageSpec? { scene.editablePage(pageKey) }
+
+    /// The page as the board shows it now, for Record: a word above the
+    /// board's level is not one of the page's words yet.
+    private func recordingPage(_ keys: Set<String>?) -> PageSpec? {
+        guard var page else { return nil }
+        if let keys { page.tiles.removeAll { !keys.contains($0.key) } }
+        for index in page.tiles.indices where page.tiles[index].isAboveLevel(scene.effectiveRevealLevel) {
+            page.tiles[index].isConcealed = true
+        }
+        return page
+    }
 
     /// The page's own look; nil inherits the board's. Choosing the board's
     /// own look clears it.
@@ -316,6 +346,13 @@ struct PageEditorView: View {
                     settingLabel("Link From…", "arrow.turn.down.right", labelled)
                 }
             }
+            // Beside Share at full width, where a fifth button here would cost
+            // the others their names.
+            if hasTiles, isCompactWidth {
+                recordMenu {
+                    settingLabel("Record…", "mic", labelled)
+                }
+            }
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
@@ -372,9 +409,11 @@ struct PageEditorView: View {
                         onAddWords: { openPicker(from: $0) },
                         onKeepReview: { keepReview($0) },
                         onRemoveReviewed: { removeReviewed($0) },
+                        onRecord: { recording = RecordingScope(keys: $0) },
+                        picked: picked,
                         editRequest: cellEditRequest,
                         isCovered: editingTileKey != nil || isPickingTiles || isChoosingCover
-                            || isRenaming || isSharingPage || isLinkingPage)
+                            || isRenaming || isSharingPage || isLinkingPage || recording != nil)
                 }
             } else {
                 ContentUnavailableView("Page not found", systemImage: "questionmark.folder")
@@ -423,6 +462,14 @@ struct PageEditorView: View {
         .toolbar { pageEditorToolbar }
         .sheet(isPresented: $isLinkingPage) {
             PageLinkPlacementSheet(scene: scene, target: PageLinkTarget(pageKey: pageKey), allTiles: allTiles)
+        }
+        .sheet(item: $recording) { scope in
+            if scope.isBoard {
+                RecordBoardView(scene: scene)
+            } else if let page = recordingPage(scope.keys) {
+                RecordPageView(scene: scene, page: page, look: BoardLanguage.look(scene.languageRaw),
+                               isSelection: scope.keys != nil)
+            }
         }
         .sheet(isPresented: $isChoosingCover) {
             NavigationStack {
@@ -569,6 +616,7 @@ struct PageEditorView: View {
             }
             ToolbarItemGroup(placement: .navigationBarTrailing) {
                 if hasTiles {
+                    recordMenu { Image(systemName: "mic").accessibilityLabel("Record…") }
                     Button { isSharingPage = true } label: {
                         Image(systemName: "square.and.arrow.up")
                     }
@@ -757,6 +805,34 @@ struct PageTileCell: View {
                     .accessibilityLabel("Appears from level \(revealLevel)")
             }
         }
+    }
+}
+
+/// The page editor's Record: what is selected, the page, or another page of
+/// the board. Its own view, so a moving selection redraws only this.
+private struct RecordMenu<L: View>: View {
+    let picked: PickedWords
+    let onSelection: (Set<String>) -> Void
+    let onPage: () -> Void
+    /// Nil on a board with one page.
+    let onBoard: (() -> Void)?
+    @ViewBuilder let label: L
+
+    var body: some View {
+        Menu {
+            let keys = picked.keys
+            if !keys.isEmpty {
+                Button { onSelection(keys) } label: {
+                    Label(keys.count == 1 ? "Record Selected Word…" : "Record \(keys.count) Selected Words…",
+                          systemImage: "checkmark.circle")
+                }
+            }
+            Button(action: onPage) { Label("Record This Page…", systemImage: "mic") }
+            if let onBoard {
+                Button(action: onBoard) { Label("Record Another Page…", systemImage: "square.grid.3x3") }
+            }
+        } label: { label }
+        .menuOrder(.fixed)
     }
 }
 
