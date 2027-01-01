@@ -22,6 +22,9 @@ struct AddWordSheet: View {
     let initialWord: String
     let existingTiles: [TileModel]
     let defaultWordClass: String
+    /// The board the word is for: where a recording made here is heard. Nil
+    /// offers no recording.
+    let scene: BlasterScene?
     /// Called with the created (or existing-duplicate) tile to place on the page.
     let onCommit: (TileModel) -> Void
 
@@ -44,6 +47,13 @@ struct AddWordSheet: View {
     @State private var isRefining = false
     @State private var imageDetail = ""
 
+    /// A recording, held until the word is created, as the pictures are.
+    @State private var recording: Data?
+    @State private var isRecordingSound = false
+    @Environment(SentenceEngine.self) private var engine
+    @Environment(ChildProfileResolver.self) private var profileResolver
+    @Query private var kits: [Kit]
+
     private var apiKey: String { OpenAIKeyVault.currentKey() ?? "" }
 
     private struct CropTarget: Identifiable {
@@ -54,10 +64,12 @@ struct AddWordSheet: View {
     init(initialWord: String,
          existingTiles: [TileModel],
          defaultWordClass: String,
+         scene: BlasterScene? = nil,
          onCommit: @escaping (TileModel) -> Void) {
         self.initialWord = initialWord
         self.existingTiles = existingTiles
         self.defaultWordClass = defaultWordClass
+        self.scene = scene
         self.onCommit = onCommit
         let name = initialWord.trimmingCharacters(in: .whitespacesAndNewlines)
         _displayName = State(initialValue: name)
@@ -214,6 +226,7 @@ struct AddWordSheet: View {
                         .foregroundStyle(.secondary)
                 }
 
+                if scene != nil { soundSection }
             }
             .navigationTitle("New Word")
             .navigationBarTitleDisplayMode(.inline)
@@ -236,6 +249,19 @@ struct AddWordSheet: View {
             .onChange(of: pickerItem) { _, item in
                 guard let item else { return }
                 Task { await loadPhoto(item) }
+            }
+            .sheet(isPresented: $isRecordingSound) {
+                if let home = recordingVoice {
+                    RecordClipSheet(word: trimmedName, heard: home.heard, canKeepUnused: false) { data, _ in
+                        recording = data
+                    } picture: {
+                        if let photoPreview {
+                            Image(uiImage: photoPreview).resizable().scaledToFill().background(Color.white)
+                        } else {
+                            Image(systemName: "photo").font(.largeTitle).foregroundStyle(.secondary)
+                        }
+                    }
+                }
             }
             .fullScreenCover(item: $cropTarget) { target in
                 SquareImageCropper(
@@ -279,6 +305,40 @@ struct AddWordSheet: View {
         .disabled(taken)
     }
 
+    // MARK: - Sound
+
+    private var recordingVoice: RecordingVoice? {
+        scene.map { RecordingVoice.on($0, kits: kits, recordedVoice: profileResolver.recordedVoiceKey,
+                                      context: modelContext) }
+    }
+
+    private var soundSection: some View {
+        Section {
+            if let recording {
+                HStack {
+                    Button { engine.preview(recording) } label: {
+                        Label("Play Recording", systemImage: "play.circle")
+                    }
+                    .buttonStyle(.borderless)
+                    Spacer()
+                    Button(role: .destructive) { self.recording = nil } label: {
+                        Label("Remove", systemImage: "trash")
+                    }
+                    .buttonStyle(.borderless)
+                    .tint(.red)
+                }
+            }
+            Button { isRecordingSound = true } label: {
+                Label(recording == nil ? "Record…" : "Record Again…", systemImage: "mic")
+            }
+            .disabled(trimmedName.isEmpty)
+        } header: {
+            Text("Sound")
+        } footer: {
+            Text("Optional. Without a recording, the word is spoken by the device's voice.")
+        }
+    }
+
     // MARK: - Create
 
     private func create() {
@@ -309,6 +369,12 @@ struct AddWordSheet: View {
         for (setRaw, data) in generatedArt {
             TileArtVariant.upsert(tileKey: artKey, imageSet: ImageSetID(setRaw),
                                   imageData: data, context: modelContext)
+        }
+        if let recording, let home = recordingVoice {
+            TileAudioVariant.addTake(tileKey: finalKey, language: home.language, voice: home.voice,
+                                     audioData: recording,
+                                     author: DeviceProfileStore.authorName(context: modelContext),
+                                     context: modelContext)
         }
         try? modelContext.save()
         if processedPhoto != nil { resolver.invalidatePhoto(for: finalKey) }

@@ -137,33 +137,38 @@ New in This Version" will need.
 > Features**. Most of this needs no key, and that is the
 > configuration most families will run.
 >
-> ### What's new in build 16
+> ### What's new in build 17
 >
-> **Boards in other languages.** Board Setup has a Language. A
-> board's words, rail and message box follow it, and its words speak
-> in a voice for that language. Sample boards in Spanish, Japanese
-> and Chichewa are on request.
+> **Kits.** A kit adds a language to BlasterAI in one step: labels,
+> pictures, sounds and a ready board. Settings › Boards and
+> Vocabulary › Kits lists the kits you can get and says when one you
+> have is out of date.
 >
-> - **Name a word.** Tile Settings has a Name section: rename a word
->   everywhere or on this page only, and set what it Says apart from
->   what it shows.
-> - **Recorded words.** A board can carry a clip for each word, played
->   instead of the device voice. The Chichewa samples use them.
-> - **Pictures by place.** A board in Chichewa (Malawi) shows Malawi
->   pictures where it has them. A page or a single cell can choose
->   its own pictures, and Use Existing Art filters by look.
-> - **Board updates bring their new pictures,** and the import sheet
->   says what a board brings and which language it is in.
-> - **The board editor opens full screen** from Settings.
+> - **Record a word** in your own voice, spoken or sung: Tile Settings ›
+>   Sound, or while adding a word. Keep several takes, choose which one
+>   plays, and go back to the original at any time.
+> - **Two kits to try,** Japanese and Chichewa (Malawi). Both are early:
+>   most labels are machine-translated and few have been reviewed. Each
+>   kit shows how far its review has got.
+> - **Share a kit** as a file or a link. **Uninstall** takes back what
+>   it brought.
+> - **Recorded words follow their board.** A word speaks in the voice of
+>   the board it came from. A profile can have a Recorded Voice for
+>   words whose board names none.
+> - **Deleting a board cleans up.** It says which words, pictures and
+>   sounds go with it, and keeps what other boards use.
+> - **Longer labels fit,** on two or three lines, on screen and in print.
 >
-> ### What to test in build 16
+> ### What to test in build 17
 >
-> - **Import a sample board** in another language. Does it speak and
->   read the way you expected?
-> - **Rename a word** on one page only, then go back to the board.
-> - **On a board, pin one cell to Universal pictures** in Tile
->   Settings, and see it differ from its neighbours.
-> - **Open a board from Settings** and edit it full screen.
+> - **Get a kit,** open its board and tap around. Is it clear what the
+>   kit brought?
+> - **Uninstall it,** then get it again.
+> - **Share a kit** to another device with BlasterAI and install it.
+> - **Record a phrase.** Does the automatic trim keep all of it? Record a
+>   second take and switch between them.
+> - **Delete a board you imported.** Does the warning match what goes?
+> - **Your own boards should look and sound the same** after updating.
 >
 <!-- pdf-only -->
 > ---
@@ -254,6 +259,34 @@ New in This Version" will need.
 > 15. **Go back to Activity.** It should now show the sentences, and what they
 >     cost.
 > ### Earlier builds
+>
+> ### What's new in build 16
+>
+> **Boards in other languages.** Board Setup has a Language. A
+> board's words, rail and message box follow it, and its words speak
+> in a voice for that language. Sample boards in Spanish, Japanese
+> and Chichewa are on request.
+>
+> - **Name a word.** Tile Settings has a Name section: rename a word
+>   everywhere or on this page only, and set what it Says apart from
+>   what it shows.
+> - **Recorded words.** A board can carry a clip for each word, played
+>   instead of the device voice. The Chichewa samples use them.
+> - **Pictures by place.** A board in Chichewa (Malawi) shows Malawi
+>   pictures where it has them. A page or a single cell can choose
+>   its own pictures, and Use Existing Art filters by look.
+> - **Board updates bring their new pictures,** and the import sheet
+>   says what a board brings and which language it is in.
+> - **The board editor opens full screen** from Settings.
+>
+> ### What to test in build 16
+>
+> - **Import a sample board** in another language. Does it speak and
+>   read the way you expected?
+> - **Rename a word** on one page only, then go back to the board.
+> - **On a board, pin one cell to Universal pictures** in Tile
+>   Settings, and see it differ from its neighbours.
+> - **Open a board from Settings** and edit it full screen.
 >
 > ### What's new in build 15
 >

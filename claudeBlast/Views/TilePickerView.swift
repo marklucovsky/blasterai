@@ -400,7 +400,8 @@ struct TilePickerView: View {
                 AddWordSheet(
                     initialWord: searchText,
                     existingTiles: allTiles,
-                    defaultWordClass: addWordDefaultClass
+                    defaultWordClass: addWordDefaultClass,
+                    scene: scene
                 ) { tile in
                     selectKey(tile.key)
                     searchText = ""
@@ -1100,6 +1101,7 @@ struct TilePickerView: View {
         for tile in allTiles where orphans.contains(tile.key) {
             modelContext.delete(tile)
         }
+        TileAudioVariant.deleteTakes(of: orphans, context: modelContext)
         try? modelContext.save()
     }
 

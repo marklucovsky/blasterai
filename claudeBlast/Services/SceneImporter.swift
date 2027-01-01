@@ -781,6 +781,7 @@ enum SceneImporter {
         try context.transaction {
             context.delete(result.scene)
             for variant in variants { context.delete(variant) }
+            TileAudioVariant.deleteTakes(of: keys, context: context)
             for tile in tiles { context.delete(tile) }
         }
     }

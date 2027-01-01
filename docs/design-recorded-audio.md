@@ -153,6 +153,9 @@ never enforced. A team that writes `ny:voice1` or `grace` gets the same behaviou
 
 ## 5. In the app
 
+> Superseded by §13 (A2): recordings are takes that sit on top of the sound that came with
+> the word, several to a word, up to 20 s, with trimming kept in the clip.
+
 - **Record row.** A row in the tile editor sits beside `TilePhotoSection`
   (`PageEditorView.swift:1051`) and shows:
   - the board's voice key;
@@ -255,7 +258,8 @@ The review page shows every flag. Nothing flagged ships without a person accepti
 - Clips live on the device and in the family's iCloud only. They never go to OpenAI or
   anywhere else.
 - The aggregates-only `StorageExport` and the usage report leave them out.
-- The microphone is used only while the Record button is held or toggled on.
+- The microphone is used only between Record and Stop. The app asks for it the first time
+  someone taps Record, and never otherwise.
 
 ## 9. Size and sync
 
@@ -383,3 +387,46 @@ A board file whose clips name no voice gets `board:<id>` (`SceneImporter.derived
 
 Tests: `TileAudioImportTests` (the chain, Montana, voices, voiceless import, stamps, mixed segments) and `FootprintTests` (voice rule, Recorded Voice, universal).
 
+## 13. A2: recording in the app (2026-12-31)
+
+An adult records one word or phrase from Tile Settings › Sound, or while making a new word.
+
+### Takes
+A recording is a **take**: its own `TileAudioVariant` row, `voiceKey` = `mine/<id>/<voice>`, `sourceID` empty. A word can have several takes in a voice.
+
+- **A take never overwrites the word's original sound** (a kit's, a board's). It plays in front of it. Going back to Original keeps every take; only Delete Take removes one.
+- **`chosen`** says which take plays: the latest date wins, `.distantPast` is saved but not in use. Two devices that chose differently settle on the later choice and keep both takes.
+- **The id is in the key** because build 16's sync cleanup deletes one of two rows with the same word, language and voice. A device still on build 16 lists takes as odd voice names in the Recorded Voice picker and does not play them.
+- The id starts with the time of recording, so takes sort and show their date without another field.
+- CloudKit: `CD_TileAudioVariant.CD_chosen`. Deploy it to Production before build 17 ships.
+
+### Which sound plays
+The chain in §12, with one addition: in each voice, the take in use comes before the clip under it. `TileAudioVariant.playing` is the one rule; the Sound section and the speaker both use it.
+
+### Where a recording is filed (`RecordingVoice`)
+1. The board's voice (its own, or its kit's).
+2. Else the child's Recorded Voice, if it has sounds in the board's language. A Chichewa voice is not used for a word recorded on an English board.
+3. Else no voice: every board in that language with nothing of its own for the word.
+
+The recording sheet and the section's footer say which.
+
+### The sound (`ClipAudio`)
+- Recorded uncompressed to a temporary file, encoded once after trimming: AAC mono, 22.05 kHz, 32 kbps, as `tools/audio/` writes. 20 s is about 80 KB, so the 200 KB cap is unchanged.
+- Trimming follows `split_takes.py` (20 ms frames against the room, 60 ms of air, sounds under 150 ms ignored, which drops the tap on Stop). Two differences, because this is one take and not a long session: the room's level is held between −60 and −35 dB (a sung take may have no pause to measure it from, and some microphones are silent between sounds), and a sound more than 18 dB under the voice is taken as the room. When speech can't be told from the room, the whole take is kept.
+- The editor (`ClipTrim`) marks three parts, each with its length: the air before, the sound (first sound to last, pauses between words included) and the air after.
+- **Keep Centered** is on for a new take. Both ends move together, the air stays even, and neither end can cut into the sound. The waveform shows only the half second around the sound, so a small margin in a long take can be seen and dragged. Off, each end moves on its own and can cut, and the whole take shows. Turning it on again is the automatic trim. Air is never added: a sound that starts as Record is tapped keeps what little it has.
+- A saved take opens as it was left, centered if its two sides are within 0.05 s of each other. When the sound fills the take, or can't be told from the room, there is nothing to center and the switch isn't shown.
+- Level goes toward −16 dB with peaks under −1.5 dB. Gain stops at 20 dB so a quiet room isn't brought up as hiss.
+- Trim edits the saved clip, so it can only get shorter.
+
+### The microphone (`ClipRecorder`)
+On between Record and Stop, 20 s at most. A call or another app ends the take and keeps what was captured. The audio session goes back to playback on every way out. With Bluetooth headphones, the device's own microphone records; a headset's is telephone quality.
+
+### Elsewhere
+- **Sharing:** the take in use travels as its voice's clip, in place of the one under it. Other takes stay home.
+- **Removal:** a kit update or uninstall leaves takes alone. A word that came with a deleted board stays if it has a recording, as it does for a picture made here. A word that is itself deleted takes its recordings along.
+
+### Not yet
+Recording down a page (A3, next); sending a recording into a kit's review; clips in OBF files; a page of a child's own phrases; naming a new voice; using a take for another word.
+
+Tests: `RecordingTests.swift` (`ClipAudioTests`, `TakeTests`).

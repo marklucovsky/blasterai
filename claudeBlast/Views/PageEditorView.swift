@@ -796,6 +796,8 @@ struct TilePropertiesSheet: View {
     /// photo Section, so the cropper presents off a stable anchor.
     @State private var cropTarget: CropTarget?
     @State private var isBorrowingArt = false
+    @State private var soundRequest: WordSoundRequest?
+    @Query private var installedKits: [Kit]
     @State private var photoError: String?
 
     private struct CropTarget: Identifiable {
@@ -866,6 +868,18 @@ struct TilePropertiesSheet: View {
 
     private var entry: TileEntry? {
         scene.editablePage(pageKey)?.tiles.first { $0.key == tileKey }
+    }
+
+    // MARK: - Sound
+
+    /// The cell as the board shows it, its kit's label included: on a
+    /// Chichewa board the word to record is "kudya", not "eat".
+    private var shownEntry: TileEntry? {
+        entry.flatMap { KitLabels(kits: installedKits).stamping([$0], board: scene).first }
+    }
+    private var shownWord: String { tile?.name(label: shownEntry?.shownLabel) ?? tileKey }
+    private var spokenWord: String {
+        shownEntry?.shownSays ?? tile?.spoken(label: shownEntry?.shownLabel) ?? tileKey
     }
 
     // MARK: - Pictures (look)
@@ -1121,6 +1135,7 @@ struct TilePropertiesSheet: View {
                                      onUseExistingArt: { isBorrowingArt = true }) { picked in
                         cropTarget = CropTarget(image: picked)
                     }
+                    TileSoundSection(tile: tile, spoken: spokenWord, scene: scene, request: $soundRequest)
                 }
 
                 Section {
@@ -1240,6 +1255,7 @@ struct TilePropertiesSheet: View {
                     }
                 }
             }
+            .wordSoundSheets($soundRequest, tile: tile, word: shownWord, scene: scene)
             .fullScreenCover(item: $cropTarget) { target in
                 SquareImageCropper(
                     image: target.image,

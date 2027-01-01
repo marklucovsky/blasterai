@@ -250,7 +250,7 @@ enum CloudKitSchemaExerciser {
             TileAudioVariant.upsert(tileKey: "\(marker)_word", languageRaw: "ny",
                                     voiceKey: "ny:\(marker)", audioData: Data("\(marker)2".utf8),
                                     source: marker, provenance: marker, license: marker,
-                                    context: context)
+                                    context: context).chosen = .now
         }
 
         step("Kit") {
