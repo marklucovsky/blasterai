@@ -133,6 +133,10 @@ by name are the ones nothing writes in ordinary use:
       where a word's board names none. Synced so every device the child uses
       sounds the same. Written by the schema exerciser.
       **Deploy to Production before build 17 ships.**
+- [ ] `CD_TileAudioVariant.CD_chosen` — added after promotion (2026-12-31,
+      session 23, A2): when a recording made in the app was picked to play.
+      Written by the schema exerciser and by saving a recording.
+      **Deploy to Production before build 17 ships.**
 - [ ] `CD_Kit` — a whole **record type** added after promotion (2026-12-15,
       session 23, L3): an installed language or look kit (`kitID`, `kindRaw`,
       `version`, `name`, `language`, `look`, `extends`, `reviewed`,

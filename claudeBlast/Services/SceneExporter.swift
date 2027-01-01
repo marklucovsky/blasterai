@@ -215,10 +215,19 @@ enum SceneExporter {
         let rows = (try? context.fetch(FetchDescriptor<TileAudioVariant>(
             predicate: #Predicate { $0.languageRaw == language }))) ?? []
         var result: [String: [ExportableTileAudio]] = [:]
-        for row in rows where wanted.contains(row.tileKey)
+        // A take in use travels as its voice's clip, in place of the one under
+        // it. Other takes stay home.
+        var slots: [String: TileAudioVariant] = [:]
+        for row in rows where wanted.contains(row.tileKey) && (!row.isTake || row.isInUse)
             && !row.audioData.isEmpty && row.audioData.count <= TileAudioVariant.maxClipSize {
+            let slot = "\(row.tileKey)\u{1}\(row.voice)"
+            // Not in use is `.distantPast`, so a take always beats the clip.
+            if let held = slots[slot], held.chosen >= row.chosen { continue }
+            slots[slot] = row
+        }
+        for row in slots.values {
             result[row.tileKey, default: []].append(ExportableTileAudio(
-                language: row.languageRaw, voiceKey: row.voiceKey,
+                language: row.languageRaw, voiceKey: row.voice,
                 audioData: row.audioData.base64EncodedString(),
                 provenance: row.provenance.isEmpty ? nil : row.provenance,
                 license: row.license.isEmpty ? nil : row.license))

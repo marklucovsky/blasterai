@@ -1436,8 +1436,27 @@ final class SentenceEngine {
         }
     }
 
+    /// Play one sound from a settings screen, whatever the board would play
+    /// for the word. Not gated on `audioEnabled`: Play was tapped.
+    func preview(_ data: Data) {
+        stopPlayback()
+        playbackTask = Task { [clipPlayer] in await clipPlayer.play(data) }
+    }
+
+    /// The word in speech, passing over any recording of it.
+    func previewSpeech(_ text: String, key: String, language: String) {
+        stopPlayback()
+        sayWithTTS(SpeechNormalizer.tile(text), key: key, language: language)
+    }
+
+    /// Whether speech can say anything in `language` on this device.
+    func hasSpeech(in language: String) -> Bool {
+        BoardLanguage.isEnglish(language)
+            || BoardLanguage.voice(for: language, preferred: nil, voices: BoardLanguage.installedVoices) != nil
+    }
+
     /// Stop whatever is speaking: a clip, a strip in progress, or TTS.
-    private func stopPlayback() {
+    func stopPlayback() {
         playbackTask?.cancel()
         playbackTask = nil
         clipPlayer.stop()

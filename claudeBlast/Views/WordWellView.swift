@@ -289,7 +289,8 @@ struct WordWellView: View {
         .onChange(of: searchFocusToken) { searchFocused = true }
         .sheet(isPresented: $isAddingWord) {
             AddWordSheet(initialWord: query, existingTiles: Array(lookup.values),
-                         defaultWordClass: classes.first ?? "object") { tile in
+                         defaultWordClass: classes.first ?? "object",
+                         scene: allScenes.first { $0.sceneID == sceneID }) { tile in
                 onPlace([tile.key])
                 query = ""
             }

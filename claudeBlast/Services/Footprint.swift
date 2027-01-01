@@ -61,6 +61,11 @@ enum Footprint {
             $0.sourceID == ""
         }))) ?? []).map(\.tileKey))
         plan.tiles.removeAll { localArtKeys.contains($0.artKey) }
+        // So is a recording made here.
+        let recordedKeys = Set(((try? context.fetch(FetchDescriptor<TileAudioVariant>(predicate: #Predicate {
+            $0.sourceID == ""
+        }))) ?? []).filter(\.isTake).map(\.tileKey))
+        plan.tiles.removeAll { recordedKeys.contains($0.key) }
 
         // Pictures: filed under a word's art key, so a board's use of a word is
         // a use of its alias.
