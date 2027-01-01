@@ -58,7 +58,7 @@ final class TileAudioVariant {
 
 extension TileAudioVariant {
     /// Largest clip a board may carry. A word is about 10 KB.
-    static let maxClipSize = 200 * 1024
+    nonisolated static let maxClipSize = 200 * 1024
 
     static func held(tileKey: String, languageRaw: String, voiceKey: String,
                      context: ModelContext) -> TileAudioVariant? {
@@ -193,7 +193,26 @@ extension TileAudioVariant {
 
     static func takeKey(voice: String, at date: Date = .now) -> String {
         let ms = Int64(date.timeIntervalSince1970 * 1000)
-        return "\(takePrefix)\(ms)-\(UUID().uuidString.prefix(8))/\(voice)"
+        return takeKey(voice: voice, id: "\(ms)-\(UUID().uuidString.prefix(8))")
+    }
+
+    static func takeKey(voice: String, id: String) -> String { "\(takePrefix)\(id)/\(voice)" }
+
+    /// A take's own id, the same on every device that has it.
+    var takeID: String { Self.takeParts(voiceKey).id }
+
+    /// Who recorded a take, when the device had a name (`addTake`).
+    var recordedBy: String? {
+        let prefix = "Recorded in BlasterAI by "
+        guard provenance.hasPrefix(prefix), let comma = provenance.lastIndex(of: ",") else { return nil }
+        let name = provenance[provenance.index(provenance.startIndex, offsetBy: prefix.count)..<comma]
+        return name.isEmpty ? nil : String(name)
+    }
+
+    static func allTakes(context: ModelContext) -> [TileAudioVariant] {
+        let prefix = takePrefix
+        return (try? context.fetch(FetchDescriptor<TileAudioVariant>(
+            predicate: #Predicate { $0.voiceKey.starts(with: prefix) }))) ?? []
     }
 
     private static func takeInUse(_ rows: [TileAudioVariant], voice: String) -> TileAudioVariant? {

@@ -102,6 +102,7 @@ enum BlasterFileFormat {
         BlasterKitFormat.fileExtension,
         BlasterColorwayFormat.fileExtension,
         BlasterKeyFormat.fileExtension,
+        BlasterSoundsFormat.fileExtension,
     ]
 
     /// A file of ours, or a link to a kit in our directory.

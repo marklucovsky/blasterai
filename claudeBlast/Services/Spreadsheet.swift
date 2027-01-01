@@ -21,7 +21,7 @@ struct SpreadsheetTab: Equatable {
 }
 
 enum Spreadsheet {
-    enum ReadError: LocalizedError, Equatable {
+    nonisolated enum ReadError: LocalizedError, Equatable {
         case notAWorkbook
         case unsupported(String)
         case unreadableText
@@ -408,7 +408,7 @@ private final class SheetParser: NSObject, XMLParserDelegate {
 // MARK: - Zip
 
 /// Reads the entries of a zip archive: stored or deflated, not Zip64.
-private struct Zip {
+nonisolated struct Zip {
     private let bytes: [UInt8]
     private var entries: [String: (method: UInt16, compressed: Int, size: Int, offset: Int)] = [:]
 
@@ -435,6 +435,9 @@ private struct Zip {
             p += 46 + nameLength + extra + comment
         }
     }
+
+    /// An entry's unpacked size, as the archive states it.
+    func size(_ name: String) -> Int? { entries[name]?.size }
 
     func file(_ name: String) throws -> Data? {
         guard let entry = entries[name] else { return nil }
